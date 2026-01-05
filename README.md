@@ -1,5 +1,9 @@
 # OAS Verify and OAS Torture Suite
 
+[![Torture Suite](https://img.shields.io/badge/Torture%20Suite-nightly-blue)](reports/nightly/summary.json)
+[![Performance](https://img.shields.io/badge/Performance-nightly-green)](reports/nightly/perf.json)
+[![Corpus](https://img.shields.io/badge/Corpus-nightly-orange)](reports/nightly/corpus.json)
+
 A standards-compliant OpenAPI validator backed by a public, versioned Torture Suite.
 
 ## Overview
@@ -100,16 +104,44 @@ The Rule Catalog is extracted from the OpenAPI Specification text with stable ID
 
 Three automated nightly workflows track validator health:
 
-### 1. Torture Suite Run
-Runs full test suite, commits `reports/nightly/summary.json`
+### Latest Results
 
-### 2. Performance Benchmarks
-Measures validation speed on pinned sample, commits `reports/nightly/perf.json`
+| Benchmark | Result | Details |
+|-----------|--------|---------|
+| **Torture Suite** | View [summary.json](reports/nightly/summary.json) | Pass rate, test counts |
+| **Performance** | View [perf.json](reports/nightly/perf.json) | Mean exec time, std dev |
+| **Corpus** | View [corpus.json](reports/nightly/corpus.json) | Real-world spec validation |
 
-### 3. Corpus Validation
-Validates 100 real-world specs from APIs.guru, commits `reports/nightly/corpus.json`
+### Workflow Details
 
-See `.github/workflows/nightly.yml` for details.
+#### 1. Torture Suite Run (`nightly` job)
+- Runs full test suite against latest oas-verify
+- Generates `reports/nightly/summary.json` with pass/fail counts
+- Commits results with run metadata (date, SHA, run ID)
+- Uploads artifacts (summary, failures, junit)
+
+#### 2. Performance Benchmarks (`benchmark` job)
+- Uses [hyperfine](https://github.com/sharkdp/hyperfine) for microbenchmarking
+- Measures verify, canon, and fingerprint commands
+- 10 runs with 3 warmup iterations per command
+- Generates `reports/nightly/perf.json` with mean/stddev
+- Tracks performance over time
+
+#### 3. Corpus Validation (`corpus` job)
+- Fetches 100 real-world specs from [APIs.guru](https://apis.guru)
+- Deduplicates by content hash
+- Validates all specs with oas-verify
+- Generates `reports/nightly/corpus.json` with error frequencies
+- Tracks real-world spec compatibility
+
+See [`.github/workflows/nightly.yml`](.github/workflows/nightly.yml) for implementation.
+
+### Historical Data
+
+All nightly runs are committed to `reports/nightly/`, providing historical tracking:
+- `summary.json` — Torture Suite results over time
+- `perf.json` — Performance trends
+- `corpus.json` — Real-world spec compatibility trends
 
 ## Roadmap Phases
 
