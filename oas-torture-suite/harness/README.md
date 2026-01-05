@@ -296,6 +296,54 @@ See `adapters/ibm_openapi_validator.rs` for a JavaScript/Node.js-based validator
 
 Validation passes if `error.results` is empty (warnings don't cause failure).
 
+### Example: Redocly CLI Adapter
+
+See `adapters/redocly.rs` for a Go-based validator implementation:
+
+- Executes `redocly lint` CLI (binary)
+- Parses structured JSON output with `--format json` flag
+- Normalizes Redocly's severity levels (error/warn) → ValidationResult
+- Uses JSON Pointers directly from Redocly output (already RFC 6901 compliant)
+- Installation: Download from [https://redocly.com/docs/cli-usage/installation/](https://redocly.com/docs/cli-usage/installation/)
+
+#### Redocly CLI Output Format
+
+```json
+{
+  "totals": {
+    "errors": 2,
+    "warnings": 1,
+    "ignored": 0
+  },
+  "version": "1.7.0",
+  "problems": [
+    {
+      "ruleId": "spec",
+      "severity": "error",
+      "message": "Property 'operationIds' is not expected here.",
+      "suggest": ["operationId"],
+      "location": [
+        {
+          "source": {"ref": "openapi.yaml"},
+          "pointer": "#/paths/~1users/get/operationIds"
+        }
+      ]
+    }
+  ]
+}
+```
+
+#### Adapter Normalization
+
+- `rule_id`: Redocly rule identifier (e.g., `spec`, `operation-operationId`)
+- `json_pointer`: Used directly from Redocly (already RFC 6901 compliant)
+- `level`: Maps Redocly severity → `error`/`warning`/`info` (warn→warning)
+- `message`: Preserved verbatim from Redocly output
+
+#### Pass/Fail Logic
+
+Validation passes if `totals.errors == 0` (warnings don't cause failure).
+
 ### Common Patterns
 
 #### CLI-based Validators
