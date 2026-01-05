@@ -100,3 +100,229 @@ jobs:
             cat reports/nightly/summary.json >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           fi
+  benchmark:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Install hyperfine
+        run: |
+          wget https://github.com/sharkdp/hyperfine/releases/download/v1.18.0/hyperfine-v1.18.0-x86_64-unknown-linux-musl.tar.gz
+          tar xzf hyperfine-v1.18.0-x86_64-unknown-linux-musl.tar.gz
+          sudo mv hyperfine-v1.18.0-x86_64-unknown-linux-musl/hyperfine /usr/local/bin/
+          hyperfine --version
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-bench-${{ hashFiles('oas-verify/**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-bench-
+
+      - name: Build oas-verify
+        run: |
+          cd oas-verify
+          cargo build --release
+
+      - name: Create benchmark sample
+        run: |
+          cat > /tmp/bench-sample.json << 'EOF'
+          {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Benchmark API",
+              "version": "1.0.0",
+              "description": "A sample API for performance benchmarking"
+            },
+            "servers": [
+              {"url": "https://api.example.com/v1"},
+              {"url": "https://api-staging.example.com/v1"}
+            ],
+            "paths": {
+              "/users": {
+                "get": {
+                  "summary": "List users",
+                  "operationId": "listUsers",
+                  "tags": ["users"],
+                  "parameters": [
+                    {"name": "limit", "in": "query", "schema": {"type": "integer"}},
+                    {"name": "offset", "in": "query", "schema": {"type": "integer"}}
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Success",
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "array",
+                            "items": {"$ref": "#/components/schemas/User"}
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "post": {
+                  "summary": "Create user",
+                  "operationId": "createUser",
+                  "tags": ["users"],
+                  "requestBody": {
+                    "content": {
+                      "application/json": {
+                        "schema": {"$ref": "#/components/schemas/UserCreate"}
+                      }
+                    }
+                  },
+                  "responses": {
+                    "201": {"description": "Created"}
+                  }
+                }
+              },
+              "/users/{userId}": {
+                "get": {
+                  "summary": "Get user",
+                  "operationId": "getUser",
+                  "tags": ["users"],
+                  "parameters": [
+                    {"name": "userId", "in": "path", "required": true, "schema": {"type": "string"}}
+                  ],
+                  "responses": {
+                    "200": {
+                      "description": "Success",
+                      "content": {
+                        "application/json": {
+                          "schema": {"$ref": "#/components/schemas/User"}
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "components": {
+              "schemas": {
+                "User": {
+                  "type": "object",
+                  "properties": {
+                    "id": {"type": "string"},
+                    "name": {"type": "string"},
+                    "email": {"type": "string"}
+                  },
+                  "required": ["id", "name", "email"]
+                },
+                "UserCreate": {
+                  "type": "object",
+                  "properties": {
+                    "name": {"type": "string"},
+                    "email": {"type": "string"}
+                  },
+                  "required": ["name", "email"]
+                }
+              }
+            }
+          }
+          EOF
+
+      - name: Run benchmarks
+        run: |
+          cd oas-verify
+
+          # Warm-up run
+          ./target/release/oas-verify verify /tmp/bench-sample.json > /dev/null
+
+          # Benchmark verify command
+          VERIFY_RESULT=$(hyperfine --warmup 3 --runs 10 \
+            './target/release/oas-verify verify /tmp/bench-sample.json' \
+            --output json)
+
+          # Benchmark canon command
+          CANON_RESULT=$(hyperfine --warmup 3 --runs 10 \
+            './target/release/oas-verify canon /tmp/bench-sample.json > /tmp/output.json' \
+            --output json)
+
+          # Benchmark fingerprint command
+          FP_RESULT=$(hyperfine --warmup 3 --runs 10 \
+            './target/release/oas-verify fingerprint /tmp/bench-sample.json > /tmp/fp.json' \
+            --output json)
+
+          # Extract mean times (in seconds)
+          VERIFY_MEAN=$(echo "$VERIFY_RESULT" | jq -r '.results[0].mean')
+          CANON_MEAN=$(echo "$CANON_RESULT" | jq -r '.results[0].mean')
+          FP_MEAN=$(echo "$FP_RESULT" | jq -r '.results[0].mean')
+
+          # Calculate standard deviations
+          VERIFY_STDDEV=$(echo "$VERIFY_RESULT" | jq -r '.results[0].stddev')
+          CANON_STDDEV=$(echo "$CANON_RESULT" | jq -r '.results[0].stddev')
+          FP_STDDEV=$(echo "$FP_RESULT" | jq -r '.results[0].stddev')
+
+          # Create performance report
+          cat > ../reports/nightly/perf.json << EOF
+          {
+            "run_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
+            "run_id": "${{ github.run_id }}",
+            "run_number": "${{ github.run_number }}",
+            "sha": "${{ github.sha }}",
+            "host": "github-actions",
+            "benchmarks": {
+              "verify": {
+                "command": "oas-verify verify",
+                "mean_seconds": $VERIFY_MEAN,
+                "stddev_seconds": $VERIFY_STDDEV,
+                "runs": 10
+              },
+              "canon": {
+                "command": "oas-verify canon",
+                "mean_seconds": $CANON_MEAN,
+                "stddev_seconds": $CANON_STDDEV,
+                "runs": 10
+              },
+              "fingerprint": {
+                "command": "oas-verify fingerprint",
+                "mean_seconds": $FP_MEAN,
+                "stddev_seconds": $FP_STDDEV,
+                "runs": 10
+              }
+            }
+          }
+          EOF
+
+      - name: Commit performance results
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add reports/nightly/perf.json
+          git diff --staged --quiet || git commit -m "Nightly performance results - $(date -u +"%Y-%m-%d")"
+
+      - name: Push results
+        run: |
+          git push
+
+      - name: Upload benchmark results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-perf-${{ github.run_number }}
+          path: reports/nightly/perf.json
+          retention-days: 90
+
+      - name: Report performance summary
+        if: always()
+        run: |
+          if [ -f reports/nightly/perf.json ]; then
+            echo "## Nightly Performance Results - $(date -u +"%Y-%m-%d")" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo '```json' >> $GITHUB_STEP_SUMMARY
+            cat reports/nightly/perf.json >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          fi
