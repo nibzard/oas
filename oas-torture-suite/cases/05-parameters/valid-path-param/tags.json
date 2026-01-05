@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.PARAMETER.PATH_REQUIRED_MUST_BE_TRUE"],
+  "oas_version": "3.1",
+  "category": "parameters",
+  "tags": ["parameter-object", "path-parameter", "required-field"]
+}

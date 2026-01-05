@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.REF.MISSING_REF_FIELD",
+      "json_pointer": "#/paths/~1users/get/responses/200/content/application~1json/schema",
+      "level": "ERROR"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.REF.LOCAL_NOT_FOUND"],
+  "oas_version": "3.1",
+  "category": "refs",
+  "tags": ["reference-object", "local-ref", "json-pointer"]
+}
