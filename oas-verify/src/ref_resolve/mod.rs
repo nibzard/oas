@@ -159,23 +159,41 @@ pub fn escape_json_pointer(s: &str) -> String {
 /// # Returns
 /// A reference to the resolved value, or an error if the reference is invalid
 pub fn resolve_local_ref<'a>(doc: &'a Value, ref_value: &str) -> Result<&'a Value, RefError> {
-    resolve_local_ref_with_cycle_detection(doc, ref_value, &mut Vec::new())
+    resolve_local_ref_with_bounds(doc, ref_value, &mut Vec::new(), usize::MAX)
 }
 
-/// Resolve a local $ref with cycle detection
+/// Resolve a local $ref with bounds checking
 ///
-/// This is the internal implementation that tracks the resolution path
-/// to detect cycles. The `path` parameter contains the JSON Pointer strings
-/// of all $refs in the current resolution chain.
+/// This function resolves a $ref with cycle detection and depth limits.
 ///
 /// # Arguments
 /// * `doc` - The root document to resolve against
 /// * `ref_value` - The $ref string value to resolve
-/// * `path` - The current resolution path (visited $refs in order)
-fn resolve_local_ref_with_cycle_detection<'a>(
+/// * `path` - The current resolution path (for cycle detection)
+/// * `max_depth` - Maximum resolution depth (to prevent stack overflow)
+pub fn resolve_local_ref_with_bounds<'a>(
     doc: &'a Value,
     ref_value: &str,
     path: &mut Vec<String>,
+    max_depth: usize,
+) -> Result<&'a Value, RefError> {
+    resolve_local_ref_with_depth(doc, ref_value, path, 0, max_depth)
+}
+
+/// Internal resolution function with depth tracking
+///
+/// # Arguments
+/// * `doc` - The root document to resolve against
+/// * `ref_value` - The $ref string value to resolve
+/// * `path` - The current resolution path (for cycle detection)
+/// * `current_depth` - Current depth in the resolution chain
+/// * `max_depth` - Maximum allowed depth (0 means no nested refs allowed)
+fn resolve_local_ref_with_depth<'a>(
+    doc: &'a Value,
+    ref_value: &str,
+    path: &mut Vec<String>,
+    current_depth: usize,
+    max_depth: usize,
 ) -> Result<&'a Value, RefError> {
     // Parse the $ref value
     let (_uri, fragment) = parse_ref(ref_value)?;
@@ -207,9 +225,15 @@ fn resolve_local_ref_with_cycle_detection<'a>(
     // Check if the resolved value itself contains a $ref
     if let Some(nested_ref) = resolved.get("$ref") {
         if let Some(nested_ref_str) = nested_ref.as_str() {
-            // Recursively resolve the nested $ref
+            // Check depth limit before following nested ref
+            let next_depth = current_depth + 1;
+            if next_depth > max_depth {
+                path.pop();
+                return Err(RefError::MaxDepthExceeded(max_depth));
+            }
+            // Recursively resolve the nested $ref with increased depth
             // Note: this uses the same doc (local refs only)
-            let result = resolve_local_ref_with_cycle_detection(doc, nested_ref_str, path)?;
+            let result = resolve_local_ref_with_depth(doc, nested_ref_str, path, next_depth, max_depth)?;
             // Pop the current path after successful nested resolution
             path.pop();
             return Ok(result);
@@ -588,6 +612,118 @@ mod tests {
 
         let result_c = resolve_local_ref(&doc, "#/$defs/C").unwrap();
         assert_eq!(result_c["type"], "object");
+    }
+
+    // Tests for depth bounds
+
+    #[test]
+    fn test_resolve_local_ref_depth_limit_zero() {
+        // max_depth=0 allows initial lookup but no nested $refs
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0);
+        // Depth 0 means we can lookup A, but can't follow nested $ref to B
+        assert!(matches!(result, Err(RefError::MaxDepthExceeded(0))));
+    }
+
+    #[test]
+    fn test_resolve_local_ref_depth_limit_one() {
+        // max_depth=1 should allow one level of $ref resolution
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"$ref": "#/$defs/C"},
+                "C": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 1);
+        // Depth 1 allows A -> B (depth 1), but not B -> C (would be depth 2)
+        assert!(matches!(result, Err(RefError::MaxDepthExceeded(1))));
+    }
+
+    #[test]
+    fn test_resolve_local_ref_depth_limit_sufficient() {
+        // max_depth=3 should allow A -> B -> C -> D (3 nested refs)
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"$ref": "#/$defs/C"},
+                "C": {"$ref": "#/$defs/D"},
+                "D": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 3).unwrap();
+        assert_eq!(result["type"], "string");
+    }
+
+    #[test]
+    fn test_resolve_local_ref_depth_default_unlimited() {
+        // Default resolve_local_ref should have effectively unlimited depth
+        let doc = json!({
+            "$defs": {
+                "L1": {"$ref": "#/$defs/L2"},
+                "L2": {"$ref": "#/$defs/L3"},
+                "L3": {"$ref": "#/$defs/L4"},
+                "L4": {"$ref": "#/$defs/L5"},
+                "L5": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref(&doc, "#/$defs/L1").unwrap();
+        assert_eq!(result["type"], "string");
+    }
+
+    #[test]
+    fn test_resolve_local_ref_depth_limit_with_cycle() {
+        // Depth limit should take precedence over cycle detection
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"$ref": "#/$defs/C"},
+                "C": {"$ref": "#/$defs/A"}
+            }
+        });
+
+        // With depth limit 2, we should hit depth limit before cycle
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 2);
+        assert!(matches!(result, Err(RefError::MaxDepthExceeded(2))));
+    }
+
+    #[test]
+    fn test_resolve_local_ref_no_ref_no_depth_cost() {
+        // Resolving a value without $ref should not count against depth
+        let doc = json!({
+            "$defs": {
+                "A": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0).unwrap();
+        assert_eq!(result["type"], "string");
+    }
+
+    #[test]
+    fn test_resolve_local_ref_max_depth_exceeded_error_message() {
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0);
+        if let Err(RefError::MaxDepthExceeded(depth)) = result {
+            assert_eq!(depth, 0);
+        } else {
+            panic!("Expected MaxDepthExceeded error");
+        }
     }
 }
 

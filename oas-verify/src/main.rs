@@ -29,6 +29,9 @@ enum Commands {
         /// Output format
         #[arg(short, long, default_value = "text")]
         format: String,
+        /// Maximum $ref resolution depth (default: unlimited)
+        #[arg(long, default_value = "0")]
+        max_ref_depth: usize,
     },
     /// Output canonical JSON (RFC 8785)
     Canon {
@@ -52,7 +55,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Verify { path, oas_version, format } => {
+        Commands::Verify { path, oas_version, format, max_ref_depth: _ } => {
             let path = Path::new(&path);
 
             // Load the document
