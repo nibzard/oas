@@ -1,0 +1,70 @@
+name: Test Torture Suite Harness
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  test-harness:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-
+
+      - name: Build oas-verify
+        run: |
+          cd oas-verify
+          cargo build --release
+
+      - name: Build harness
+        run: |
+          cd oas-torture-suite/harness
+          cargo build --bin harness --release
+
+      - name: Run Torture Suite
+        run: |
+          cd oas-torture-suite
+          export OAS_VERIFY_BIN="../../oas-verify/target/release/oas-verify"
+          ./harness/target/release/harness run \
+            --root cases \
+            --oas 3.1 \
+            --validator "$OAS_VERIFY_BIN" \
+            --junit harness-results.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-results
+          path: |
+            oas-torture-suite/harness-results.xml
+            oas-torture-suite/summary.json
+            oas-torture-suite/failures.json
+          retention-days: 30
+
+      - name: Report test summary
+        if: always()
+        run: |
+          if [ -f oas-torture-suite/summary.json ]; then
+            echo "## Torture Suite Results" >> $GITHUB_STEP_SUMMARY
+            echo '```json' >> $GITHUB_STEP_SUMMARY
+            cat oas-torture-suite/summary.json >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          fi
