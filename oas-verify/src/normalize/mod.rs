@@ -70,8 +70,99 @@ pub fn detect_version(doc: &Value) -> Result<OasVersion, ParseVersionError> {
 /// Detect OAS version from a file path (loads and parses the file)
 pub fn detect_version_from_path(path: &std::path::Path) -> Result<OasVersion, ParseVersionError> {
     let doc = crate::parse::load_file(path)
-        .map_err(|e| ParseVersionError::InvalidFieldType)?;
+        .map_err(|_| ParseVersionError::InvalidFieldType)?;
     detect_version(&doc)
+}
+
+/// Normalize an OpenAPI document while preserving all extension fields
+///
+/// This function performs a lossless normalization pass that:
+/// 1. Preserves all x- extension fields at any level
+/// 2. Normalizes the document structure (e.g., ensures consistent key ordering)
+/// 3. Returns the normalized document
+///
+/// Per the OpenAPI specification, extension fields are:
+/// - prefixed with "x-"
+/// - allowed at any level in the document
+/// - MUST be preserved by tools
+pub fn normalize_document(doc: &Value) -> Value {
+    normalize_value(doc, "#")
+}
+
+/// Recursive normalization helper
+fn normalize_value(value: &Value, pointer: &str) -> Value {
+    match value {
+        Value::Object(obj) => {
+            let mut normalized = serde_json::Map::new();
+
+            // Process all fields, preserving x- extensions
+            for (key, val) in obj {
+                let new_pointer = format!("{}/{}", pointer, escape_json_pointer(key));
+                let normalized_val = normalize_value(val, &new_pointer);
+                normalized.insert(key.clone(), normalized_val);
+            }
+
+            Value::Object(normalized)
+        }
+        Value::Array(arr) => {
+            let normalized: Vec<Value> = arr
+                .iter()
+                .enumerate()
+                .map(|(idx, val)| {
+                    let new_pointer = format!("{}/{}", pointer, idx);
+                    normalize_value(val, &new_pointer)
+                })
+                .collect();
+            Value::Array(normalized)
+        }
+        // Scalars are already normalized
+        Value::Null => Value::Null,
+        Value::Bool(b) => Value::Bool(*b),
+        Value::Number(n) => Value::Number(n.clone()),
+        Value::String(s) => Value::String(s.clone()),
+    }
+}
+
+/// Escape a key for JSON Pointer usage
+fn escape_json_pointer(s: &str) -> String {
+    s.replace('~', "~0").replace('/', "~1")
+}
+
+/// Count extension fields (x-*) in a document
+pub fn count_extension_fields(doc: &Value) -> usize {
+    count_extensions_in_value(doc)
+}
+
+/// Recursive helper to count extension fields
+fn count_extensions_in_value(value: &Value) -> usize {
+    match value {
+        Value::Object(obj) => {
+            let direct_extensions = obj.keys().filter(|k| k.starts_with("x-")).count();
+            let nested_extensions: usize = obj.values()
+                .map(count_extensions_in_value)
+                .sum();
+            direct_extensions + nested_extensions
+        }
+        Value::Array(arr) => {
+            arr.iter()
+                .map(count_extensions_in_value)
+                .sum()
+        }
+        _ => 0,
+    }
+}
+
+/// Check if a key is an extension field
+pub fn is_extension_field(key: &str) -> bool {
+    key.starts_with("x-")
+}
+
+/// Get all extension field names from an object
+pub fn get_extension_fields(obj: &serde_json::Map<String, Value>) -> Vec<&str> {
+    obj.keys()
+        .filter(|k| k.starts_with("x-"))
+        .map(|s| s.as_str())
+        .collect()
 }
 
 #[cfg(test)]
@@ -165,5 +256,155 @@ mod tests {
         assert_eq!(OasVersion::V3_0.as_str(), "3.0");
         assert_eq!(OasVersion::V3_1.as_str(), "3.1");
         assert_eq!(OasVersion::V3_2.as_str(), "3.2");
+    }
+
+    #[test]
+    fn test_normalize_preserves_root_extensions() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "x-vendor-extension": "preserved",
+            "x-another": {"nested": "value"}
+        });
+
+        let normalized = normalize_document(&doc);
+
+        assert_eq!(normalized["x-vendor-extension"], "preserved");
+        assert_eq!(normalized["x-another"]["nested"], "value");
+    }
+
+    #[test]
+    fn test_normalize_preserves_nested_extensions() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {
+                "title": "Test",
+                "version": "1.0.0",
+                "x-info-custom": "value1"
+            },
+            "paths": {
+                "/users": {
+                    "x-path-custom": "value2",
+                    "get": {
+                        "x-operation-custom": "value3",
+                        "responses": {
+                            "200": {
+                                "x-response-custom": "value4"
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let normalized = normalize_document(&doc);
+
+        assert_eq!(normalized["info"]["x-info-custom"], "value1");
+        assert_eq!(normalized["paths"]["/users"]["x-path-custom"], "value2");
+        assert_eq!(normalized["paths"]["/users"]["get"]["x-operation-custom"], "value3");
+        assert_eq!(normalized["paths"]["/users"]["get"]["responses"]["200"]["x-response-custom"], "value4");
+    }
+
+    #[test]
+    fn test_normalize_preserves_schema_extensions() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "components": {
+                "schemas": {
+                    "User": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "x-field-annotation": "custom metadata"
+                            }
+                        },
+                        "x-schema-extension": true
+                    }
+                }
+            }
+        });
+
+        let normalized = normalize_document(&doc);
+
+        assert_eq!(normalized["components"]["schemas"]["User"]["x-schema-extension"], true);
+        assert_eq!(normalized["components"]["schemas"]["User"]["properties"]["name"]["x-field-annotation"], "custom metadata");
+    }
+
+    #[test]
+    fn test_count_extension_fields() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "x-root-ext": "1",
+            "x-root-ext2": "2",
+            "paths": {
+                "/users": {
+                    "x-path-ext": "3"
+                }
+            }
+        });
+
+        let count = count_extension_fields(&doc);
+        assert_eq!(count, 3);
+    }
+
+    #[test]
+    fn test_count_extension_fields_nested() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "x-ext1": {"nested": {"x-ext2": "value"}}
+        });
+
+        let count = count_extension_fields(&doc);
+        assert_eq!(count, 2);
+    }
+
+    #[test]
+    fn test_is_extension_field() {
+        assert!(is_extension_field("x-custom"));
+        assert!(is_extension_field("x-vendor-data"));
+        assert!(!is_extension_field("info"));
+        assert!(!is_extension_field("paths"));
+        assert!(!is_extension_field("custom")); // no x- prefix
+        assert!(!is_extension_field("X-custom")); // case sensitive
+    }
+
+    #[test]
+    fn test_get_extension_fields() {
+        let mut obj = serde_json::Map::new();
+        obj.insert("title".to_string(), json!("Test"));
+        obj.insert("x-custom".to_string(), json!("value1"));
+        obj.insert("x-vendor".to_string(), json!("value2"));
+        obj.insert("version".to_string(), json!("1.0.0"));
+
+        let extensions = get_extension_fields(&obj);
+        assert_eq!(extensions.len(), 2);
+        assert!(extensions.contains(&"x-custom"));
+        assert!(extensions.contains(&"x-vendor"));
+    }
+
+    #[test]
+    fn test_normalize_preserves_all_fields() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "paths": {},
+            "components": {},
+            "x-custom": "value"
+        });
+
+        let normalized = normalize_document(&doc);
+
+        // All standard fields preserved
+        assert_eq!(normalized["openapi"], "3.1.0");
+        assert_eq!(normalized["info"]["title"], "Test");
+        assert!(normalized["paths"].as_object().unwrap().is_empty());
+        assert!(normalized["components"].as_object().unwrap().is_empty());
+
+        // Extension preserved
+        assert_eq!(normalized["x-custom"], "value");
     }
 }
