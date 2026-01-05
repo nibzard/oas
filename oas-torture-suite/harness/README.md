@@ -249,6 +249,53 @@ Note: openapi-spec-validator doesn't provide JSON Pointers or structured rule ID
 - `json_pointer`: `"/"` (root, as location info isn't available)
 - `message`: Raw error message from the tool
 
+### Example: IBM OpenAPI Validator Adapter
+
+See `adapters/ibm_openapi_validator.rs` for a JavaScript/Node.js-based validator implementation:
+
+- Executes `lint-openapi` CLI (npm package: `ibm-openapi-validator`)
+- Parses structured JSON output with `-j` flag
+- Normalizes IBM's severity levels (error/warning/info/hint) → ValidationResult
+- Converts IBM path arrays to JSON Pointers (RFC 6901)
+- Installation: `npm install -g ibm-openapi-validator`
+
+#### IBM Validator Output Format
+
+```json
+{
+  "error": {
+    "results": [
+      {
+        "message": "Path contains two or more consecutive path parameter references",
+        "path": ["paths", "/v1/clouds/{cloud_id}/{region_id}"],
+        "rule": "ibm-no-consecutive-path-parameter-segments",
+        "line": 332
+      }
+    ]
+  },
+  "warning": {
+    "results": [...]
+  },
+  "info": {
+    "results": []
+  },
+  "hint": {
+    "results": []
+  }
+}
+```
+
+#### Adapter Normalization
+
+- `rule_id`: IBM rule identifier (e.g., `ibm-no-consecutive-path-parameter-segments`)
+- `json_pointer`: Converted from path array → `#/paths/~1v1~1clouds~1%7Bcloud_id%7D~1%7Bregion_id%7D`
+- `level`: Maps IBM severity → `error`/`warning`/`info`/`info` (hint→info)
+- `message`: Preserved verbatim from IBM output
+
+#### Pass/Fail Logic
+
+Validation passes if `error.results` is empty (warnings don't cause failure).
+
 ### Common Patterns
 
 #### CLI-based Validators
