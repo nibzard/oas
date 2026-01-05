@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::process::Command;
 use super::ValidatorAdapter;
-use super::validator::{ValidationResult, AdapterError, ValidationError};
+use super::validator::{ValidationResult, AdapterError};
 
 /// Adapter for oas-verify validator
 pub struct OasVerifyAdapter {
