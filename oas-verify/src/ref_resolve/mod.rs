@@ -79,6 +79,67 @@ pub enum RefError {
     MaxCountExceeded(usize),
 }
 
+impl RefError {
+    /// Returns a deterministic sort key for ordering errors consistently
+    ///
+    /// The ordering is:
+    /// 1. Error type (by declaration order in enum)
+    /// 2. For errors with string values: alphabetical by message
+    /// 3. For errors with numeric values: ascending by value
+    pub fn sort_key(&self) -> (usize, SortValue) {
+        let type_id = match self {
+            RefError::InvalidRefFormat(_) => 0,
+            RefError::RefNotFound(_) => 1,
+            RefError::InvalidJsonPointer(_) => 2,
+            RefError::CycleDetected(_) => 3,
+            RefError::RemoteRefNotAllowed(_) => 4,
+            RefError::RemoteRefNotInAllowlist(_) => 5,
+            RefError::MaxDepthExceeded(_) => 6,
+            RefError::MaxCountExceeded(_) => 7,
+        };
+        let value_key = match self {
+            RefError::InvalidRefFormat(s) => SortValue::String(s.clone()),
+            RefError::RefNotFound(s) => SortValue::String(s.clone()),
+            RefError::InvalidJsonPointer(s) => SortValue::String(s.clone()),
+            RefError::CycleDetected(s) => SortValue::String(s.clone()),
+            RefError::RemoteRefNotAllowed(s) => SortValue::String(s.clone()),
+            RefError::RemoteRefNotInAllowlist(s) => SortValue::String(s.clone()),
+            RefError::MaxDepthExceeded(n) => SortValue::Number(*n),
+            RefError::MaxCountExceeded(n) => SortValue::Number(*n),
+        };
+        (type_id, value_key)
+    }
+}
+
+/// Sort value for errors - either string or numeric
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+enum SortValue {
+    String(String),
+    Number(usize),
+}
+
+// Implement PartialEq and Eq for deterministic ordering
+impl PartialEq for RefError {
+    fn eq(&self, other: &Self) -> bool {
+        self.sort_key() == other.sort_key()
+    }
+}
+
+impl Eq for RefError {}
+
+// Implement Ord and PartialOrd for sorting
+impl PartialOrd for RefError {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl Ord for RefError {
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        self.sort_key().cmp(&other.sort_key())
+    }
+}
+
 /// Parsed $ref components: (optional_document_uri, json_pointer_fragment)
 pub type ParsedRef = (Option<String>, Option<String>);
 
@@ -1043,6 +1104,73 @@ mod tests {
         // Local refs should work with Pattern allowlist
         let result3 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::Pattern("https://example.com/**".to_string())).unwrap();
         assert_eq!(result3["type"], "string");
+    }
+
+    // Tests for deterministic error ordering
+
+    #[test]
+    fn test_ref_error_ordering_by_type() {
+        // Errors should be ordered by type first
+        let err1 = RefError::InvalidRefFormat("test".to_string());
+        let err2 = RefError::RefNotFound("test".to_string());
+        let err3 = RefError::MaxDepthExceeded(5);
+
+        let mut errors = vec![&err3, &err1, &err2];
+        errors.sort();
+        assert_eq!(errors[0].sort_key().0, err1.sort_key().0);
+        assert_eq!(errors[1].sort_key().0, err2.sort_key().0);
+        assert_eq!(errors[2].sort_key().0, err3.sort_key().0);
+    }
+
+    #[test]
+    fn test_ref_error_ordering_by_value_string() {
+        // String errors of same type should be ordered alphabetically
+        let err1 = RefError::RemoteRefNotAllowed("https://a.com".to_string());
+        let err2 = RefError::RemoteRefNotAllowed("https://b.com".to_string());
+        let err3 = RefError::RemoteRefNotAllowed("https://c.com".to_string());
+
+        let mut errors = vec![&err3, &err1, &err2];
+        errors.sort();
+        assert_eq!(errors[0], &err1);
+        assert_eq!(errors[1], &err2);
+        assert_eq!(errors[2], &err3);
+    }
+
+    #[test]
+    fn test_ref_error_ordering_by_value_numeric() {
+        // Numeric errors should be ordered ascending
+        let err1 = RefError::MaxDepthExceeded(1);
+        let err2 = RefError::MaxDepthExceeded(5);
+        let err3 = RefError::MaxDepthExceeded(10);
+
+        let mut errors = vec![&err3, &err1, &err2];
+        errors.sort();
+        assert_eq!(errors[0], &err1);
+        assert_eq!(errors[1], &err2);
+        assert_eq!(errors[2], &err3);
+    }
+
+    #[test]
+    fn test_ref_error_equality() {
+        // Errors with same type and value should be equal
+        let err1 = RefError::MaxDepthExceeded(5);
+        let err2 = RefError::MaxDepthExceeded(5);
+        assert_eq!(err1, err2);
+
+        let err3 = RefError::RemoteRefNotAllowed("https://example.com".to_string());
+        let err4 = RefError::RemoteRefNotAllowed("https://example.com".to_string());
+        assert_eq!(err3, err4);
+    }
+
+    #[test]
+    fn test_ref_error_partial_ord() {
+        // PartialOrd should behave consistently with Ord
+        let err1 = RefError::InvalidRefFormat("a".to_string());
+        let err2 = RefError::InvalidRefFormat("b".to_string());
+
+        assert_eq!(err1.partial_cmp(&err2), Some(std::cmp::Ordering::Less));
+        assert_eq!(err2.partial_cmp(&err1), Some(std::cmp::Ordering::Greater));
+        assert_eq!(err1.partial_cmp(&err1), Some(std::cmp::Ordering::Equal));
     }
 }
 
