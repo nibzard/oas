@@ -90,6 +90,84 @@ pub fn fingerprints_equal(a: &Fingerprint, b: &Fingerprint) -> bool {
     a.sha256 == b.sha256
 }
 
+/// Extract the "surface" of a document - functional fields only
+///
+/// The surface excludes non-functional fields like descriptions, examples,
+/// and documentation that don't affect the API contract or behavior.
+///
+/// This is useful for semantic hashing - two APIs that differ only in
+/// documentation will have the same surface fingerprint.
+pub fn extract_surface(doc: &Value) -> Value {
+    extract_surface_value(doc, "#")
+}
+
+/// Check if a field should be excluded from surface extraction at a given path
+fn should_exclude_field(key: &str, parent_pointer: &str) -> bool {
+    match key {
+        // Documentation fields - always exclude
+        "description" | "summary" => true,
+        // Examples - always exclude
+        "example" | "examples" => true,
+        // External documentation - always exclude
+        "externalDocs" => true,
+        // Title is only functional in /info (required), exclude elsewhere (schemas)
+        "title" => !parent_pointer.ends_with("/info"),
+        // Vendor documentation extensions
+        "x-code-samples" | "x-displayName" | "x-logo" | "x-tagGroups" => true,
+        // Everything else is functional
+        _ => false,
+    }
+}
+
+/// Recursive helper for surface extraction with path-aware exclusion
+fn extract_surface_value(value: &Value, pointer: &str) -> Value {
+    match value {
+        Value::Object(obj) => {
+            let mut surface = serde_json::Map::new();
+            for (key, val) in obj {
+                let new_pointer = format!("{}/{}", pointer, key);
+                // Skip excluded fields based on key and context
+                if should_exclude_field(key, pointer) {
+                    continue;
+                }
+                // Recursively process nested values
+                surface.insert(key.clone(), extract_surface_value(val, &new_pointer));
+            }
+            Value::Object(surface)
+        }
+        Value::Array(arr) => {
+            let surface: Vec<Value> = arr
+                .iter()
+                .enumerate()
+                .map(|(idx, v)| {
+                    let new_pointer = format!("{}/{}", pointer, idx);
+                    extract_surface_value(v, &new_pointer)
+                })
+                .collect();
+            Value::Array(surface)
+        }
+        // Scalars are preserved as-is
+        Value::Null => Value::Null,
+        Value::Bool(b) => Value::Bool(*b),
+        Value::Number(n) => Value::Number(n.clone()),
+        Value::String(s) => Value::String(s.clone()),
+    }
+}
+
+/// Generate surface fingerprint (excluding non-functional fields)
+///
+/// This creates a fingerprint based only on the functional parts of the API,
+/// ignoring documentation, examples, and other non-normative content.
+pub fn surface_fingerprint(doc: &Value) -> Fingerprint {
+    let surface = extract_surface(doc);
+    let canonical_json = canonicalize::canonicalize(&surface);
+    let sha256 = hash_sha256(&canonical_json);
+    Fingerprint {
+        sha256,
+        canonical_json,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -238,5 +316,208 @@ mod tests {
         let bytes = &[];
         let hex = hex_encode(bytes);
         assert_eq!(hex, "");
+    }
+
+    #[test]
+    fn test_extract_surface_removes_description() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {
+                "title": "Test API",
+                "version": "1.0.0",
+                "description": "This is a description"
+            },
+            "paths": {}
+        });
+
+        let surface = extract_surface(&doc);
+
+        // Description should be removed
+        assert!(!surface.to_string().contains("description"));
+        // But other fields preserved
+        assert_eq!(surface["info"]["title"], "Test API");
+        assert_eq!(surface["info"]["version"], "1.0.0");
+    }
+
+    #[test]
+    fn test_extract_surface_removes_summary() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {
+                        "summary": "Get users",
+                        "responses": {}
+                    }
+                }
+            }
+        });
+
+        let surface = extract_surface(&doc);
+
+        // Summary should be removed
+        assert!(!surface.to_string().contains("summary"));
+        // But responses preserved
+        assert!(surface["paths"]["/users"]["get"].get("responses").is_some());
+    }
+
+    #[test]
+    fn test_extract_surface_removes_examples() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {},
+                                        "example": {"name": "John"}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let surface = extract_surface(&doc);
+
+        // Example should be removed
+        assert!(!surface.to_string().contains("example"));
+        // But schema preserved
+        assert!(surface["paths"]["/users"]["get"]["responses"]["200"]["content"]["application/json"].get("schema").is_some());
+    }
+
+    #[test]
+    fn test_surface_fingerprint_ignores_description_changes() {
+        let doc1 = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "API", "version": "1.0.0", "description": "Version 1"},
+            "paths": {}
+        });
+
+        let doc2 = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "API", "version": "1.0.0", "description": "Version 2 - different"},
+            "paths": {}
+        });
+
+        let fp1 = surface_fingerprint(&doc1);
+        let fp2 = surface_fingerprint(&doc2);
+
+        // Surface fingerprints should be identical (only description differs)
+        assert_eq!(fp1.sha256, fp2.sha256);
+    }
+
+    #[test]
+    fn test_surface_fingerprint_detects_functional_changes() {
+        let doc1 = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "API", "version": "1.0.0"},
+            "paths": {}
+        });
+
+        let doc2 = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "API", "version": "2.0.0"},
+            "paths": {}
+        });
+
+        let fp1 = surface_fingerprint(&doc1);
+        let fp2 = surface_fingerprint(&doc2);
+
+        // Surface fingerprints should differ (version is functional)
+        assert_ne!(fp1.sha256, fp2.sha256);
+    }
+
+    #[test]
+    fn test_extract_surface_removes_external_docs() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "API", "version": "1.0.0"},
+            "externalDocs": {
+                "url": "https://example.com/docs",
+                "description": "External docs"
+            },
+            "paths": {}
+        });
+
+        let surface = extract_surface(&doc);
+
+        // externalDocs should be removed
+        assert!(!surface.to_string().contains("externalDocs"));
+        // But other fields preserved
+        assert_eq!(surface["info"]["title"], "API");
+    }
+
+    #[test]
+    fn test_extract_surface_removes_vendor_doc_extensions() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "API", "version": "1.0.0"},
+            "x-code-samples": [{"lang": "python", "source": "print('hello')"}],
+            "x-displayName": "My API",
+            "paths": {}
+        });
+
+        let surface = extract_surface(&doc);
+
+        // Documentation vendor extensions should be removed
+        assert!(!surface.to_string().contains("x-code-samples"));
+        assert!(!surface.to_string().contains("x-displayName"));
+        // But core fields preserved
+        assert_eq!(surface["info"]["title"], "API");
+    }
+
+    #[test]
+    fn test_extract_surface_preserves_functional_fields() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "getUsers",
+                        "parameters": [],
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let surface = extract_surface(&doc);
+
+        // Functional fields should be preserved
+        assert_eq!(surface["paths"]["/users"]["get"]["operationId"], "getUsers");
+        assert!(surface["paths"]["/users"]["get"].get("parameters").is_some());
+        assert!(surface["paths"]["/users"]["get"]["responses"].get("200").is_some());
+    }
+
+    #[test]
+    fn test_surface_vs_full_fingerprint() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {
+                "title": "API",
+                "version": "1.0.0",
+                "description": "A detailed description"
+            },
+            "paths": {}
+        });
+
+        let full_fp = Fingerprint::from_document(&doc);
+        let surface_fp = surface_fingerprint(&doc);
+
+        // Surface fingerprint should exclude description, so hashes differ
+        assert_ne!(full_fp.sha256, surface_fp.sha256);
+
+        // Surface JSON should not contain description
+        assert!(!surface_fp.canonical_json.contains("description"));
+        // Full JSON should contain description
+        assert!(full_fp.canonical_json.contains("description"));
     }
 }
