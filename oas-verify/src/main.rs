@@ -8,6 +8,7 @@ use oas_verify::{
     rules::{RuleRegistry, Severity, ValidationIssue},
 };
 use std::path::Path;
+use std::process::Command;
 
 #[derive(Parser)]
 #[command(name = "oas-verify")]
@@ -165,8 +166,37 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Ok(())
         }
         Commands::Suite { suite_path } => {
-            println!("Running suite from: {}", suite_path);
-            // TODO: Implement suite runner
+            let suite_path = Path::new(&suite_path);
+
+            // Call the harness binary
+            let harness_path = suite_path.join("harness/target/debug/harness");
+            let harness_bin = if harness_path.exists() {
+                harness_path
+            } else {
+                // Try release build
+                suite_path.join("harness/target/release/harness")
+            };
+
+            if !harness_bin.exists() {
+                return Err(format!(
+                    "Harness binary not found at {}. Please build the harness first with: cd {} && cargo build --bin harness",
+                    harness_bin.display(),
+                    suite_path.join("harness").display()
+                ).into());
+            }
+
+            println!("Running torture suite from: {}", suite_path.display());
+            println!("Using harness: {}", harness_bin.display());
+
+            let status = Command::new(&harness_bin)
+                .arg("run")
+                .current_dir(suite_path)
+                .status()?;
+
+            if !status.success() {
+                std::process::exit(status.code().unwrap_or(1));
+            }
+
             Ok(())
         }
     }
