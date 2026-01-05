@@ -104,6 +104,16 @@ impl RuleRegistry {
 
         // MediaType object rules
         self.register(Box::new(media_type_rules::InvalidSchemaType));
+
+        // Components object rules
+        self.register(Box::new(components_rules::InvalidKeyFormat));
+
+        // Security Scheme object rules
+        self.register(Box::new(security_scheme_rules::ApiKeyMissingName));
+        self.register(Box::new(security_scheme_rules::ApiKeyMissingIn));
+        self.register(Box::new(security_scheme_rules::HttpSchemeRequired));
+        self.register(Box::new(security_scheme_rules::OAuthFlowsRequired));
+        self.register(Box::new(security_scheme_rules::OpenIdUrlRequired));
     }
 
     /// Register a rule
@@ -942,6 +952,241 @@ mod media_type_rules {
     }
 }
 
+// Components object rules module
+mod components_rules {
+    use super::{Rule, ValidationIssue};
+    use regex::Regex;
+    use serde_json::Value;
+    use std::sync::LazyLock;
+
+    pub struct InvalidKeyFormat;
+
+    // Pattern for valid component keys: alphanumeric, dot, dash, underscore
+    static VALID_KEY_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^[a-zA-Z0-9._-]+$").unwrap()
+    });
+
+    impl Rule for InvalidKeyFormat {
+        fn id(&self) -> &'static str {
+            "OAS31.COMPONENTS.INVALID_KEY_FORMAT"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components").and_then(|v| v.as_object()) {
+                    // Check all component subsections
+                    for subsection_name in &[
+                        "schemas", "responses", "parameters", "examples",
+                        "requestBodies", "headers", "securitySchemes", "links",
+                        "callbacks", "pathItems"
+                    ] {
+                        if let Some(subsection) = components.get(*subsection_name).and_then(|v| v.as_object()) {
+                            for (key, _) in subsection {
+                                if !VALID_KEY_PATTERN.is_match(key) {
+                                    let json_pointer = format!("#/components/{}/{}",
+                                        subsection_name,
+                                        escape_json_pointer(key)
+                                    );
+                                    issues.push(ValidationIssue::error(
+                                        self.id(),
+                                        &json_pointer,
+                                        &format!("Component key '{}' must match pattern ^[a-zA-Z0-9._-]+$", key)
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+
+    fn escape_json_pointer(segment: &str) -> String {
+        segment.replace('~', "~0").replace('/', "~1")
+    }
+}
+
+// Security Scheme object rules module
+mod security_scheme_rules {
+    use super::{Rule, ValidationIssue};
+    use serde_json::Value;
+
+    pub struct ApiKeyMissingName;
+    pub struct ApiKeyMissingIn;
+    pub struct HttpSchemeRequired;
+    pub struct OAuthFlowsRequired;
+    pub struct OpenIdUrlRequired;
+
+    impl Rule for ApiKeyMissingName {
+        fn id(&self) -> &'static str {
+            "OAS31.SEC.APIKEY_MISSING_NAME"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components").and_then(|v| v.as_object()) {
+                    if let Some(security_schemes) = components.get("securitySchemes").and_then(|v| v.as_object()) {
+                        for (scheme_name, scheme) in security_schemes {
+                            if let Some(scheme_obj) = scheme.as_object() {
+                                if scheme_obj.get("type").and_then(|v| v.as_str()) == Some("apiKey") {
+                                    if !scheme_obj.contains_key("name") {
+                                        let json_pointer = format!("#/components/securitySchemes/{}", scheme_name);
+                                        issues.push(ValidationIssue::error(
+                                            self.id(),
+                                            &json_pointer,
+                                            "Security scheme with type 'apiKey' must include required field 'name'"
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+
+    impl Rule for ApiKeyMissingIn {
+        fn id(&self) -> &'static str {
+            "OAS31.SEC.APIKEY_MISSING_IN"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components").and_then(|v| v.as_object()) {
+                    if let Some(security_schemes) = components.get("securitySchemes").and_then(|v| v.as_object()) {
+                        for (scheme_name, scheme) in security_schemes {
+                            if let Some(scheme_obj) = scheme.as_object() {
+                                if scheme_obj.get("type").and_then(|v| v.as_str()) == Some("apiKey") {
+                                    if !scheme_obj.contains_key("in") {
+                                        let json_pointer = format!("#/components/securitySchemes/{}", scheme_name);
+                                        issues.push(ValidationIssue::error(
+                                            self.id(),
+                                            &json_pointer,
+                                            "Security scheme with type 'apiKey' must include required field 'in'"
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+
+    impl Rule for HttpSchemeRequired {
+        fn id(&self) -> &'static str {
+            "OAS31.SEC.HTTP_SCHEME_REQUIRED"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components").and_then(|v| v.as_object()) {
+                    if let Some(security_schemes) = components.get("securitySchemes").and_then(|v| v.as_object()) {
+                        for (scheme_name, scheme) in security_schemes {
+                            if let Some(scheme_obj) = scheme.as_object() {
+                                if scheme_obj.get("type").and_then(|v| v.as_str()) == Some("http") {
+                                    if !scheme_obj.contains_key("scheme") {
+                                        let json_pointer = format!("#/components/securitySchemes/{}", scheme_name);
+                                        issues.push(ValidationIssue::error(
+                                            self.id(),
+                                            &json_pointer,
+                                            "Security scheme with type 'http' must include required field 'scheme'"
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+
+    impl Rule for OAuthFlowsRequired {
+        fn id(&self) -> &'static str {
+            "OAS31.SEC.OAUTH_FLOWS_REQUIRED"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components").and_then(|v| v.as_object()) {
+                    if let Some(security_schemes) = components.get("securitySchemes").and_then(|v| v.as_object()) {
+                        for (scheme_name, scheme) in security_schemes {
+                            if let Some(scheme_obj) = scheme.as_object() {
+                                if scheme_obj.get("type").and_then(|v| v.as_str()) == Some("oauth2") {
+                                    if !scheme_obj.contains_key("flows") {
+                                        let json_pointer = format!("#/components/securitySchemes/{}", scheme_name);
+                                        issues.push(ValidationIssue::error(
+                                            self.id(),
+                                            &json_pointer,
+                                            "Security scheme with type 'oauth2' must include required field 'flows'"
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+
+    impl Rule for OpenIdUrlRequired {
+        fn id(&self) -> &'static str {
+            "OAS31.SEC.OPENID_URL_REQUIRED"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components").and_then(|v| v.as_object()) {
+                    if let Some(security_schemes) = components.get("securitySchemes").and_then(|v| v.as_object()) {
+                        for (scheme_name, scheme) in security_schemes {
+                            if let Some(scheme_obj) = scheme.as_object() {
+                                if scheme_obj.get("type").and_then(|v| v.as_str()) == Some("openIdConnect") {
+                                    if !scheme_obj.contains_key("openIdConnectUrl") {
+                                        let json_pointer = format!("#/components/securitySchemes/{}", scheme_name);
+                                        issues.push(ValidationIssue::error(
+                                            self.id(),
+                                            &json_pointer,
+                                            "Security scheme with type 'openIdConnect' must include required field 'openIdConnectUrl'"
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1712,5 +1957,348 @@ mod tests {
         assert!(issues.iter().any(|i| i.rule_id == "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE"));
         let issue = issues.iter().find(|i| i.rule_id == "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE").unwrap();
         assert!(issue.message.contains("number"));
+    }
+
+    // Components rule tests
+
+    #[test]
+    fn test_components_invalid_key_format() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "schemas": {
+                    "ValidSchema": {"type": "string"},
+                    "Invalid Schema": {"type": "object"},
+                    "Invalid@Schema": {"type": "array"}
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.COMPONENTS.INVALID_KEY_FORMAT"));
+
+        let invalid_issues: Vec<_> = issues.iter()
+            .filter(|i| i.rule_id == "OAS31.COMPONENTS.INVALID_KEY_FORMAT")
+            .collect();
+        assert_eq!(invalid_issues.len(), 2);
+
+        // Check that both invalid keys are reported
+        let keys: Vec<_> = invalid_issues.iter()
+            .flat_map(|i| i.json_pointer.split('/').last())
+            .collect();
+        assert!(keys.contains(&"Invalid%20Schema"));
+        assert!(keys.contains(&"Invalid@Schema"));
+    }
+
+    #[test]
+    fn test_components_valid_key_format() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "schemas": {
+                    "UserSchema": {"type": "object"},
+                    "user_schema": {"type": "object"},
+                    "User-Schema": {"type": "object"},
+                    "User.Schema": {"type": "object"},
+                    "User123": {"type": "object"}
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.COMPONENTS.INVALID_KEY_FORMAT"));
+    }
+
+    // Security Scheme rule tests
+
+    #[test]
+    fn test_apikey_missing_name() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "securitySchemes": {
+                    "ApiKeyAuth": {
+                        "type": "apiKey",
+                        "in": "header"
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.SEC.APIKEY_MISSING_NAME"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.SEC.APIKEY_MISSING_NAME").unwrap();
+        assert_eq!(issue.json_pointer, "#/components/securitySchemes/ApiKeyAuth");
+        assert!(issue.message.contains("name"));
+    }
+
+    #[test]
+    fn test_apikey_missing_in() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "securitySchemes": {
+                    "ApiKeyAuth": {
+                        "type": "apiKey",
+                        "name": "X-API-Key"
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.SEC.APIKEY_MISSING_IN"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.SEC.APIKEY_MISSING_IN").unwrap();
+        assert_eq!(issue.json_pointer, "#/components/securitySchemes/ApiKeyAuth");
+        assert!(issue.message.contains("in"));
+    }
+
+    #[test]
+    fn test_valid_apikey() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "securitySchemes": {
+                    "ApiKeyAuth": {
+                        "type": "apiKey",
+                        "name": "X-API-Key",
+                        "in": "header"
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        let apikey_issues: Vec<_> = issues.iter()
+            .filter(|i| i.rule_id.starts_with("OAS31.SEC.APIKEY"))
+            .collect();
+        assert!(apikey_issues.is_empty(), "Unexpected apiKey issues: {:?}", apikey_issues);
+    }
+
+    #[test]
+    fn test_http_missing_scheme() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "securitySchemes": {
+                    "BasicAuth": {
+                        "type": "http",
+                        "description": "Basic authentication"
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.SEC.HTTP_SCHEME_REQUIRED"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.SEC.HTTP_SCHEME_REQUIRED").unwrap();
+        assert_eq!(issue.json_pointer, "#/components/securitySchemes/BasicAuth");
+        assert!(issue.message.contains("scheme"));
+    }
+
+    #[test]
+    fn test_valid_http_schemes() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "securitySchemes": {
+                    "BearerAuth": {
+                        "type": "http",
+                        "scheme": "bearer"
+                    },
+                    "BasicAuth": {
+                        "type": "http",
+                        "scheme": "basic"
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.SEC.HTTP_SCHEME_REQUIRED"));
+    }
+
+    #[test]
+    fn test_oauth2_missing_flows() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "securitySchemes": {
+                    "OAuth2Auth": {
+                        "type": "oauth2",
+                        "description": "OAuth2 authentication"
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.SEC.OAUTH_FLOWS_REQUIRED"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.SEC.OAUTH_FLOWS_REQUIRED").unwrap();
+        assert_eq!(issue.json_pointer, "#/components/securitySchemes/OAuth2Auth");
+        assert!(issue.message.contains("flows"));
+    }
+
+    #[test]
+    fn test_valid_oauth2() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "securitySchemes": {
+                    "OAuth2Auth": {
+                        "type": "oauth2",
+                        "description": "OAuth2 authentication",
+                        "flows": {
+                            "implicit": {
+                                "authorizationUrl": "https://example.com/oauth/authorize",
+                                "scopes": {
+                                    "read:users": "Read user information"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.SEC.OAUTH_FLOWS_REQUIRED"));
+    }
+
+    #[test]
+    fn test_openid_connect_missing_url() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "securitySchemes": {
+                    "OpenIDConnectAuth": {
+                        "type": "openIdConnect",
+                        "description": "OpenID Connect authentication"
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.SEC.OPENID_URL_REQUIRED"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.SEC.OPENID_URL_REQUIRED").unwrap();
+        assert_eq!(issue.json_pointer, "#/components/securitySchemes/OpenIDConnectAuth");
+        assert!(issue.message.contains("openIdConnectUrl"));
+    }
+
+    #[test]
+    fn test_valid_openid_connect() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "securitySchemes": {
+                    "OpenIDConnectAuth": {
+                        "type": "openIdConnect",
+                        "description": "OpenID Connect authentication",
+                        "openIdConnectUrl": "https://example.com/.well-known/openid-configuration"
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.SEC.OPENID_URL_REQUIRED"));
+    }
+
+    #[test]
+    fn test_all_security_scheme_types_valid() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {},
+            "components": {
+                "securitySchemes": {
+                    "ApiKeyAuth": {
+                        "type": "apiKey",
+                        "name": "X-API-Key",
+                        "in": "header"
+                    },
+                    "HttpBearer": {
+                        "type": "http",
+                        "scheme": "bearer"
+                    },
+                    "HttpBasic": {
+                        "type": "http",
+                        "scheme": "basic"
+                    },
+                    "OAuth2": {
+                        "type": "oauth2",
+                        "flows": {
+                            "implicit": {
+                                "authorizationUrl": "https://example.com/oauth",
+                                "scopes": {}
+                            }
+                        }
+                    },
+                    "OpenIDConnect": {
+                        "type": "openIdConnect",
+                        "openIdConnectUrl": "https://example.com/.well-known/openid-configuration"
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        let security_issues: Vec<_> = issues.iter()
+            .filter(|i| i.rule_id.starts_with("OAS31.SEC."))
+            .collect();
+        assert!(security_issues.is_empty(), "Unexpected security scheme issues: {:?}", security_issues);
     }
 }

@@ -257,8 +257,8 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E5] Implement rule: local $ref must resolve. [rule-engine]
 	•	[E5] Implement rule: $ref cycle must be detected. [rule-engine]
 	•	[E5] Implement tool-policy rule: remote $ref blocked by default. [rule-engine]
-	•	[E5] Implement rule: components subsections must be objects (if active). [rule-engine]
-	•	[E5] Implement security scheme required fields rules for each scheme type (if active). [rule-engine]
+	•	[E5] Implement rule: components subsections must be objects (if active). [rule-engine] ✅ DONE
+	•	[E5] Implement security scheme required fields rules for each scheme type (if active). [rule-engine] ✅ DONE
 	•	[E5] Implement tool rule: schema dialect mismatch detection (if active). [rule-engine]
 
 7C) Report formats
