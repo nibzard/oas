@@ -252,10 +252,10 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E5] ~~Implement rule: info object missing version field.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.INFO.MISSING_VERSION rule in src/rules/mod.rs with unit tests.]
 	•	[E5] ~~Implement rules: operation object validation.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.OPERATION.RESPONSES_REQUIRED, OAS31.OPERATION.DUPLICATE_OPERATION_ID, OAS31.OPERATION.DUPLICATE_PARAMETERS, and OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD rules in src/rules/mod.rs with unit tests.]
 	•	[E5] Implement rule: response missing description (if active). [rule-engine]
-	•	[E5] Implement rule: reference object missing $ref. [rule-engine]
+	•	[E5] ~~Implement rule: reference object missing $ref.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.REF.MISSING_REF_FIELD rule in src/rules/mod.rs with unit tests. Detects inline schemas in media type content positions that should use component references.]
 	•	[E5] Implement rule: reference object has illegal sibling fields (if active). [rule-engine]
-	•	[E5] Implement rule: local $ref must resolve. [rule-engine]
-	•	[E5] Implement rule: $ref cycle must be detected. [rule-engine]
+	•	[E5] ~~Implement rule: local $ref must resolve.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.REF.LOCAL_NOT_FOUND rule in src/rules/mod.rs with unit tests. Validates that local JSON Pointer references resolve to existing nodes.]
+	•	[E5] ~~Implement rule: $ref cycle must be detected.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.REF.CYCLE_DETECTED rule in src/rules/mod.rs with unit tests. Detects circular $ref chains using DFS traversal with path tracking.]
 	•	[E5] Implement tool-policy rule: remote $ref blocked by default. [rule-engine]
 	•	[E5] Implement rule: components subsections must be objects (if active). [rule-engine] ✅ DONE
 	•	[E5] Implement security scheme required fields rules for each scheme type (if active). [rule-engine] ✅ DONE
