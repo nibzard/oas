@@ -168,6 +168,105 @@ pub fn surface_fingerprint(doc: &Value) -> Fingerprint {
     }
 }
 
+/// Represents a single operation in the OpenAPI document
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct OperationId {
+    /// HTTP method (GET, POST, PUT, DELETE, etc.)
+    pub method: String,
+    /// Path template (e.g., "/users", "/users/{id}")
+    pub path: String,
+}
+
+impl OperationId {
+    /// Create a new operation ID
+    pub fn new(method: String, path: String) -> Self {
+        Self { method, path }
+    }
+
+    /// Get the stable string representation: "{method} {path}"
+    pub fn as_str(&self) -> String {
+        format!("{} {}", self.method.to_uppercase(), self.path)
+    }
+}
+
+impl std::fmt::Display for OperationId {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}", self.as_str())
+    }
+}
+
+/// Enumerate all operations from an OpenAPI document
+///
+/// Returns a sorted list of operation IDs in the format "{method} {path}".
+/// The result is sorted by path first, then method, ensuring deterministic ordering.
+///
+/// # Example
+/// ```
+/// let doc = json!({
+///     "openapi": "3.1.0",
+///     "paths": {
+///         "/users": {
+///             "get": {"operationId": "listUsers"},
+///             "post": {"operationId": "createUser"}
+///         },
+///         "/users/{id}": {
+///             "get": {"operationId": "getUser"}
+///         }
+///     }
+/// });
+///
+/// let ops = enumerate_operations(&doc);
+/// // Returns: [
+/// //   "GET /users",
+/// //   "POST /users",
+/// //   "GET /users/{id}"
+/// // ]
+/// ```
+pub fn enumerate_operations(doc: &Value) -> Vec<OperationId> {
+    let mut operations = Vec::new();
+
+    // Get the paths object
+    let paths = doc.get("paths").and_then(|p| p.as_object());
+
+    if let Some(paths_obj) = paths {
+        // HTTP methods defined in OpenAPI spec
+        let methods = [
+            "get", "put", "post", "delete", "options", "head", "patch", "trace",
+        ];
+
+        // Collect all operations
+        for (path, path_item) in paths_obj {
+            if let Some(path_obj) = path_item.as_object() {
+                for method in &methods {
+                    if path_obj.contains_key(*method) {
+                        operations.push(OperationId::new(
+                            method.to_uppercase(),
+                            path.clone(),
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    // Sort by path first, then method for deterministic ordering
+    operations.sort_by(|a, b| {
+        a.path.cmp(&b.path).then_with(|| a.method.cmp(&b.method))
+    });
+
+    operations
+}
+
+/// Get operation IDs as strings
+///
+/// Convenience wrapper that returns operation IDs as strings instead of OperationId objects.
+pub fn get_operation_ids(doc: &Value) -> Vec<String> {
+    enumerate_operations(doc)
+        .into_iter()
+        .map(|op| op.as_str())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -519,5 +618,162 @@ mod tests {
         assert!(!surface_fp.canonical_json.contains("description"));
         // Full JSON should contain description
         assert!(full_fp.canonical_json.contains("description"));
+    }
+
+    // Tests for operation enumeration
+
+    #[test]
+    fn test_enumerate_operations_simple() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {"operationId": "listUsers"},
+                    "post": {"operationId": "createUser"}
+                }
+            }
+        });
+
+        let ops = enumerate_operations(&doc);
+
+        assert_eq!(ops.len(), 2);
+        assert_eq!(ops[0].as_str(), "GET /users");
+        assert_eq!(ops[1].as_str(), "POST /users");
+    }
+
+    #[test]
+    fn test_enumerate_operations_multiple_paths() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {"operationId": "listUsers"},
+                    "post": {"operationId": "createUser"}
+                },
+                "/users/{id}": {
+                    "get": {"operationId": "getUser"},
+                    "put": {"operationId": "updateUser"},
+                    "delete": {"operationId": "deleteUser"}
+                }
+            }
+        });
+
+        let ops = enumerate_operations(&doc);
+
+        assert_eq!(ops.len(), 5);
+        assert_eq!(ops[0].as_str(), "GET /users");
+        assert_eq!(ops[1].as_str(), "POST /users");
+        assert_eq!(ops[2].as_str(), "DELETE /users/{id}");
+        assert_eq!(ops[3].as_str(), "GET /users/{id}");
+        assert_eq!(ops[4].as_str(), "PUT /users/{id}");
+    }
+
+    #[test]
+    fn test_enumerate_operations_deterministic_ordering() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users/{id}": {"delete": {}},
+                "/posts": {"get": {}},
+                "/users": {"post": {}, "get": {}},
+                "/comments": {"post": {}}
+            }
+        });
+
+        let ops = enumerate_operations(&doc);
+
+        // Should be sorted by path then method
+        assert_eq!(ops.len(), 5);
+        assert_eq!(ops[0].as_str(), "POST /comments");
+        assert_eq!(ops[1].as_str(), "GET /posts");
+        assert_eq!(ops[2].as_str(), "GET /users");
+        assert_eq!(ops[3].as_str(), "POST /users");
+        assert_eq!(ops[4].as_str(), "DELETE /users/{id}");
+    }
+
+    #[test]
+    fn test_enumerate_operations_all_http_methods() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/resource": {
+                    "get": {},
+                    "put": {},
+                    "post": {},
+                    "delete": {},
+                    "options": {},
+                    "head": {},
+                    "patch": {},
+                    "trace": {}
+                }
+            }
+        });
+
+        let ops = enumerate_operations(&doc);
+
+        assert_eq!(ops.len(), 8);
+        // Methods should be in alphabetical order within the same path
+        assert_eq!(ops[0].as_str(), "DELETE /resource");
+        assert_eq!(ops[1].as_str(), "GET /resource");
+        assert_eq!(ops[2].as_str(), "HEAD /resource");
+        assert_eq!(ops[3].as_str(), "OPTIONS /resource");
+        assert_eq!(ops[4].as_str(), "PATCH /resource");
+        assert_eq!(ops[5].as_str(), "POST /resource");
+        assert_eq!(ops[6].as_str(), "PUT /resource");
+        assert_eq!(ops[7].as_str(), "TRACE /resource");
+    }
+
+    #[test]
+    fn test_enumerate_operations_empty_paths() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {}
+        });
+
+        let ops = enumerate_operations(&doc);
+        assert!(ops.is_empty());
+    }
+
+    #[test]
+    fn test_enumerate_operations_no_paths_field() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "API", "version": "1.0.0"}
+        });
+
+        let ops = enumerate_operations(&doc);
+        assert!(ops.is_empty());
+    }
+
+    #[test]
+    fn test_operation_id_display() {
+        let op = OperationId::new("GET".to_string(), "/users".to_string());
+        assert_eq!(format!("{}", op), "GET /users");
+        assert_eq!(op.as_str(), "GET /users");
+    }
+
+    #[test]
+    fn test_operation_id_ord() {
+        let op1 = OperationId::new("GET".to_string(), "/users".to_string());
+        let op2 = OperationId::new("POST".to_string(), "/users".to_string());
+        let op3 = OperationId::new("GET".to_string(), "/users/{id}".to_string());
+
+        assert!(op1 < op2); // Same path, GET < POST
+        assert!(op1 < op3); // Different paths, /users < /users/{id}
+    }
+
+    #[test]
+    fn test_get_operation_ids() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {"get": {}},
+                "/posts": {"post": {}}
+            }
+        });
+
+        let ids = get_operation_ids(&doc);
+        // Sorted by path: /posts before /users
+        assert_eq!(ids, vec!["POST /posts", "GET /users"]);
     }
 }
