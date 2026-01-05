@@ -1,0 +1,151 @@
+name: Determinism Checks
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  determinism:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-determinism-${{ hashFiles('oas-verify/**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-determinism-
+
+      - name: Build oas-verify
+        run: |
+          cd oas-verify
+          cargo build --release
+
+      - name: Create test document
+        run: |
+          cat > /tmp/test-openapi.json << 'EOF'
+          {
+            "openapi": "3.1.0",
+            "info": {
+              "title": "Test API",
+              "version": "1.0.0"
+            },
+            "paths": {
+              "/users": {
+                "get": {
+                  "summary": "List users",
+                  "operationId": "listUsers",
+                  "responses": {
+                    "200": {
+                      "description": "Success"
+                    }
+                  }
+                }
+              }
+            }
+          }
+          EOF
+
+      - name: Run canon multiple times and verify determinism
+        run: |
+          cd oas-verify
+
+          # Run 3 times
+          ./target/release/oas-verify canon /tmp/test-openapi.json > /tmp/canon1.json
+          ./target/release/oas-verify canon /tmp/test-openapi.json > /tmp/canon2.json
+          ./target/release/oas-verify canon /tmp/test-openapi.json > /tmp/canon3.json
+
+          # Compare all outputs
+          if ! diff -q /tmp/canon1.json /tmp/canon2.json; then
+            echo "::error::Canon outputs differ between run 1 and run 2"
+            echo "Run 1:"
+            cat /tmp/canon1.json
+            echo "Run 2:"
+            cat /tmp/canon2.json
+            exit 1
+          fi
+
+          if ! diff -q /tmp/canon2.json /tmp/canon3.json; then
+            echo "::error::Canon outputs differ between run 2 and run 3"
+            echo "Run 2:"
+            cat /tmp/canon2.json
+            echo "Run 3:"
+            cat /tmp/canon3.json
+            exit 1
+          fi
+
+          echo "✓ Canon output is deterministic (all 3 runs produced identical output)"
+
+      - name: Run fingerprint multiple times and verify determinism
+        run: |
+          cd oas-verify
+
+          # Run 3 times
+          ./target/release/oas-verify fingerprint /tmp/test-openapi.json > /tmp/fp1.json
+          ./target/release/oas-verify fingerprint /tmp/test-openapi.json > /tmp/fp2.json
+          ./target/release/oas-verify fingerprint /tmp/test-openapi.json > /tmp/fp3.json
+
+          # Compare all outputs
+          if ! diff -q /tmp/fp1.json /tmp/fp2.json; then
+            echo "::error::Fingerprint outputs differ between run 1 and run 2"
+            echo "Run 1:"
+            cat /tmp/fp1.json
+            echo "Run 2:"
+            cat /tmp/fp2.json
+            exit 1
+          fi
+
+          if ! diff -q /tmp/fp2.json /tmp/fp3.json; then
+            echo "::error::Fingerprint outputs differ between run 2 and run 3"
+            echo "Run 2:"
+            cat /tmp/fp2.json
+            echo "Run 3:"
+            cat /tmp/fp3.json
+            exit 1
+          fi
+
+          echo "✓ Fingerprint output is deterministic (all 3 runs produced identical output)"
+
+      - name: Verify canon is valid JSON
+        run: |
+          if ! jq empty /tmp/canon1.json 2>/dev/null; then
+            echo "::error::Canon output is not valid JSON"
+            cat /tmp/canon1.json
+            exit 1
+          fi
+          echo "✓ Canon output is valid JSON"
+
+      - name: Verify fingerprint is valid JSON
+        run: |
+          if ! jq empty /tmp/fp1.json 2>/dev/null; then
+            echo "::error::Fingerprint output is not valid JSON"
+            cat /tmp/fp1.json
+            exit 1
+          fi
+          echo "✓ Fingerprint output is valid JSON"
+
+      - name: Upload test outputs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: determinism-outputs
+          path: |
+            /tmp/canon1.json
+            /tmp/canon2.json
+            /tmp/canon3.json
+            /tmp/fp1.json
+            /tmp/fp2.json
+            /tmp/fp3.json
+          retention-days: 7
