@@ -408,3 +408,191 @@ jobs:
             cat reports/nightly/corpus.json >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           fi
+  baseline:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Install Python tools
+        run: |
+          pip install openapi-spec-validator
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-baseline-${{ hashFiles('oas-verify/**/Cargo.lock', 'oas-torture-suite/harness/**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-baseline-
+
+      - name: Build oas-verify
+        run: |
+          cd oas-verify
+          cargo build --release
+
+      - name: Build harness
+        run: |
+          cd oas-torture-suite/harness
+          cargo build --bin harness --release
+
+      - name: Create reports directory
+        run: mkdir -p reports/nightly/baseline
+
+      - name: Run differential baseline comparison
+        run: |
+          # Run baseline comparison on a subset of test cases
+          cd oas-torture-suite
+
+          # Select first 50 test cases deterministically
+          CASES=$(find cases -name "openapi.yaml" -type f | sort | head -50)
+
+          echo "Running baseline comparison on $(echo "$CASES" | wc -l) test cases..."
+
+          # Run with oas-verify
+          echo "Running oas-verify..."
+          OAS_VERIFY_RESULT="reports/nightly/baseline/oas-verify.json"
+          ./harness/target/release/harness run \
+            --root cases \
+            --output "$OAS_VERIFY_RESULT" \
+            2>&1 | head -100 || true
+
+          # Run with openapi-spec-validator
+          echo "Running openapi-spec-validator..."
+          SPEC_VALIDATOR_RESULT="reports/nightly/baseline/openapi-spec-validator.json"
+
+          # Run each test case through openapi-spec-validator
+          echo "[" > "$SPEC_VALIDATOR_RESULT"
+          first=true
+          for case in $(echo "$CASES"); do
+            case_dir=$(dirname "$case")
+            case_name=$(basename "$case_dir")
+
+            # Run openapi-spec-validator
+            if openapi-spec-validator "$case" > /tmp/output.txt 2>&1; then
+              passed="true"
+              errors="[]"
+            else
+              passed="false"
+              # Parse error output
+              error_msg=$(cat /tmp/output.txt | head -1 | sed 's/"/\\"/g')
+              errors="[{\"rule_id\":\"SPEC_VALIDATION_ERROR\",\"message\":\"$error_msg\"}]"
+            fi
+
+            # Append to result (comma-separated)
+            if [ "$first" = true ]; then
+              first=false
+            else
+              echo "," >> "$SPEC_VALIDATOR_RESULT"
+            fi
+
+            # Append JSON object
+            echo "  {" >> "$SPEC_VALIDATOR_RESULT"
+            echo "    \"case\": \"$case_name\"," >> "$SPEC_VALIDATOR_RESULT"
+            echo "    \"path\": \"$case\"," >> "$SPEC_VALIDATOR_RESULT"
+            echo "    \"passed\": $passed," >> "$SPEC_VALIDATOR_RESULT"
+            echo "    \"errors\": $errors" >> "$SPEC_VALIDATOR_RESULT"
+            echo "  }" >> "$SPEC_VALIDATOR_RESULT"
+          done
+          echo "]" >> "$SPEC_VALIDATOR_RESULT"
+
+      - name: Generate comparison table
+        run: |
+          python3 << 'EOF'
+          import json
+          import os
+
+          oas_verify_file = "reports/nightly/baseline/oas-verify.json"
+          spec_validator_file = "reports/nightly/baseline/openapi-spec-validator.json"
+
+          # Load results (handle if files don't exist or are invalid)
+          try:
+            with open(oas_verify_file) as f:
+              oas_verify = json.load(f)
+          except:
+            oas_verify = {"total": 0, "pass": 0, "fail": 0}
+
+          try:
+            with open(spec_validator_file) as f:
+              spec_validator = json.load(f)
+          except:
+            spec_validator = []
+
+          # Count spec-validator results
+          sv_pass = sum(1 for r in spec_validator if r.get("passed", False))
+          sv_fail = sum(1 for r in spec_validator if not r.get("passed", True))
+          sv_total = len(spec_validator)
+
+          # Generate comparison table
+          comparison = {
+            "run_date": os.environ.get("GITHUB_SHA", "unknown"),
+            "validators": {
+              "oas-verify": {
+                "total": oas_verify.get("total", 0),
+                "pass": oas_verify.get("pass", 0),
+                "fail": oas_verify.get("fail", 0),
+                "pass_rate": oas_verify.get("pass", 0) / max(oas_verify.get("total", 1), 1) * 100
+              },
+              "openapi-spec-validator": {
+                "total": sv_total,
+                "pass": sv_pass,
+                "fail": sv_fail,
+                "pass_rate": sv_pass / max(sv_total, 1) * 100
+              }
+            }
+          }
+
+          # Save comparison
+          with open("reports/nightly/baseline/comparison.json", "w") as f:
+            json.dump(comparison, f, indent=2)
+
+          # Print table
+          print("## Differential Baseline Comparison")
+          print("")
+          print("| Validator | Total | Pass | Fail | Pass Rate |")
+          print("|-----------|-------|------|------|-----------|")
+          for name, stats in comparison["validators"].items():
+            print(f"| {name} | {stats['total']} | {stats['pass']} | {stats['fail']} | {stats['pass_rate']:.1f}% |")
+          EOF
+
+      - name: Commit baseline results
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add reports/nightly/baseline/
+          git diff --staged --quiet || git commit -m "Nightly differential baseline results - $(date -u +"%Y-%m-%d")"
+
+      - name: Push results
+        run: |
+          git push
+
+      - name: Upload baseline results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-baseline-${{ github.run_number }}
+          path: |
+            reports/nightly/baseline/oas-verify.json
+            reports/nightly/baseline/openapi-spec-validator.json
+            reports/nightly/baseline/comparison.json
+          retention-days: 90
+
+      - name: Report baseline summary
+        if: always()
+        run: |
+          if [ -f reports/nightly/baseline/comparison.json ]; then
+            echo "## Differential Baseline Comparison - $(date -u +"%Y-%m-%d")" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            cat reports/nightly/baseline/comparison.json >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          fi

@@ -234,6 +234,21 @@ See `adapters/oas_verify.rs` for a complete reference implementation:
 - Normalizes `OasVerifyReport` → `ValidationResult`
 - Handles exit codes and JSON parse errors
 
+### Example: openapi-spec-validator Adapter
+
+See `adapters/openapi_spec_validator.rs` for a Python-based validator implementation:
+
+- Executes `openapi-spec-validator` CLI (Python package)
+- Parses text-based error output
+- Normalizes freeform error messages → `ValidationResult`
+- Uses generic `SPEC_VALIDATION_ERROR` rule ID (tool doesn't provide rule codes)
+- Installation: `pip install openapi-spec-validator`
+
+Note: openapi-spec-validator doesn't provide JSON Pointers or structured rule IDs, so the adapter uses:
+- `rule_id`: `"SPEC_VALIDATION_ERROR"` (generic)
+- `json_pointer`: `"/"` (root, as location info isn't available)
+- `message`: Raw error message from the tool
+
 ### Common Patterns
 
 #### CLI-based Validators

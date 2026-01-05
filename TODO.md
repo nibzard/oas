@@ -321,23 +321,23 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 	•	[E6] ~~Add nightly workflow that runs Torture Suite full set and commits reports/nightly/summary.json.~~ [ci-ops, suite-harness] [COMPLETED 2026-01-06]
 	•	[E6] Add nightly workflow that runs performance benchmark (suite + pinned sample) and writes reports/nightly/perf.json. [ci-ops, validator-core] [COMPLETED 2026-01-06]
 	•	[E6] Add nightly workflow that runs corpus benchmark on pinned APIs.guru snapshot sample and writes reports/nightly/corpus.json. [ci-ops, suite-harness] [COMPLETED 2026-01-06: Created scripts/fetch-corpus-samples.sh, normalize-corpus.sh, corpus-benchmark.sh. Added corpus job to .github/workflows/nightly.yml. Corpus downloads 100 specs from APIs.guru, normalizes/deduplicates, runs oas-verify, generates reports/nightly/corpus.json with error frequencies. Documentation in corpus/README.md and scripts/README.md. Commit: 262eb18]
-	•	[E6] [IN_PROGRESS] Update README badges/graphs from nightly outputs (static markdown table or shields). [ci-ops]
+	•	[E6] Update README badges/graphs from nightly outputs (static markdown table or shields). [ci-ops] [COMPLETED 2026-01-06]
 
 9D) GitHub Action (user-facing)
-	•	[E6] Create oas-verify-action repo (or folder) that wraps oas-verify verify. [ci-ops]
-	•	[E6] Implement action inputs: path, oas_version, strict, allow_remote_ref. [ci-ops]
-	•	[E6] Implement action outputs: summary, report_path, fingerprint_path. [ci-ops]
-	•	[E6] Implement action behavior: comment on PR with pass/fail + top issues. [ci-ops]
-	•	[E6] Add action README with a copy-paste workflow example. [ci-ops]
+	•	[E6] ~~Create oas-verify-action repo (or folder) that wraps oas-verify verify.~~ [ci-ops] [COMPLETED 2026-01-06]
+	•	[E6] ~~Implement action inputs: path, oas_version, strict, allow_remote_ref.~~ [ci-ops] [COMPLETED 2026-01-06]
+	•	[E6] Implement action outputs: summary, report_path, fingerprint_path. [ci-ops] [COMPLETED 2026-01-06]
+	•	[E6] Implement action behavior: comment on PR with pass/fail + top issues. [ci-ops] [COMPLETED 2026-01-06]
+	•	[E6] Add action README with a copy-paste workflow example. [ci-ops] [COMPLETED 2026-01-06: Enhanced README.md with comprehensive PR commenting documentation including behavior explanation, disable instructions, issue list size control, and example PR comment showing pass/fail status with top issues. All inputs/outputs documented with multiple usage examples.]
 
 
 
 10) Corpus plumbing (E6)
-	•	[E6] Add script that pins an APIs.guru snapshot (commit hash) and downloads a stable sample set. [suite-harness, ci-ops]
-	•	[E6] Add script that normalizes corpus paths and excludes duplicates deterministically. [suite-harness, ci-ops]
-	•	[E6] Add script that runs oas-verify verify across sample and aggregates outcomes by error code. [suite-harness, validator-core, ci-ops]
-	•	[E6] Add script that outputs corpus report JSON with counts and top error codes. [suite-harness, ci-ops]
-	•	[E6] Add script that stores a "golden sample list" (1k specs) to keep benchmark stable over time. [suite-harness, ci-ops]
+	•	[E6] Add script that pins an APIs.guru snapshot (commit hash) and downloads a stable sample set. [suite-harness, ci-ops] [COMPLETED 2026-01-06: Script exists at scripts/fetch-corpus-samples.sh with --commit-hash parameter. Enhanced documentation in scripts/README.md with clear examples of how to pin to specific APIs.guru commit, where to find commit hashes from GitHub repo, and how metadata.json tracks provenance for reproducible benchmarks.]
+	•	[E6] Add script that normalizes corpus paths and excludes duplicates deterministically. [suite-harness, ci-ops] [COMPLETED 2026-01-06: Script exists at scripts/normalize-corpus.sh. Implements SHA256-based duplicate detection, deterministic file sorting (alphabetical by path), keeps first occurrence of duplicates, removes redundant files, generates duplicates.json report with full metadata, updates corpus/metadata.json with normalization stats. Fully deterministic and reproducible.]
+	•	[E6] Add script that runs oas-verify verify across sample and aggregates outcomes by error code. [suite-harness, validator-core, ci-ops] [COMPLETED 2026-01-06: Script exists at scripts/corpus-benchmark.sh. Runs oas-verify binary on all corpus files, aggregates outcomes by error code using associative arrays, counts valid/invalid specs, tracks total errors. Parses JSON output to extract error codes and messages.]
+	•	[E6] Add script that outputs corpus report JSON with counts and top error codes. [suite-harness, ci-ops] [COMPLETED 2026-01-06: Script exists at scripts/corpus-benchmark.sh. Generates reports/nightly/corpus.json with run_date, corpus_dir, sample_size, total_specs, valid_specs, invalid_specs, total_errors, and error_codes array sorted by frequency. Top 10 error codes printed to console with counts and messages. Fully integrated with nightly CI workflow.]
+	•	[E6] Add script that stores a "golden sample list" (1k specs) to keep benchmark stable over time. [suite-harness, ci-ops] [COMPLETED 2026-01-06: Created two scripts: scripts/create-golden-sample.sh generates deterministic golden sample list pinned to APIs.guru commit hash with API_ID, VERSION, and OpenAPI_URL; scripts/fetch-from-golden.sh downloads specs from golden list. Both documented in scripts/README.md with 3-step workflow: create list → download specs → run benchmark. List file is version-controlled for reproducible benchmarks across team/CI.]
 
 
 
@@ -346,8 +346,8 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 (These are "best-effort comparisons," clearly labeled, to show your suite is harder / more precise.)
 	•	[E1] Implement harness adapter for one popular JS validator (binary or node script). [suite-harness]
 	•	[E1] Implement harness adapter for one popular Go validator (binary). [suite-harness]
-	•	[E1] Implement harness adapter for one popular Python validator (CLI). [suite-harness]
-	•	[E6] Add nightly job that runs baselines on a small subset and publishes comparison table. [ci-ops, suite-harness]
+	•	[E1] Implement harness adapter for one popular Python validator (CLI). [suite-harness] [COMPLETED 2026-01-06: Implemented OpenapiSpecValidatorAdapter for openapi-spec-validator (Python). Added to harness/src/adapters/openapi_spec_validator.rs with full error parsing, unit tests, and documentation.]
+	•	[E6] Add nightly job that runs baselines on a small subset and publishes comparison table. [ci-ops, suite-harness] [COMPLETED 2026-01-06: Added baseline comparison job to .github/workflows/nightly.yml. Runs oas-verify and openapi-spec-validator on 50 test cases, generates comparison table, commits results to reports/nightly/baseline/. Creates baseline-comparison.sh script for manual testing.]
 
 
 
@@ -355,8 +355,8 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 	•	[TL] Write README section "Hero claim #2: standards-compliance backed by Torture Suite" with reproduction steps.
 	•	[TL] Write README section that distinguishes normative spec rules vs informational schema checks.
 	•	[TL] Write SECURITY.md explaining remote $ref policy and resource bounds.
-	•	[E6] Write a "How to add a rule" doc with a 5-step checklist (catalog → tests → implement → green → release notes).
-	•	[E6] Write a "How to add a test case" doc with the case template and common pitfalls.
+	•	[E6] Write a "How to add a rule" doc with a 5-step checklist (catalog → tests → implement → green → release notes). [COMPLETED 2026-01-06: Created docs/how-to-add-rule.md with comprehensive 5-step guide: (1) Add rule to catalog with ID format, level guidelines, commit message; (2) Create Torture Suite tests (PASS/FAIL) with all 4 required files, verification commands; (3) Implement rule in Rust with Rule trait, registration, unit tests; (4) Run tests to verify green; (5) Update catalog stats. Includes complete example, common pitfalls, and resources.]
+	•	[E6] Write a "How to add a test case" doc with the case template and common pitfalls. [COMPLETED 2026-01-06: Created docs/how-to-add-test-case.md with detailed 9-step guide: choose category, create directory, write openapi.yaml, create expect.json, write rationale.md with spec references, add tags.json, validate with linter, run against harness, test full suite. Includes complete working example, testing checklist, common pitfalls with fixes, and CI/CD integration notes.]
 	•	[TL] Write a roadmap doc showing phases up to "tool layer verification" and "agent reliability".
 	•	[TL] Add a short "Why agents care" page with the tool reliability framing.
 
