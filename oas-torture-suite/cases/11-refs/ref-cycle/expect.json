@@ -1,0 +1,11 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.REF.CYCLE_DETECTED",
+      "json_pointer": "#/paths/~1users/get/responses/200/content/application~1json/schema/$ref",
+      "message": "Circular reference detected: SchemaA -> SchemaB -> SchemaA",
+      "level": "ERROR"
+    }
+  ]
+}

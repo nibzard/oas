@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.REF.CYCLE_DETECTED"],
+  "oas_version": "3.1",
+  "category": "refs",
+  "tags": ["reference-object", "local-ref", "cycle", "resolution-error"]
+}

@@ -1,0 +1,31 @@
+openapi: 3.1.0
+info:
+  title: Circular Reference Test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SchemaA'
+components:
+  schemas:
+    SchemaA:
+      type: object
+      properties:
+        name:
+          type: string
+        schemaB:
+          $ref: '#/components/schemas/SchemaB'
+    SchemaB:
+      type: object
+      properties:
+        title:
+          type: string
+        schemaA:
+          $ref: '#/components/schemas/SchemaA'
