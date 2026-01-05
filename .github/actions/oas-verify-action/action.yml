@@ -25,6 +25,27 @@ inputs:
     description: 'Fail the action if validation errors are found'
     required: false
     default: 'true'
+  save-report:
+    description: 'Save validation report to this path (JSON format)'
+    required: false
+    default: ''
+  save-fingerprint:
+    description: 'Save fingerprint to this path (JSON format)'
+    required: false
+    default: ''
+outputs:
+  summary:
+    description: 'Human-readable summary of validation results'
+    value: ${{ steps.validate.outputs.summary }}
+  exit-code:
+    description: 'Validation exit code (0=pass, 1=errors, 2=config error)'
+    value: ${{ steps.validate.outputs.exit_code }}
+  report-path:
+    description: 'Path to saved validation report (if save-report was specified)'
+    value: ${{ steps.validate.outputs.report_path }}
+  fingerprint-path:
+    description: 'Path to saved fingerprint (if save-fingerprint was specified)'
+    value: ${{ steps.validate.outputs.fingerprint_path }}
 
 runs:
   using: 'composite'
@@ -48,13 +69,18 @@ runs:
         fi
 
     - name: Run validation
+      id: validate
       shell: bash
       run: |
         cd "${{ github.action_path }}"
 
+        # Set up outputs file
+        OUTPUTS_FILE="$GITHUB_OUTPUT"
+
+        # Build arguments
         ARGS="verify ${{ inputs.spec-path }} \
                --oas-version ${{ inputs.oas-version }} \
-               --format ${{ inputs.format }}"
+               --format json"
 
         if [ "${{ inputs.strict }}" = "true" ]; then
           ARGS="$ARGS --strict"
@@ -64,9 +90,42 @@ runs:
           ARGS="$ARGS --allow-remote-ref ${{ inputs.allow-remote-ref }}"
         fi
 
-        ./target/release/oas-verify $ARGS
+        # Run validation and capture output
+        VALIDATION_OUTPUT=$(./target/release/oas-verify $ARGS 2>&1)
         EXIT_CODE=$?
 
+        # Generate summary
+        ISSUE_COUNT=$(echo "$VALIDATION_OUTPUT" | jq 'length' 2>/dev/null || echo "0")
+        ERROR_COUNT=$(echo "$VALIDATION_OUTPUT" | jq '[.[] | select(.level == "ERROR")] | length' 2>/dev/null || echo "0")
+        WARN_COUNT=$(echo "$VALIDATION_OUTPUT" | jq '[.[] | select(.level == "WARN")] | length' 2>/dev/null || echo "0")
+
+        if [ $EXIT_CODE -eq 0 ]; then
+          SUMMARY="✓ Validation passed - No ERROR-level issues found"
+        elif [ $EXIT_CODE -eq 1 ]; then
+          SUMMARY="✗ Validation failed - $ERROR_COUNT error(s), $WARN_COUNT warning(s) found"
+        else
+          SUMMARY="✗ Configuration error - See logs for details"
+        fi
+
+        echo "summary=$SUMMARY" >> "$OUTPUTS_FILE"
+        echo "exit_code=$EXIT_CODE" >> "$OUTPUTS_FILE"
+
+        # Save report if requested
+        if [ -n "${{ inputs.save-report }}" ]; then
+          echo "$VALIDATION_OUTPUT" > "${{ inputs.save-report }}"
+          echo "report_path=${{ inputs.save-report }}" >> "$OUTPUTS_FILE"
+        fi
+
+        # Save fingerprint if requested
+        if [ -n "${{ inputs.save-fingerprint }}" ]; then
+          ./target/release/oas-verify fingerprint "${{ inputs.spec-path }}" > "${{ inputs.save-fingerprint }}"
+          echo "fingerprint_path=${{ inputs.save-fingerprint }}" >> "$OUTPUTS_FILE"
+        fi
+
+        # Print summary for visibility
+        echo "$SUMMARY"
+
+        # Fail if requested and validation failed
         if [ $EXIT_CODE -ne 0 ] && [ "${{ inputs.fail-on-error }}" = "true" ]; then
           echo "::error::Validation failed with exit code $EXIT_CODE"
           exit $EXIT_CODE

@@ -34,7 +34,18 @@ jobs:
 | `format` | No | `text` | Output format (`text`, `json`, `suite-json`) |
 | `strict` | No | `false` | Treat warnings as errors |
 | `allow-remote-ref` | No | `''` | Allow remote `$ref` matching pattern (e.g., `https://example.com/**`) |
+| `save-report` | No | `''` | Save validation report to this path (JSON format) |
+| `save-fingerprint` | No | `''` | Save fingerprint to this path (JSON format) |
 | `fail-on-error` | No | `true` | Fail the action if validation errors are found |
+
+### Outputs
+
+| Output | Description |
+|--------|-------------|
+| `summary` | Human-readable summary of validation results |
+| `exit-code` | Validation exit code (0=pass, 1=errors, 2=config error) |
+| `report-path` | Path to saved validation report (if `save-report` was specified) |
+| `fingerprint-path` | Path to saved fingerprint (if `save-fingerprint` was specified) |
 
 ### Advanced Examples
 
@@ -86,6 +97,55 @@ jobs:
   with:
     spec-path: specs/v2/openapi.yaml
     oas-version: 3.1
+```
+
+#### Using Outputs
+
+```yaml
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: validate
+        uses: your-org/oas/.github/actions/oas-verify-action@v1
+        with:
+          spec-path: openapi.yaml
+          save-report: validation-report.json
+
+      - name: Check result
+        run: |
+          echo "Summary: ${{ steps.validate.outputs.summary }}"
+          echo "Exit code: ${{ steps.validate.outputs.exit-code }}"
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-report
+          path: ${{ steps.validate.outputs.report-path }}
+```
+
+#### Save Fingerprint for Diff Detection
+
+```yaml
+- uses: your-org/oas/.github/actions/oas-verify-action@v1
+  id: validate
+  with:
+    spec-path: openapi.yaml
+    save-fingerprint: fingerprint.json
+
+- name: Detect spec changes
+  run: |
+    if [ -f "previous-fingerprint.json" ]; then
+      if diff -q previous-fingerprint.json ${{ steps.validate.outputs.fingerprint-path }}; then
+        echo "No changes detected in spec structure"
+      else
+        echo "Spec structure has changed!"
+        exit 1
+      fi
+    fi
 ```
 
 ## Exit Codes
