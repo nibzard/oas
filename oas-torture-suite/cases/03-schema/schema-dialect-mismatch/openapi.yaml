@@ -1,0 +1,26 @@
+openapi: 3.1.0
+info:
+  title: Schema Dialect Mismatch
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      responses:
+        '200':
+          description: User response
+          content:
+            application/json:
+              schema:
+                # Dialect mismatch: declares Draft 7 but uses 2020-12 feature
+                $schema: http://json-schema.org/draft-07/schema#
+                type: object
+                properties:
+                  name:
+                    type: string
+                  age:
+                    type: integer
+                # 'dependentSchemas' is a Draft 2020-12 keyword, not valid in Draft 7
+                dependentSchemas:
+                  name:
+                    required:
+                      - age
