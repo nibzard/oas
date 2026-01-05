@@ -1,0 +1,102 @@
+name: Nightly Torture Suite
+
+on:
+  schedule:
+    # Run at 00:00 UTC every day
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+jobs:
+  nightly:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-nightly-${{ hashFiles('oas-verify/**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-nightly-
+
+      - name: Build oas-verify
+        run: |
+          cd oas-verify
+          cargo build --release
+
+      - name: Build harness
+        run: |
+          cd oas-torture-suite/harness
+          cargo build --bin harness --release
+
+      - name: Create reports directory
+        run: mkdir -p reports/nightly
+
+      - name: Run Torture Suite
+        run: |
+          cd oas-torture-suite
+          export OAS_VERIFY_BIN="../../oas-verify/target/release/oas-verify"
+          ./harness/target/release/harness run \
+            --root cases \
+            --output ../reports/nightly/summary.json \
+            --failures ../reports/nightly/failures.json \
+            --junit ../reports/nightly/junit.xml \
+            --validator "$OAS_VERIFY_BIN"
+
+      - name: Generate report metadata
+        run: |
+          cat > reports/nightly/metadata.json << EOF
+          {
+            "run_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
+            "run_id": "${{ github.run_id }}",
+            "run_number": "${{ github.run_number }}",
+            "sha": "${{ github.sha }}",
+            "ref": "${{ github.ref }}",
+            "workflow": "${{ github.workflow }}"
+          }
+          EOF
+
+      - name: Commit nightly results
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add reports/nightly/
+          git diff --staged --quiet || git commit -m "Nightly Torture Suite results - $(date -u +"%Y-%m-%d")"
+
+      - name: Push results
+        run: |
+          git push
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-results-${{ github.run_number }}
+          path: |
+            reports/nightly/summary.json
+            reports/nightly/failures.json
+            reports/nightly/junit.xml
+            reports/nightly/metadata.json
+          retention-days: 90
+
+      - name: Report summary
+        if: always()
+        run: |
+          if [ -f reports/nightly/summary.json ]; then
+            echo "## Nightly Torture Suite Results - $(date -u +"%Y-%m-%d")" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo '```json' >> $GITHUB_STEP_SUMMARY
+            cat reports/nightly/summary.json >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          fi
