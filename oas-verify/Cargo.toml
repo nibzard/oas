@@ -18,6 +18,7 @@ regex = "1.10"
 
 [dev-dependencies]
 criterion = "0.5"
+tempfile = "3"
 
 [[bin]]
 name = "oas-verify"
