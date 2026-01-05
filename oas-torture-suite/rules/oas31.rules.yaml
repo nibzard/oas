@@ -99,6 +99,15 @@ rules:
     tests_pass: 1
     tests_fail: 1
 
+  - id: OAS31.REF.REMOTE_BLOCKED
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#reference-object"
+    description: Remote $ref URLs are blocked by default (tool security policy: offline-by-default, SSRF prevention). Use --allow-remote-ref to enable.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
   # Schema rules
   - id: OAS31.SCHEMA.DIALECT_MISMATCH
     oas_version: "3.1"

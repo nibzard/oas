@@ -1,0 +1,16 @@
+openapi: 3.1.0
+info:
+  title: Remote $ref Blocked
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: User response
+          content:
+            application/json:
+              schema:
+                # This remote $ref should be blocked by default (security policy)
+                $ref: https://example.com/schemas/User.yaml

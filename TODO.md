@@ -99,7 +99,7 @@ Suggested owners (rename to your team):
 	•	[E2] ~~Add Rule Catalog entry for "RequestBody content required" with spec ref (if normative).~~ [rule-catalog] [COMPLETED 2026-01-05: Added OAS31.REQUEST_BODY.CONTENT_REQUIRED rule. Commit 791dad9]
 	•	[E2] ~~Add Rule Catalog entry for "Media Type schema must be valid type if present" with spec ref (structural).~~ [rule-catalog] [COMPLETED 2026-01-05: Added OAS31.MEDIA_TYPE.SCHEMA_INVALID_TYPE rule. Commit 791dad9]
 	•	[E3] ~~Add Rule Catalog entry for "Reference Object MUST contain $ref" with spec ref.~~ [rule-catalog] [ALREADY IN CATALOG: OAS31.REF.MISSING_REF_FIELD]
-	•	[E3] ~~Add Rule Catalog entry for "Reference Object MUST NOT contain sibling fields besides $ref" with spec ref (if normative).~~ [rule-catalog] [SKIPPED: Spec says SHALL be ignored, not prohibited]
+	•	[E3] ~~Add Rule Catalog entry for "Reference Object MUST NOT contain sibling fields besides $ref" with spec ref (if normative).~~ [rule-catalog] [SKIPPED: Spec says SHALL be ignored, not prohibited. LATER IMPLEMENTED 2026-01-05 (3f01521): Implemented as OAS31.REF.ILLEGAL_SIBLING rule to warn about ignored fields.]
 	•	[E3] ~~Add Rule Catalog entry for "Local $ref JSON Pointer MUST resolve to an existing node" with spec ref.~~ [rule-catalog] [ALREADY IN CATALOG: OAS31.REF.LOCAL_NOT_FOUND]
 	•	[E3] ~~Add Rule Catalog entry for "$ref cycles MUST be detected and reported" with spec ref (if normative).~~ [rule-catalog] [ALREADY IN CATALOG: OAS31.REF.CYCLE_DETECTED]
 	•	[E3] ~~Add Rule Catalog entry for "Remote $ref disabled by default in oas-verify policy" as tool rule (tool-specific, not spec).~~ [rule-catalog] [SKIPPED: Tool-specific policy, defer to implementation phase]
@@ -122,7 +122,7 @@ Suggested owners (rename to your team):
 Rule of work: For every "active" rule, create one PASS and one FAIL test case directory.
 This is how we hit 100+ tests quickly without overlap.
 
-Milestone: 62/100 test cases created (40 baseline + 22 new 2026-01-05). 38 remaining for v0.1 launch.
+Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remaining for v0.1 launch.
 
 4A) Shared mechanics
 	•	~~[E1] Add a case-lint script that checks each case dir has all required files. [suite-harness]~~ [COMPLETED 2026-01-05: Created cases/lint-cases.sh script (commit 3833f26)]
@@ -132,8 +132,8 @@ Milestone: 62/100 test cases created (40 baseline + 22 new 2026-01-05). 38 remai
 4B) Structure & operations cases (E2)
 
 (Each line below is one test case directory creation.)
-	•	[E2] Create FAIL case for missing root openapi field. [test-case-gen]
-	•	[E2] Create PASS case with valid minimal OAS 3.1 document. [test-case-gen]
+	•	[E2] Create FAIL case for missing root openapi field. [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/01-structure/missing-openapi/ with all required files. Test case validates OAS31.STRUCT.MISSING_OPENAPI rule. Committed as 840c7cf.]
+	•	[E2] Create PASS case with valid minimal OAS 3.1 document. [test-case-gen] [DONE 2026-01-05: Test case created in oas-torture-suite/cases/01-structure/valid-minimal-oas31/. Commit: 13c4c23]
 	•	[E2] Create FAIL case for missing root info. [test-case-gen]
 	•	[E2] Create FAIL case for missing root paths. [test-case-gen]
 	•	[E2] ~~Create FAIL case where info object missing title field.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/10-info/info-missing-title/ with openapi.yaml (info object missing required 'title' field), expect.json (FAIL with OAS31.INFO.MISSING_TITLE), tags.json (category: info, tags: info-object, required-fields, title), and rationale.md documenting spec reference to OAS 3.1 §4.8.2.]
@@ -274,7 +274,7 @@ Milestone: 62/100 test cases created (40 baseline + 22 new 2026-01-05). 38 remai
 	•	[E5] ~~Implement rules: operation object validation.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.OPERATION.RESPONSES_REQUIRED, OAS31.OPERATION.DUPLICATE_OPERATION_ID, OAS31.OPERATION.DUPLICATE_PARAMETERS, and OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD rules in src/rules/mod.rs with unit tests.]
 	•	[E5] ~~Implement rule: response missing description (if active).~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.RESPONSE.MISSING_DESCRIPTION rule in src/rules/mod.rs with unit tests.]
 	•	[E5] ~~Implement rule: reference object missing $ref.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.REF.MISSING_REF_FIELD rule in src/rules/mod.rs with unit tests. Detects inline schemas in media type content positions that should use component references.]
-	•	[E5] Implement rule: reference object has illegal sibling fields (if active). [rule-engine]
+	•	[E5] ~~Implement rule: reference object has illegal sibling fields (if active).~~ [rule-engine] [COMPLETED 2026-01-05 (3f01521): Implemented OAS31.REF.ILLEGAL_SIBLING rule in src/rules/mod.rs with unit tests. Validates that Reference Objects with $ref don't contain sibling fields that should be ignored per OAS 3.1 spec.]
 	•	[E5] ~~Implement rule: local $ref must resolve.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.REF.LOCAL_NOT_FOUND rule in src/rules/mod.rs with unit tests. Validates that local JSON Pointer references resolve to existing nodes.]
 	•	[E5] ~~Implement rule: $ref cycle must be detected.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.REF.CYCLE_DETECTED rule in src/rules/mod.rs with unit tests. Detects circular $ref chains using DFS traversal with path tracking.]
 	•	[E5] Implement tool-policy rule: remote $ref blocked by default. [rule-engine]

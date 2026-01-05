@@ -1,0 +1,11 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.REF.REMOTE_BLOCKED",
+      "json_pointer": "#/paths/~1users/get/responses/200/content/application~1json/schema/$ref",
+      "message": "Remote $ref is not allowed by default (tool security policy). Use --allow-remote-ref to enable.",
+      "level": "ERROR"
+    }
+  ]
+}

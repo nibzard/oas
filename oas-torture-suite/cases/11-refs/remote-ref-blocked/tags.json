@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.REF.REMOTE_BLOCKED"],
+  "oas_version": "3.1",
+  "category": "refs",
+  "tags": ["reference-object", "remote-ref", "tool-policy", "security", "ssrf-prevention", "offline-by-default"]
+}
