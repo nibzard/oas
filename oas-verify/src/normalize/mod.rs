@@ -74,17 +74,18 @@ pub fn detect_version_from_path(path: &std::path::Path) -> Result<OasVersion, Pa
     detect_version(&doc)
 }
 
-/// Normalize an OpenAPI document while preserving all extension fields
+/// Normalize an OpenAPI document while preserving all fields
 ///
 /// This function performs a lossless normalization pass that:
 /// 1. Preserves all x- extension fields at any level
-/// 2. Normalizes the document structure (e.g., ensures consistent key ordering)
-/// 3. Returns the normalized document
+/// 2. Preserves all unknown/non-standard fields (not in OAS spec)
+/// 3. Preserves all standard OAS fields
+/// 4. Returns the normalized document with all fields intact
 ///
-/// Per the OpenAPI specification, extension fields are:
-/// - prefixed with "x-"
-/// - allowed at any level in the document
-/// - MUST be preserved by tools
+/// Per the OpenAPI specification:
+/// - Extension fields are prefixed with "x-" and allowed at any level
+/// - Extension fields MUST be preserved by tools
+/// - Unknown fields (typos, future spec additions, vendor extensions) should also be preserved
 pub fn normalize_document(doc: &Value) -> Value {
     normalize_value(doc, "#")
 }
@@ -406,5 +407,83 @@ mod tests {
 
         // Extension preserved
         assert_eq!(normalized["x-custom"], "value");
+    }
+
+    #[test]
+    fn test_normalize_preserves_unknown_fields() {
+        // Test that unknown/non-standard fields are preserved
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "paths": {},
+            "unknown-field": "should-be-preserved",
+            "another-unknown": {"nested": "value"},
+            "typoField": "also-preserved"
+        });
+
+        let normalized = normalize_document(&doc);
+
+        // Unknown fields preserved
+        assert_eq!(normalized["unknown-field"], "should-be-preserved");
+        assert_eq!(normalized["another-unknown"]["nested"], "value");
+        assert_eq!(normalized["typoField"], "also-preserved");
+    }
+
+    #[test]
+    fn test_normalize_preserves_unknown_nested_fields() {
+        // Test unknown fields at nested levels
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {
+                "title": "Test",
+                "version": "1.0.0",
+                "unknown-info-field": "preserved"
+            },
+            "paths": {
+                "/users": {
+                    "unknown-path-field": "preserved",
+                    "get": {
+                        "summary": "Get users",
+                        "unknown-op-field": "preserved"
+                    }
+                }
+            }
+        });
+
+        let normalized = normalize_document(&doc);
+
+        assert_eq!(normalized["info"]["unknown-info-field"], "preserved");
+        assert_eq!(normalized["paths"]["/users"]["unknown-path-field"], "preserved");
+        assert_eq!(normalized["paths"]["/users"]["get"]["unknown-op-field"], "preserved");
+    }
+
+    #[test]
+    fn test_normalize_mixed_standard_unknown_extensions() {
+        // Test that standard, unknown, and x- fields coexist
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {
+                "title": "Test",
+                "version": "1.0.0",
+                "x-vendor": "ext1",
+                "unknown1": "val1"
+            },
+            "x-root-ext": "ext2",
+            "unknown-root": "val2",
+            "paths": {}
+        });
+
+        let normalized = normalize_document(&doc);
+
+        // Standard fields
+        assert_eq!(normalized["info"]["title"], "Test");
+
+        // Extension fields (x-)
+        assert_eq!(normalized["info"]["x-vendor"], "ext1");
+        assert_eq!(normalized["x-root-ext"], "ext2");
+
+        // Unknown fields
+        assert_eq!(normalized["info"]["unknown1"], "val1");
+        assert_eq!(normalized["unknown-root"], "val2");
     }
 }
