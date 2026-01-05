@@ -203,3 +203,77 @@ rules:
     status: active
     tests_pass: 0
     tests_fail: 0
+
+  # Components Object rules
+  - id: OAS31.COMPONENTS.INVALID_KEY_FORMAT
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#components-object"
+    description: Component map keys MUST match the regex pattern ^[a-zA-Z0-9.\\-_]+$
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # Security Scheme Object rules
+  - id: OAS31.SEC.MISSING_TYPE
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#security-scheme-object"
+    description: The Security Scheme Object `type` field is REQUIRED
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.SEC.INVALID_TYPE
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#security-scheme-object"
+    description: The Security Scheme Object `type` field MUST be one of: apiKey, http, mutualTLS, oauth2, openIdConnect
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.SEC.APIKEY_MISSING_NAME
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#security-scheme-object"
+    description: For `type: apiKey`, the `name` field is REQUIRED
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.SEC.APIKEY_MISSING_IN
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#security-scheme-object"
+    description: For `type: apiKey`, the `in` field is REQUIRED and MUST be one of: query, header, or cookie
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.SEC.HTTP_MISSING_SCHEME
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#security-scheme-object"
+    description: For `type: http`, the `scheme` field is REQUIRED
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.SEC.OAUTH_FLOWS_REQUIRED
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#security-scheme-object"
+    description: For `type: oauth2`, the `flows` field is REQUIRED
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.SEC.OPENID_URL_REQUIRED
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#security-scheme-object"
+    description: For `type: openIdConnect`, the `openIdConnectUrl` field is REQUIRED
+    status: active
+    tests_pass: 0
+    tests_fail: 0
