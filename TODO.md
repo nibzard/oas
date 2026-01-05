@@ -244,10 +244,12 @@ This is how we hit 100+ tests quickly without overlap.
 7B) Rule implementations (one atomic task per rule)
 
 (Implement rules that correspond to the "active" Rule Catalog entries.)
-	•	[E5] Implement rule: missing root openapi field. [rule-engine]
-	•	[E5] Implement rule: missing root info field. [rule-engine]
-	•	[E5] Implement rule: missing root paths field. [rule-engine]
-	•	[E5] Implement rule: paths must be an object. [rule-engine]
+	•	[E5] ~~Implement rule: missing root openapi field.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.STRUCT.MISSING_OPENAPI rule in src/rules/mod.rs with unit tests.]
+	•	[E5] ~~Implement rule: missing root info field.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.STRUCT.MISSING_INFO rule in src/rules/mod.rs with unit tests.]
+	•	[E5] ~~Implement rule: missing root paths field.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.STRUCT.MISSING_PATHS rule in src/rules/mod.rs with unit tests (allows components/webhooks exception).]
+	•	[E5] ~~Implement rule: paths must be an object.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.PATHS.INVALID_TYPE rule in src/rules/mod.rs with unit tests.]
+	•	[E5] ~~Implement rule: info object missing title field.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.INFO.MISSING_TITLE rule in src/rules/mod.rs with unit tests.]
+	•	[E5] ~~Implement rule: info object missing version field.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.INFO.MISSING_VERSION rule in src/rules/mod.rs with unit tests.]
 	•	[E5] Implement rule: operation missing responses. [rule-engine]
 	•	[E5] Implement rule: response missing description (if active). [rule-engine]
 	•	[E5] Implement rule: reference object missing $ref. [rule-engine]
