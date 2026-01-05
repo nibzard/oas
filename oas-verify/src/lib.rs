@@ -3,6 +3,7 @@
 //! This library provides OpenAPI document validation with a focus on
 //! normative requirements from the specification text.
 
+pub mod node;
 pub mod parse;
 pub mod normalize;
 pub mod ref_resolve;
@@ -16,6 +17,7 @@ pub use rules::{ValidationIssue, RuleRegistry};
 pub use report::{ValidationReport, ReportFormat};
 pub use normalize::{OasVersion, ParseVersionError, detect_version};
 pub use parse::load_file;
+pub use node::{Node, Location};
 
 /// oas-verify version
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

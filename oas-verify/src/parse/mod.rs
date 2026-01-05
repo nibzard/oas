@@ -4,8 +4,8 @@ use serde_json::Value;
 use std::path::Path;
 use thiserror::Error;
 
-/// Parsed document node
-pub type Node = Value;
+// Re-export the Node and Location types from the node module
+pub use crate::node::{Node, Location};
 
 /// Error type for this module
 #[derive(Debug, Error)]
@@ -21,50 +21,6 @@ pub enum ParseError {
 
     #[error("Unknown file format: {0}")]
     UnknownFormat(String),
-}
-
-/// Location information for parsing errors
-#[derive(Debug, Clone)]
-pub struct Location {
-    /// Line number (1-based)
-    pub line: usize,
-    /// Column number (1-based)
-    pub column: usize,
-    /// JSON Pointer (best-effort, may be empty)
-    pub json_pointer: String,
-}
-
-impl std::fmt::Display for Location {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        if self.json_pointer.is_empty() {
-            write!(f, "line {}, column {}", self.line, self.column)
-        } else {
-            write!(f, "line {}, column {} ({})", self.line, self.column, self.json_pointer)
-        }
-    }
-}
-
-impl Location {
-    pub fn unknown() -> Self {
-        Self {
-            line: 0,
-            column: 0,
-            json_pointer: String::new(),
-        }
-    }
-
-    pub fn new(line: usize, column: usize) -> Self {
-        Self {
-            line,
-            column,
-            json_pointer: String::new(),
-        }
-    }
-
-    pub fn with_json_pointer(mut self, pointer: String) -> Self {
-        self.json_pointer = pointer;
-        self
-    }
 }
 
 /// Detect file format from extension
@@ -137,7 +93,7 @@ fn parse_yaml_with_location(yaml_str: &str) -> Result<Value, ParseErrorInternal>
             let (line, column) = extract_yaml_location(&e.to_string());
 
             ParseErrorInternal {
-                location: Location::new(line, column),
+                location: Location::new(line, column, String::new()),
                 message: format!("{}", e),
             }
         })
@@ -158,7 +114,7 @@ fn parse_json_with_location(json_str: &str) -> Result<Value, ParseErrorInternal>
             let (line, column, pointer) = extract_json_location(&e.to_string(), json_str);
 
             ParseErrorInternal {
-                location: Location::new(line, column).with_json_pointer(pointer),
+                location: Location::new(line, column, pointer),
                 message: format!("{}", e),
             }
         })
@@ -385,10 +341,10 @@ paths:
 
     #[test]
     fn test_location_display() {
-        let loc = Location::new(5, 10);
+        let loc = Location::new(5, 10, String::new());
         assert_eq!(format!("{}", loc), "line 5, column 10");
 
-        let loc_with_ptr = Location::new(5, 10).with_json_pointer("/paths/users".to_string());
+        let loc_with_ptr = Location::new(5, 10, "/paths/users".to_string());
         assert_eq!(format!("{}", loc_with_ptr), "line 5, column 10 (/paths/users)");
     }
 
