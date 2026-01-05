@@ -99,3 +99,40 @@ rules:
     status: active
     tests_pass: 0
     tests_fail: 0
+
+  # Operation Object rules
+  - id: OAS31.OPERATION.RESPONSES_REQUIRED
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#operation-object"
+    description: The Operation Object `responses` field is REQUIRED and MUST contain at least one response
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.OPERATION.DUPLICATE_OPERATION_ID
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#operation-object"
+    description: The `operationId` MUST be unique among all operations in the API
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.OPERATION.DUPLICATE_PARAMETERS
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#operation-object"
+    description: Operation parameters list MUST NOT contain duplicate (name, location) combinations
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD
+    oas_version: "3.1"
+    level: SHOULD NOT
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#operation-object"
+    description: Operation SHOULD NOT have requestBody with GET, HEAD, or DELETE methods
+    status: active
+    tests_pass: 0
+    tests_fail: 0
