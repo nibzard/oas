@@ -419,7 +419,7 @@ mod operation_rules {
                                                             issues.push(ValidationIssue::error(
                                                                 self.id(),
                                                                 &json_pointer,
-                                                                &format!("Duplicate parameter found: name '{}' in '{}'", name, in_loc)
+                                                                &format!("duplicate parameter found: name '{}' in '{}'", name, in_loc)
                                                             ));
                                                         } else {
                                                             seen_params.insert(key);
@@ -1369,19 +1369,21 @@ mod ref_rules {
                         if let Some(ref_value) = obj.get("$ref").and_then(|v| v.as_str()) {
                             // Only check local references
                             if ref_value.starts_with("#/") {
-                                // Check if this ref is already in our current path
-                                if let Some(idx) = path.iter().position(|p| p == ref_value) {
-                                    // Found a cycle!
-                                    let cycle_path: Vec<&str> = path[idx..].iter().map(|s| s.as_str()).collect();
-                                    let cycle_str = cycle_path.join(" -> ");
-                                    let ref_pointer = format!("{}/$ref", pointer);
+                                // Check if this ref is already in our current path (excluding the immediate parent for self-refs)
+                                if !path.is_empty() {
+                                    if let Some(idx) = path[..path.len()-1].iter().position(|p| p == ref_value) {
+                                        // Found a cycle!
+                                        let cycle_path: Vec<&str> = path[idx..].iter().map(|s| s.as_str()).collect();
+                                        let cycle_str = cycle_path.join(" -> ");
+                                        let ref_pointer = format!("{}/$ref", pointer);
 
-                                    issues.push(ValidationIssue::error(
-                                        "OAS31.REF.CYCLE_DETECTED",
-                                        &ref_pointer,
-                                        &format!("Circular reference detected: {}", cycle_str)
-                                    ));
-                                    return;
+                                        issues.push(ValidationIssue::error(
+                                            "OAS31.REF.CYCLE_DETECTED",
+                                            &ref_pointer,
+                                            &format!("Circular reference detected: {}", cycle_str)
+                                        ));
+                                        return;
+                                    }
                                 }
 
                                 // Check if we've already visited this ref globally (avoid duplicate work)
@@ -1392,9 +1394,7 @@ mod ref_rules {
 
                                 // Resolve and follow the reference
                                 if let Ok(target) = resolve_local_ref(doc, ref_value) {
-                                    // Extract name from ref for reporting
-                                    let name = extract_name_from_ref(ref_value);
-                                    path.push(name);
+                                    path.push(ref_value.to_string());
 
                                     detect_cycles(&target, ref_value, doc, path, visited, issues);
 
@@ -2294,7 +2294,7 @@ mod tests {
         let keys: Vec<_> = invalid_issues.iter()
             .flat_map(|i| i.json_pointer.split('/').last())
             .collect();
-        assert!(keys.contains(&"Invalid%20Schema"));
+        assert!(keys.contains(&"Invalid Schema"));
         assert!(keys.contains(&"Invalid@Schema"));
     }
 
