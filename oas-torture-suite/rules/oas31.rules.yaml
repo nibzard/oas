@@ -10,8 +10,8 @@ rules:
   - id: OAS31.STRUCT.MISSING_OPENAPI
     oas_version: "3.1"
     level: MUST
-    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#oas-object"
-    description: The root `openapi` field is required and must be a valid version string
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#openapi-object"
+    description: The root `openapi` field is REQUIRED and MUST be a string containing the OpenAPI Specification version
     status: active
     tests_pass: 0
     tests_fail: 0
