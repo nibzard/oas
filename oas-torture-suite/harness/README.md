@@ -34,15 +34,251 @@ harness run --update-expect --i-know-what-im-doing
 - `failures.json` — Detailed mismatches with diffs
 - `junit.xml` — CI-compatible test results
 
-## Validator Adapters
+## Validator Adapter Contract
 
-To add a validator adapter:
+### Purpose
 
-1. Implement the `ValidatorAdapter` trait
-2. Add binary path and output parser
-3. Register in `adapters/mod.rs`
+The `ValidatorAdapter` trait provides a standardized interface for running different OpenAPI validators against Torture Suite test cases. Each adapter wraps a specific validator (CLI, library, or service) and normalizes its output to the suite's expected format.
 
-See `adapters/oas_verify.rs` for reference.
+### The ValidatorAdapter Trait
+
+```rust
+pub trait ValidatorAdapter: Send + Sync {
+    /// Run the validator on an OpenAPI file
+    fn validate(&self, openapi_path: &Path) -> Result<ValidationResult, AdapterError>;
+
+    /// Get the name of this validator
+    fn name(&self) -> &str;
+}
+```
+
+#### Required Methods
+
+**`validate(&self, openapi_path: &Path) -> Result<ValidationResult, AdapterError>`**
+
+- **Input**: Absolute path to a test case's `openapi.yaml`
+- **Output**: `ValidationResult` struct with normalized validation output
+- **Errors**: `AdapterError` if validator execution or parsing fails
+
+**`name(&self) -> &str`**
+
+- **Output**: Validator identifier (used in reports, must be stable)
+
+### Data Structures
+
+#### ValidationResult
+
+```rust
+pub struct ValidationResult {
+    /// Whether validation passed (no errors)
+    pub passed: bool,
+    /// List of validation errors
+    pub errors: Vec<ValidationError>,
+}
+```
+
+- `passed`: `true` if validator found no issues, `false` otherwise
+- `errors`: Empty when `passed=true`, populated when `passed=false`
+
+#### ValidationError
+
+```rust
+pub struct ValidationError {
+    /// Rule ID that was violated
+    pub rule_id: String,
+    /// Error level (error, warning, etc.)
+    pub level: String,
+    /// JSON pointer to the invalid location
+    pub json_pointer: String,
+    /// Human-readable error message
+    pub message: String,
+}
+```
+
+**Field requirements:**
+
+- `rule_id`: OAS rule identifier (e.g., `OAS31.STRUCT.MISSING_INFO`) or validator-specific rule code
+- `level`: Error severity, typically `"ERROR"` or `"WARNING"`
+- `json_pointer`: RFC 6901 JSON Pointer to the invalid node in the OpenAPI document
+- `message`: Human-readable description of the issue
+
+#### AdapterError
+
+```rust
+pub enum AdapterError {
+    ExecutionFailed(String),
+    ParseError(String),
+    IoError(std::io::Error),
+}
+```
+
+- **ExecutionFailed**: Validator binary crashed, timed out, or returned non-zero exit
+- **ParseError**: Validator output could not be parsed as expected JSON
+- **IoError**: File system errors reading test cases or writing temp files
+
+### Implementing a New Adapter
+
+#### Step 1: Create Adapter Module
+
+Add to `adapters/your_validator.rs`:
+
+```rust
+use std::path::Path;
+use std::process::Command;
+use crate::adapters::ValidatorAdapter;
+use crate::adapters::validator::{ValidationResult, AdapterError, ValidationError};
+
+pub struct YourValidatorAdapter {
+    binary_path: String,
+    extra_args: Vec<String>,
+}
+
+impl YourValidatorAdapter {
+    pub fn new(binary_path: String, extra_args: Vec<String>) -> Self {
+        Self { binary_path, extra_args }
+    }
+}
+
+impl ValidatorAdapter for YourValidatorAdapter {
+    fn validate(&self, openapi_path: &Path) -> Result<ValidationResult, AdapterError> {
+        // 1. Run validator CLI
+        let output = Command::new(&self.binary_path)
+            .arg("validate")
+            .arg(openapi_path)
+            .output()
+            .map_err(|e| AdapterError::ExecutionFailed(format!("Failed: {}", e)))?;
+
+        // 2. Parse validator output
+        let raw_output = std::str::from_utf8(&output.stdout).unwrap();
+        let validator_report: YourReportType = serde_json::from_str(raw_output)
+            .map_err(|e| AdapterError::ParseError(format!("JSON error: {}", e)))?;
+
+        // 3. Normalize to ValidationResult
+        Ok(normalize_report(validator_report))
+    }
+
+    fn name(&self) -> &str {
+        "your-validator-name"
+    }
+}
+
+fn normalize_report(report: YourReportType) -> ValidationResult {
+    ValidationResult {
+        passed: report.is_valid,
+        errors: report.errors.into_iter().map(|err| ValidationError {
+            rule_id: err.rule_code,
+            level: err.severity.to_uppercase(),
+            json_pointer: err.path,
+            message: err.message,
+        }).collect(),
+    }
+}
+```
+
+#### Step 2: Register Adapter
+
+Add to `adapters/mod.rs`:
+
+```rust
+pub mod your_validator;
+
+pub use your_validator::YourValidatorAdapter;
+```
+
+#### Step 3: Wire to CLI
+
+Update harness main to instantiate and use your adapter.
+
+### Input/Output Format Expectations
+
+#### Test Case Structure
+
+Each test case directory contains:
+
+```
+cases/OAS31.RULE.NAME/
+├── openapi.yaml       # Input: OpenAPI doc to validate
+├── expect.json        # Expected: ValidationResult from validator
+├── rationale.md       # Why this case exists
+└── tags.json          # Category/version/tags metadata
+```
+
+#### Adapter Execution Flow
+
+1. Harness calls `adapter.validate(&test_case_path)`
+2. Adapter executes validator on `openapi.yaml`
+3. Adapter parses validator output (JSON, text, etc.)
+4. Adapter normalizes to `ValidationResult`
+5. Harness compares `ValidationResult` against `expect.json`
+
+#### Validation Matching Rules
+
+- **PASS cases**: `expect.json` has `outcome: "PASS"` — adapter must return `passed: true`
+- **FAIL cases**: `expect.json` has `outcome: "FAIL"` with error expectations
+  - Exact match on `rule_id`, `level`, `json_pointer`
+  - `message` may use `message_contains` for substring matching
+
+### Error Handling Requirements
+
+1. **Validator crashes**: Return `AdapterError::ExecutionFailed`
+2. **Invalid output**: Return `AdapterError::ParseError` with details
+3. **Timeout**: Implement timeout logic, return `ExecutionFailed`
+4. **Missing dependencies**: Fail fast with clear error in `ExecutionFailed`
+
+### Example: oas-verify Adapter
+
+See `adapters/oas_verify.rs` for a complete reference implementation:
+
+- Executes `oas-verify verify` CLI
+- Parses `--output` JSON report
+- Normalizes `OasVerifyReport` → `ValidationResult`
+- Handles exit codes and JSON parse errors
+
+### Common Patterns
+
+#### CLI-based Validators
+
+```rust
+let output = Command::new(&self.binary_path)
+    .args(&self.extra_args)
+    .arg(openapi_path)
+    .output()?;
+```
+
+#### JSON Output Parsing
+
+```rust
+#[derive(Deserialize)]
+struct VendorReport {
+    valid: bool,
+    violations: Vec<VendorError>,
+}
+```
+
+#### Path Normalization
+
+Convert vendor-specific paths to JSON Pointers:
+
+```rust
+fn to_json_pointer(vendor_path: &str) -> String {
+    vendor_path.replace("$.", "#/")
+                .replace("[", "/")
+                .replace("]", "")
+}
+```
+
+#### Rule ID Mapping
+
+Map vendor codes to OAS rule IDs:
+
+```rust
+fn normalize_rule_id(vendor_code: &str) -> String {
+    match vendor_code {
+        "no-info" => "OAS31.STRUCT.MISSING_INFO",
+        code => format!("VENDOR.{}", code),
+    }
+}
+```
 
 ## Development
 
@@ -52,6 +288,9 @@ cargo build --release
 
 # Run harness tests
 cargo test
+
+# Test adapter integration
+harness run --validator oas-verify --rule OAS31.STRUCT.MISSING_INFO
 ```
 
 ## License
