@@ -19,8 +19,8 @@ rules:
   - id: OAS31.STRUCT.MISSING_INFO
     oas_version: "3.1"
     level: MUST
-    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#info-object"
-    description: The root `info` field is required
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#openapi-object"
+    description: The root `info` field is REQUIRED and must be an Info Object
     status: active
     tests_pass: 0
     tests_fail: 0
@@ -28,8 +28,8 @@ rules:
   - id: OAS31.STRUCT.MISSING_PATHS
     oas_version: "3.1"
     level: MUST
-    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#oas-object"
-    description: The root `paths` field is required
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#openapi-object"
+    description: The root `paths` field is REQUIRED and must be a Paths Object
     status: active
     tests_pass: 0
     tests_fail: 0
