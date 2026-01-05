@@ -267,6 +267,91 @@ pub fn get_operation_ids(doc: &Value) -> Vec<String> {
         .collect()
 }
 
+/// Hash of a single operation's surface representation
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OperationHash {
+    /// Operation identifier
+    pub operation_id: OperationId,
+    /// SHA-256 hash of the operation's surface (non-documentation fields only)
+    pub hash: String,
+}
+
+/// Compute per-operation hashes over surface representations
+///
+/// This function extracts each operation from the paths object, computes a surface
+/// fingerprint (excluding non-functional fields like descriptions, examples), and
+/// returns a mapping from operation ID to its hash.
+///
+/// This is useful for operation-level diffing - you can detect which specific
+/// operations changed between two API versions.
+///
+/// # Example
+/// ```
+/// let doc = json!({
+///     "openapi": "3.1.0",
+///     "paths": {
+///         "/users": {
+///             "get": {
+///                 "summary": "List users",
+///                 "operationId": "listUsers",
+///                 "responses": {"200": {"description": "OK"}}
+///             }
+///         }
+///     }
+/// });
+///
+/// let hashes = operation_hashes(&doc);
+/// // Returns: [
+/// //   OperationHash {
+/// //       operation_id: OperationId { method: "GET", path: "/users" },
+/// //       hash: "abc123..." // hash of operation surface (excludes summary, description)
+/// //   }
+/// // ]
+/// ```
+pub fn operation_hashes(doc: &Value) -> Vec<OperationHash> {
+    let mut hashes = Vec::new();
+
+    let paths = doc.get("paths").and_then(|p| p.as_object());
+
+    if let Some(paths_obj) = paths {
+        let methods = [
+            "get", "put", "post", "delete", "options", "head", "patch", "trace",
+        ];
+
+        for (path, path_item) in paths_obj {
+            if let Some(path_obj) = path_item.as_object() {
+                for method in &methods {
+                    if let Some(operation_obj) = path_obj.get(*method) {
+                        // Extract surface of this specific operation
+                        let operation_surface = extract_surface(operation_obj);
+
+                        // Hash the surface
+                        let canonical_json = canonicalize::canonicalize(&operation_surface);
+                        let hash = hash_sha256(&canonical_json);
+
+                        let op_id = OperationId::new(method.to_uppercase(), path.clone());
+
+                        hashes.push(OperationHash {
+                            operation_id: op_id,
+                            hash,
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    // Sort by operation_id for deterministic ordering
+    hashes.sort_by(|a, b| {
+        a.operation_id
+            .path
+            .cmp(&b.operation_id.path)
+            .then_with(|| a.operation_id.method.cmp(&b.operation_id.method))
+    });
+
+    hashes
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -775,5 +860,207 @@ mod tests {
         let ids = get_operation_ids(&doc);
         // Sorted by path: /posts before /users
         assert_eq!(ids, vec!["POST /posts", "GET /users"]);
+    }
+
+    // Tests for operation hashes
+
+    #[test]
+    fn test_operation_hashes_simple() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "listUsers",
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let hashes = operation_hashes(&doc);
+
+        assert_eq!(hashes.len(), 1);
+        assert_eq!(hashes[0].operation_id.method, "GET");
+        assert_eq!(hashes[0].operation_id.path, "/users");
+        // Hash should be 64 hex characters
+        assert_eq!(hashes[0].hash.len(), 64);
+    }
+
+    #[test]
+    fn test_operation_hashes_multiple_operations() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {"operationId": "listUsers"},
+                    "post": {"operationId": "createUser"}
+                },
+                "/posts": {
+                    "get": {"operationId": "listPosts"}
+                }
+            }
+        });
+
+        let hashes = operation_hashes(&doc);
+
+        assert_eq!(hashes.len(), 3);
+        // Should be sorted by path then method
+        assert_eq!(hashes[0].operation_id.as_str(), "GET /posts");
+        assert_eq!(hashes[1].operation_id.as_str(), "GET /users");
+        assert_eq!(hashes[2].operation_id.as_str(), "POST /users");
+    }
+
+    #[test]
+    fn test_operation_hashes_excludes_descriptions() {
+        let doc1 = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {
+                        "summary": "List users",
+                        "description": "Get all users",
+                        "responses": {"200": {"description": "Success"}}
+                    }
+                }
+            }
+        });
+
+        let doc2 = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {
+                        "summary": "Different summary",
+                        "description": "Different description",
+                        "responses": {"200": {"description": "Success"}}
+                    }
+                }
+            }
+        });
+
+        let hashes1 = operation_hashes(&doc1);
+        let hashes2 = operation_hashes(&doc2);
+
+        // Hashes should be identical (descriptions excluded from surface)
+        assert_eq!(hashes1[0].hash, hashes2[0].hash);
+    }
+
+    #[test]
+    fn test_operation_hashes_detects_functional_changes() {
+        let doc1 = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "listUsers",
+                        "parameters": []
+                    }
+                }
+            }
+        });
+
+        let doc2 = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "listUsers",
+                        "parameters": [
+                            {"name": "limit", "in": "query", "schema": {"type": "integer"}}
+                        ]
+                    }
+                }
+            }
+        });
+
+        let hashes1 = operation_hashes(&doc1);
+        let hashes2 = operation_hashes(&doc2);
+
+        // Hashes should differ (parameters are functional)
+        assert_ne!(hashes1[0].hash, hashes2[0].hash);
+    }
+
+    #[test]
+    fn test_operation_hashes_empty() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {}
+        });
+
+        let hashes = operation_hashes(&doc);
+        assert!(hashes.is_empty());
+    }
+
+    #[test]
+    fn test_operation_hashes_deterministic() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "listUsers",
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let hashes1 = operation_hashes(&doc);
+        let hashes2 = operation_hashes(&doc);
+
+        // Same document should produce same hashes
+        assert_eq!(hashes1[0].hash, hashes2[0].hash);
+    }
+
+    #[test]
+    fn test_operation_hashes_excludes_examples() {
+        let doc1 = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {"type": "array"},
+                                        "example": [{"name": "John"}]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let doc2 = json!({
+            "openapi": "3.1.0",
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {"type": "array"},
+                                        "example": [{"name": "Jane"}]
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let hashes1 = operation_hashes(&doc1);
+        let hashes2 = operation_hashes(&doc2);
+
+        // Hashes should be identical (examples excluded from surface)
+        assert_eq!(hashes1[0].hash, hashes2[0].hash);
     }
 }
