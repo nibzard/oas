@@ -36,6 +36,8 @@ jobs:
 | `allow-remote-ref` | No | `''` | Allow remote `$ref` matching pattern (e.g., `https://example.com/**`) |
 | `save-report` | No | `''` | Save validation report to this path (JSON format) |
 | `save-fingerprint` | No | `''` | Save fingerprint to this path (JSON format) |
+| `comment-on-pr` | No | `auto` | Comment on PR with results (`auto` to detect PR context, `false` to disable) |
+| `max-issues-to-list` | No | `10` | Maximum number of issues to list in PR comment |
 | `fail-on-error` | No | `true` | Fail the action if validation errors are found |
 
 ### Outputs

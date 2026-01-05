@@ -33,6 +33,14 @@ inputs:
     description: 'Save fingerprint to this path (JSON format)'
     required: false
     default: ''
+  comment-on-pr:
+    description: 'Comment on PR with validation results (auto-detects PR context)'
+    required: false
+    default: 'auto'
+  max-issues-to-list:
+    description: 'Maximum number of issues to list in PR comment'
+    required: false
+    default: '10'
 outputs:
   summary:
     description: 'Human-readable summary of validation results'
@@ -129,4 +137,79 @@ runs:
         if [ $EXIT_CODE -ne 0 ] && [ "${{ inputs.fail-on-error }}" = "true" ]; then
           echo "::error::Validation failed with exit code $EXIT_CODE"
           exit $EXIT_CODE
+        fi
+
+    - name: Comment on PR
+      if: always()
+      shell: bash
+      run: |
+        # Skip if comment-on-pr is disabled
+        if [ "${{ inputs.comment-on-pr }}" = "false" ]; then
+          exit 0
+        fi
+
+        # Check if we're in a PR context
+        if [ -z "$GITHUB_EVENT_NAME" ] || [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then
+          exit 0
+        fi
+
+        # Install gh CLI if not present
+        if ! command -v gh &> /dev/null; then
+          echo "Installing gh CLI..."
+          curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | dd of=/dev/stdin \
+            | gpg --dearmor -o /usr/share/keyrings/githubcli-archive-keyring.gpg
+          echo "deb [signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | \
+            tee /etc/apt/sources.list.d/github-cli.list > /dev/null
+          apt-get update
+          apt-get install -y gh
+        fi
+
+        # Authenticate gh CLI
+        echo "$GITHUB_TOKEN" > gh-token.txt
+        export GH_TOKEN=$(cat gh-token.txt)
+
+        # Get validation outputs
+        SUMMARY="${{ steps.validate.outputs.summary }}"
+        EXIT_CODE="${{ steps.validate.outputs.exit-code }}"
+
+        # Build comment body
+        COMMENT_BODY="## OpenAPI Validation Results
+
+**Status:** $SUMMARY
+
+**Exit Code:** $EXIT_CODE
+
+"
+
+        # Add top issues if validation failed
+        if [ -f "${{ inputs.save-report }}" ]; then
+          # Get top errors
+          TOP_ISSUES=$(jq -r "[.[] | select(.level == \"ERROR\")] | \
+            \"- \\[\\(.level\\)\\] \\(.rule_id\\) at \\(.json_pointer\\): \\(.message)\" | \
+            head -n ${{ inputs.max-issues-to-list }}" "${{ inputs.save-report }}")
+
+          if [ -n "$TOP_ISSUES" ]; then
+            COMMENT_BODY="${COMMENT_BODY}
+### Top Issues Found
+
+$TOP_ISSUES
+"
+          fi
+        fi
+
+        COMMENT_BODY="${COMMENT_BODY}
+---
+*Commented by [oas-verify-action](https://github.com/your-org/oas/.github/actions/oas-verify-action)*
+"
+
+        # Post comment (find existing comment or create new one)
+        PR_COMMENT_URL=$(gh api repos/$GITHUB_REPOSITORY/issues/$GITHUB_PR_NUMBER/comments \
+          --jq '.[] | select(.body | contains(\"## OpenAPI Validation Results\")) | .url' | head -n 1)
+
+        if [ -n "$PR_COMMENT_URL" ]; then
+          # Update existing comment
+          gh api -X PATCH "$PR_COMMENT_URL" -f body="$COMMENT_BODY"
+        else
+          # Create new comment
+          gh api repos/$GITHUB_REPOSITORY/issues/$GITHUB_PR_NUMBER/comments -f body="$COMMENT_BODY"
         fi
