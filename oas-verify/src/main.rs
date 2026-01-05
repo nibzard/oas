@@ -80,7 +80,7 @@ struct SuiteError {
     message: String,
 }
 
-fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() {
     let cli = Cli::parse();
 
     match cli.command {
@@ -88,39 +88,55 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             let path = Path::new(&path);
 
             // Load the document
-            let doc = load_file(path)?;
+            let doc = match load_file(path) {
+                Ok(doc) => doc,
+                Err(e) => {
+                    eprintln!("Error loading OpenAPI document: {}", e);
+                    std::process::exit(2); // Configuration error: file not found or invalid
+                }
+            };
 
             // Determine OAS version
             let version = if oas_version == "auto" {
                 // Auto-detect version from document
-                detect_version(&doc).map_err(|e| {
-                    match e {
-                        ParseVersionError::MissingOpenApiField => {
-                            format!("OAS version detection failed: root 'openapi' field is missing. Specify --oas-version or add the openapi field.")
-                        }
-                        ParseVersionError::InvalidFieldType => {
-                            format!("OAS version detection failed: root 'openapi' field must be a string.")
-                        }
-                        ParseVersionError::UnknownVersion(v) => {
-                            format!("OAS version detection failed: unsupported version '{}'. Supported versions are 3.0, 3.1, 3.2.", v)
-                        }
+                match detect_version(&doc) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        let msg = match e {
+                            ParseVersionError::MissingOpenApiField => {
+                                "OAS version detection failed: root 'openapi' field is missing. Specify --oas-version or add the openapi field.".to_string()
+                            }
+                            ParseVersionError::InvalidFieldType => {
+                                "OAS version detection failed: root 'openapi' field must be a string.".to_string()
+                            }
+                            ParseVersionError::UnknownVersion(v) => {
+                                format!("OAS version detection failed: unsupported version '{}'. Supported versions are 3.0, 3.1, 3.2.", v)
+                            }
+                        };
+                        eprintln!("{}", msg);
+                        std::process::exit(2); // Configuration error
                     }
-                })?
+                }
             } else {
                 // Parse explicit version
-                OasVersion::from_str(&oas_version).map_err(|_| {
-                    format!("Invalid --oas-version '{}'. Supported versions are 3.0, 3.1, 3.2, or 'auto'.", oas_version)
-                })?
+                match OasVersion::from_str(&oas_version) {
+                    Ok(v) => v,
+                    Err(_) => {
+                        eprintln!("Invalid --oas-version '{}'. Supported versions are 3.0, 3.1, 3.2, or 'auto'.", oas_version);
+                        std::process::exit(2); // Configuration error
+                    }
+                }
             };
 
             // Run validation based on detected/specified version
             let registry = match version {
                 OasVersion::V3_1 => RuleRegistry::new_oas31(),
                 _ => {
-                    return Err(format!(
+                    eprintln!(
                         "OAS {} validation is not yet implemented. Only OAS 3.1 is currently supported.",
                         version.as_str()
-                    ).into());
+                    );
+                    std::process::exit(2); // Configuration error
                 }
             };
 
@@ -140,7 +156,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             // Output results
             if format == "json" {
-                println!("{}", serde_json::to_string_pretty(&issues)?);
+                match serde_json::to_string_pretty(&issues) {
+                    Ok(json) => println!("{}", json),
+                    Err(e) => {
+                        eprintln!("Error serializing output: {}", e);
+                        std::process::exit(2);
+                    }
+                }
             } else if format == "suite-json" {
                 // Suite format: {passed: bool, errors: [...]}
                 let passed = !issues.iter().any(|i| i.level == Severity::Error);
@@ -151,7 +173,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     message: i.message.clone(),
                 }).collect();
                 let result = SuiteResult { passed, errors };
-                println!("{}", serde_json::to_string(&result)?);
+                match serde_json::to_string(&result) {
+                    Ok(json) => println!("{}", json),
+                    Err(e) => {
+                        eprintln!("Error serializing output: {}", e);
+                        std::process::exit(2);
+                    }
+                }
             } else {
                 // Text format
                 if issues.is_empty() {
@@ -164,35 +192,50 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 }
             }
 
-            // Exit with error code if validation failed
-            if !issues.is_empty() {
+            // Exit with appropriate error code
+            // Exit code 0: No ERROR-level issues found
+            // Exit code 1: ERROR-level issues exist
+            let has_errors = issues.iter().any(|i| i.level == Severity::Error);
+            if has_errors {
                 std::process::exit(1);
             }
-
-            Ok(())
         }
         Commands::Canon { path } => {
             let path = Path::new(&path);
 
             // Load the document
-            let doc = load_file(path)?;
+            let doc = match load_file(path) {
+                Ok(doc) => doc,
+                Err(e) => {
+                    eprintln!("Error loading OpenAPI document: {}", e);
+                    std::process::exit(2);
+                }
+            };
 
             // Output canonical JSON (RFC 8785)
             let canonical = canonicalize::canonicalize(&doc);
             println!("{}", canonical);
-
-            Ok(())
         }
         Commands::Fingerprint { path } => {
             let path = Path::new(&path);
 
             // Generate fingerprint output
-            let output = oas_verify::fingerprint::fingerprint_output_from_path(path)?;
+            let output = match oas_verify::fingerprint::fingerprint_output_from_path(path) {
+                Ok(output) => output,
+                Err(e) => {
+                    eprintln!("Error generating fingerprint: {}", e);
+                    std::process::exit(2);
+                }
+            };
 
             // Output as JSON
-            println!("{}", serde_json::to_string_pretty(&output)?);
-
-            Ok(())
+            match serde_json::to_string_pretty(&output) {
+                Ok(json) => println!("{}", json),
+                Err(e) => {
+                    eprintln!("Error serializing fingerprint: {}", e);
+                    std::process::exit(2);
+                }
+            }
         }
         Commands::Suite { suite_path } => {
             let suite_path = Path::new(&suite_path);
@@ -207,26 +250,32 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
 
             if !harness_bin.exists() {
-                return Err(format!(
+                eprintln!(
                     "Harness binary not found at {}. Please build the harness first with: cd {} && cargo build --bin harness",
                     harness_bin.display(),
                     suite_path.join("harness").display()
-                ).into());
+                );
+                std::process::exit(2);
             }
 
             println!("Running torture suite from: {}", suite_path.display());
             println!("Using harness: {}", harness_bin.display());
 
-            let status = Command::new(&harness_bin)
+            let status = match Command::new(&harness_bin)
                 .arg("run")
                 .current_dir(suite_path)
-                .status()?;
+                .status()
+            {
+                Ok(status) => status,
+                Err(e) => {
+                    eprintln!("Error running harness: {}", e);
+                    std::process::exit(2);
+                }
+            };
 
             if !status.success() {
                 std::process::exit(status.code().unwrap_or(1));
             }
-
-            Ok(())
         }
     }
 }

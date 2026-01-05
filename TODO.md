@@ -299,8 +299,8 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 8) Suite integration in oas-verify (E4 + E5, minimal overlap by file ownership)
 	•	[E4] ~~Implement suite command that runs the Torture Suite harness via library call or subprocess (choose one and document).~~ [suite-harness, validator-core] [COMPLETED 2026-01-06: Implemented suite command that invokes harness library.]
 	•	[E5] ~~Implement an adapter output mode --format suite-json that emits exactly the normalized format the harness expects.~~ [rule-engine, suite-harness] [COMPLETED 2026-01-06]
-	•	[E4] [IN_PROGRESS] Add determinism test that running suite twice produces identical summary.json and failures.json. [suite-harness, validator-core]
-	•	[E5] Add exit code conventions: 0 when no ERRORs; nonzero when ERRORs exist; separate code for config failures. [rule-engine]
+	•	[E4] Add determinism test that running suite twice produces identical summary.json and failures.json. [suite-harness, validator-core] [COMPLETED 2026-01-06]
+	•	[E5] [IN_PROGRESS] Add exit code conventions: 0 when no ERRORs; nonzero when ERRORs exist; separate code for config failures. [rule-engine]
 
 
 
