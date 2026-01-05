@@ -5,7 +5,7 @@ use oas_verify::{
     normalize::{detect_version, OasVersion, ParseVersionError},
     parse::load_file,
     ref_resolve::RemoteRefAllowlist,
-    rules::RuleRegistry,
+    rules::{RuleRegistry, Severity, ValidationIssue},
 };
 use std::path::Path;
 
@@ -30,6 +30,9 @@ enum Commands {
         /// Output format
         #[arg(short, long, default_value = "text")]
         format: String,
+        /// Treat warnings as errors
+        #[arg(long)]
+        strict: bool,
         /// Maximum $ref resolution depth (default: unlimited)
         #[arg(long, default_value = "0")]
         max_ref_depth: usize,
@@ -62,7 +65,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Verify { path, oas_version, format, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _ } => {
+        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _ } => {
             let path = Path::new(&path);
 
             // Load the document
@@ -103,6 +106,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             };
 
             let issues = registry.validate(&doc);
+
+            // Apply strict mode: convert WARN to ERROR
+            let issues: Vec<ValidationIssue> = if strict {
+                issues.into_iter().map(|mut issue| {
+                    if issue.level == Severity::Warn {
+                        issue.level = Severity::Error;
+                    }
+                    issue
+                }).collect()
+            } else {
+                issues
+            };
 
             // Output results
             if format == "json" {

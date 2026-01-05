@@ -3768,4 +3768,55 @@ mod tests {
         // Should NOT block local JSON Pointer $ref
         assert!(!issues.iter().any(|i| i.rule_id == "OAS31.REF.REMOTE_BLOCKED"));
     }
+
+    #[test]
+    fn test_strict_mode_transforms_warn_to_error() {
+        // Test that strict mode transforms WARN to ERROR
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {
+                "title": "Test API",
+                "version": "1.0.0"
+            },
+            "paths": {
+                "/users": {
+                    "get": {
+                        "summary": "List users",
+                        "operationId": "listUsers",
+                        "requestBody": {  // Invalid: GET should not have requestBody
+                            "content": {
+                                "application/json": {
+                                    "schema": {"type": "object"}
+                                }
+                            }
+                        },
+                        "responses": {
+                            "200": {
+                                "description": "Success"
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let mut issues = registry.validate(&doc);
+
+        // Find the WARN issue (should be about requestBody on GET)
+        let warn_issue = issues.iter().find(|i| i.level == Severity::Warn);
+        assert!(warn_issue.is_some(), "Should have at least one WARN issue");
+
+        // Apply strict mode transformation
+        issues = issues.into_iter().map(|mut issue| {
+            if issue.level == Severity::Warn {
+                issue.level = Severity::Error;
+            }
+            issue
+        }).collect();
+
+        // All issues should now be ERROR or INFO
+        assert!(!issues.iter().any(|i| i.level == Severity::Warn));
+        assert!(issues.iter().filter(|i| i.level == Severity::Error).count() > 0);
+    }
 }
