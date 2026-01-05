@@ -12,8 +12,10 @@ pub mod fingerprint;
 pub mod report;
 
 /// Re-exports of common types
-pub use rules::ValidationIssue;
+pub use rules::{ValidationIssue, RuleRegistry};
 pub use report::{ValidationReport, ReportFormat};
+pub use normalize::{OasVersion, ParseVersionError, detect_version};
+pub use parse::load_file;
 
 /// oas-verify version
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

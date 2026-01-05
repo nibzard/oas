@@ -1,5 +1,11 @@
 use clap::{Parser, Subcommand};
-use oas_verify::{VERSION, report::ValidationReport};
+use oas_verify::{
+    VERSION,
+    normalize::{detect_version, OasVersion, ParseVersionError},
+    parse::load_file,
+    rules::RuleRegistry,
+};
+use std::path::Path;
 
 #[derive(Parser)]
 #[command(name = "oas-verify")]
@@ -46,8 +52,67 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     match cli.command {
         Commands::Verify { path, oas_version, format } => {
-            println!("Validating: {} (OAS: {}, format: {})", path, oas_version, format);
-            // TODO: Implement validation
+            let path = Path::new(&path);
+
+            // Load the document
+            let doc = load_file(path)?;
+
+            // Determine OAS version
+            let version = if oas_version == "auto" {
+                // Auto-detect version from document
+                detect_version(&doc).map_err(|e| {
+                    match e {
+                        ParseVersionError::MissingOpenApiField => {
+                            format!("OAS version detection failed: root 'openapi' field is missing. Specify --oas-version or add the openapi field.")
+                        }
+                        ParseVersionError::InvalidFieldType => {
+                            format!("OAS version detection failed: root 'openapi' field must be a string.")
+                        }
+                        ParseVersionError::UnknownVersion(v) => {
+                            format!("OAS version detection failed: unsupported version '{}'. Supported versions are 3.0, 3.1, 3.2.", v)
+                        }
+                    }
+                })?
+            } else {
+                // Parse explicit version
+                OasVersion::from_str(&oas_version).map_err(|_| {
+                    format!("Invalid --oas-version '{}'. Supported versions are 3.0, 3.1, 3.2, or 'auto'.", oas_version)
+                })?
+            };
+
+            // Run validation based on detected/specified version
+            let registry = match version {
+                OasVersion::V3_1 => RuleRegistry::new_oas31(),
+                _ => {
+                    return Err(format!(
+                        "OAS {} validation is not yet implemented. Only OAS 3.1 is currently supported.",
+                        version.as_str()
+                    ).into());
+                }
+            };
+
+            let issues = registry.validate(&doc);
+
+            // Output results
+            if format == "json" {
+                println!("{}", serde_json::to_string_pretty(&issues)?);
+            } else {
+                // Text format
+                if issues.is_empty() {
+                    println!("✓ Validation passed - no issues found");
+                } else {
+                    println!("✗ Validation failed - {} issue(s) found:", issues.len());
+                    for issue in &issues {
+                        println!("  - [{}] {} at {}: {}", issue.level, issue.rule_id, issue.json_pointer, issue.message);
+                    }
+                }
+            }
+
+            // Exit with error code if validation failed
+            if !issues.is_empty() {
+                std::process::exit(1);
+            }
+
             Ok(())
         }
         Commands::Canon { path } => {
