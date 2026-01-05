@@ -120,6 +120,7 @@ impl RuleRegistry {
         self.register(Box::new(ref_rules::LocalNotFound));
         self.register(Box::new(ref_rules::CycleDetected));
         self.register(Box::new(ref_rules::SiblingNotAllowed));
+        self.register(Box::new(ref_rules::RemoteBlocked));
     }
 
     /// Register a rule
@@ -1203,6 +1204,7 @@ mod ref_rules {
     pub struct LocalNotFound;
     pub struct CycleDetected;
     pub struct SiblingNotAllowed;
+    pub struct RemoteBlocked;
 
     impl Rule for MissingRefField {
         fn id(&self) -> &'static str {
@@ -1493,6 +1495,60 @@ mod ref_rules {
             }
 
             find_illegal_siblings(doc, "#", &mut issues);
+            issues
+        }
+    }
+
+    impl Rule for RemoteBlocked {
+        fn id(&self) -> &'static str {
+            "OAS31.REF.REMOTE_BLOCKED"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            // Detect and block remote $ref URLs (http://, https://)
+            // This is a security policy: offline-by-default, SSRF prevention
+            fn find_remote_refs(
+                value: &Value,
+                pointer: &str,
+                issues: &mut Vec<ValidationIssue>,
+            ) {
+                match value {
+                    Value::Object(obj) => {
+                        // Check if this has a $ref field
+                        if let Some(Value::String(ref_value)) = obj.get("$ref") {
+                            // Check if it's a remote URL (not a local JSON Pointer)
+                            if ref_value.starts_with("http://") || ref_value.starts_with("https://") {
+                                issues.push(ValidationIssue::error(
+                                    "OAS31.REF.REMOTE_BLOCKED",
+                                    pointer,
+                                    "Remote $ref is not allowed by default (tool security policy). Use --allow-remote-ref to enable."
+                                ));
+                            }
+                        }
+
+                        // Recurse into all values
+                        for (key, val) in obj {
+                            let new_pointer = if pointer == "#" {
+                                format!("#/{}", escape_json_pointer(key))
+                            } else {
+                                format!("{}/{}", pointer, escape_json_pointer(key))
+                            };
+                            find_remote_refs(val, &new_pointer, issues);
+                        }
+                    }
+                    Value::Array(arr) => {
+                        for (idx, val) in arr.iter().enumerate() {
+                            let new_pointer = format!("{}/{}", pointer, idx);
+                            find_remote_refs(val, &new_pointer, issues);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            find_remote_refs(doc, "#", &mut issues);
             issues
         }
     }
@@ -3287,5 +3343,102 @@ mod tests {
 
         // Should NOT detect illegal sibling - only $ref is present
         assert!(!issues.iter().any(|i| i.rule_id == "OAS31.REF.SIBLING_NOT_ALLOWED"));
+    }
+
+    #[test]
+    fn test_ref_remote_blocked_https() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {"$ref": "https://example.com/schemas/User.yaml"}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should detect and block remote https $ref
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.REF.REMOTE_BLOCKED"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.REF.REMOTE_BLOCKED").unwrap();
+        assert!(issue.message.contains("Remote $ref is not allowed by default"));
+    }
+
+    #[test]
+    fn test_ref_remote_blocked_http() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {"$ref": "http://example.com/schemas/User.yaml"}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should detect and block remote http $ref
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.REF.REMOTE_BLOCKED"));
+    }
+
+    #[test]
+    fn test_ref_local_allowed() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {"$ref": "#/components/schemas/User"}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "components": {
+                "schemas": {
+                    "User": {"type": "object"}
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should NOT block local JSON Pointer $ref
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.REF.REMOTE_BLOCKED"));
     }
 }
