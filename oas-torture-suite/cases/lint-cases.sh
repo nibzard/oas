@@ -71,15 +71,15 @@ validate_case() {
         echo -e "  ${GREEN}✓ All required files present${NC}"
         CASES_VALID=$((CASES_VALID + 1))
 
-        # Optional: validate expect.json against schema
+        # Validate expect.json against schema
         expect_file="$case_dir/expect.json"
         schema_file="$(dirname "$0")/../expect.schema.json"
 
         if [[ -f "$schema_file" ]]; then
             if command -v ajv &> /dev/null; then
                 if ! ajv validate -s "$schema_file" -d "$expect_file" --all-errors 2>/dev/null; then
-                    echo -e "  ${YELLOW}⚠ expect.json does not conform to schema${NC}"
-                    WARNINGS=$((WARNINGS + 1))
+                    echo -e "  ${RED}✗ expect.json does not conform to schema${NC}"
+                    ERRORS=$((ERRORS + 1))
                 fi
             elif command -v jq &> /dev/null; then
                 # Basic JSON syntax check

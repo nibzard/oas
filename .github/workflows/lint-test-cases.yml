@@ -14,8 +14,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install jq
-        run: sudo apt-get install -y jq
+      - name: Install validation tools
+        run: |
+          sudo apt-get install -y jq
+          npm install -g ajv-cli
 
       - name: Lint test cases
         run: |
