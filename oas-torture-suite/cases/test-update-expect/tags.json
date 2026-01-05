@@ -1,0 +1,6 @@
+{
+  "rules": ["TEST.UPDATE_EXPECT"],
+  "oas_version": "3.1",
+  "category": "test",
+  "tags": []
+}

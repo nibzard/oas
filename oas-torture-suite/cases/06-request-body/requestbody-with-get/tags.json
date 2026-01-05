@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD"],
+  "oas_version": "3.1",
+  "category": "request-body",
+  "tags": ["request-body", "operation-object", "http-method", "get", "head", "delete"]
+}

@@ -1,0 +1,14 @@
+openapi: 3.1.0
+info:
+  title: Request Body Without Content - FAIL
+  version: 1.0.0
+paths:
+  /users:
+    post:
+      summary: Create user
+      requestBody:
+        description: User data
+        # Missing required 'content' field
+      responses:
+        '201':
+          description: Created

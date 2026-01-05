@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.OPERATION.DUPLICATE_PARAMETERS"],
+  "oas_version": "3.1",
+  "category": "parameters",
+  "tags": ["parameter-object", "operation-object", "uniqueness", "duplicate"]
+}

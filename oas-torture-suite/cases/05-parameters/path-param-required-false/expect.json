@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.PARAMETER.PATH_REQUIRED_MUST_BE_TRUE",
+      "json_pointer": "#/paths/~1users~1{userId}/get/parameters/0",
+      "level": "ERROR"
+    }
+  ]
+}

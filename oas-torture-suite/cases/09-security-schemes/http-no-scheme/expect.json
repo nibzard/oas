@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.SEC.HTTP_SCHEME_REQUIRED",
+      "json_pointer": "#/components/securitySchemes/BasicAuth",
+      "level": "ERROR"
+    }
+  ]
+}

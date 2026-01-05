@@ -1,0 +1,12 @@
+{
+  "outcome": "FAIL",
+  "oasVersion": "3.1.0",
+  "errors": [
+    {
+      "rule": "OAS31.REQUESTBODY.CONTENT_REQUIRED",
+      "location": "/paths/~1users/post/requestBody",
+      "severity": "ERROR",
+      "message": "Request Body Object must contain 'content' field"
+    }
+  ]
+}

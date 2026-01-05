@@ -1,0 +1,18 @@
+openapi: 3.1.0
+info:
+  title: Test API - OAuth2 Security Scheme Missing Flows
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: Successful response
+components:
+  securitySchemes:
+    # OAuth2 security scheme missing required 'flows' field
+    OAuth2Auth:
+      type: oauth2
+      description: OAuth2 authentication
+      # Missing: flows (required OAuth2Flows object)

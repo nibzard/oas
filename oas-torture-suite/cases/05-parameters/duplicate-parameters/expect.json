@@ -1,0 +1,11 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.OPERATION.DUPLICATE_PARAMETERS",
+      "json_pointer": "#/paths/~1users/get/parameters",
+      "level": "ERROR",
+      "message_contains": "duplicate"
+    }
+  ]
+}

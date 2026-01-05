@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.STRUCT.MISSING_OPENAPI", "OAS31.STRUCT.MISSING_INFO", "OAS31.STRUCT.MISSING_PATHS"],
+  "oas_version": "3.1",
+  "category": "structure",
+  "tags": ["minimal", "valid"]
+}

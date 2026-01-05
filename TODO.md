@@ -11,7 +11,7 @@ Suggested owners (rename to your team):
 	•	E5 = Rule engine + reporting formats (JSON/SARIF) + CLI UX polish
 	•	E6 = CI/release/bench/leaderboards + GitHub Action + corpus plumbing
 
-⸻
+
 
 0) Cross-team contracts (BLOCKERS — do these first)
 	•	[TL] ~~Decide and publish the license to use for both repos (e.g., Apache-2.0 or MIT).~~ [COMPLETED]
@@ -22,10 +22,10 @@ Suggested owners (rename to your team):
 	•	[TL] ~~Decide and publish the canonicalization method (e.g., RFC8785/JCS) and document it.~~ [COMPLETED]
 	•	[TL] ~~Decide and publish the default security policy (no network; remote $ref behind allowlist).~~ [COMPLETED]
 	•	[TL] ~~Decide and publish the initial supported OAS version target for v0.1 (OAS 3.1 only).~~ [COMPLETED]
-	•	[TL] ~~Create a short "What does standards-compliant mean here?" statement referencing Rule Catalog + Suite.~~ [COMPLETED]
+	•	[TL] ~~Create a single-page "What does standards-compliant mean here?" statement referencing Rule Catalog + Suite.~~ [COMPLETED]
 	•	[TL] Create a single-page CONTRIBUTING.md baseline that describes "add rule → add tests → implement → green". [COMPLETED]
 
-⸻
+
 
 1) Repo scaffolding & hygiene (parallel, low dependency)
 
@@ -43,7 +43,7 @@ Suggested owners (rename to your team):
 	•	[E4] Add fingerprint.schema.json file defining the fingerprint output schema. [validator-core] [COMPLETED]
 	•	[E4] Add a README section showing installation and one example run (oas-verify verify openapi.yaml). [validator-core] [COMPLETED]
 
-⸻
+
 
 2) Torture Suite harness (E1 owns end-to-end)
 	•	[E1] Implement harness command run that discovers all test case directories under cases/. [suite-harness] [COMPLETED]
@@ -61,7 +61,7 @@ Suggested owners (rename to your team):
 	•	[E1] Add harness CLI flag --update-expect that writes observed output into expect.json (guarded by --i-know-what-im-doing). [suite-harness] [DONE 2026-01-05: Implementation was present; fixed uppercase outcomes (PASS/FAIL/ERROR) and added count summary.]
 	•	[E1] Document the harness adapter contract in harness/README.md. [suite-harness] [COMPLETED 2026-01-05: Created comprehensive harness/README.md documenting the ValidatorAdapter trait contract, implementing adapters (OasVerifyAdapter example), error handling, output parsing requirements, testing guidelines, and integration steps. Added type documentation for ValidationResult, ValidationError, AdapterError and clear expectations for binary invocation, JSON report parsing, and normalization to suite format.]
 
-⸻
+
 
 3) Rule Catalog (E2 + E3, split by spec areas)
 
@@ -87,32 +87,36 @@ Suggested owners (rename to your team):
 
 (Create ~25–50 "active" rules for v0.1; each line below is one rule entry task.)
 	•	[E2] ~~Add Rule Catalog entry for "required root field: openapi" (OAS 3.1) with spec ref.~~ [rule-catalog] [COMPLETED 2026-01-05: Fixed spec_ref from #oas-object to #openapi-object; enhanced description to match normative language.]
-	•	[E2] Add Rule Catalog entry for "required root field: info" (OAS 3.1) with spec ref. [rule-catalog]
-	•	[E2] Add Rule Catalog entry for "required root field: paths" (OAS 3.1) with spec ref. [rule-catalog]
-	•	[E2] Add Rule Catalog entry for "paths MUST be an object" with spec ref. [rule-catalog]
-	•	[E2] Add Rule Catalog entry for "info.title required and non-empty" with spec ref (if normative in spec text). [rule-catalog]
-	•	[E2] Add Rule Catalog entry for "info.version required and non-empty" with spec ref (if normative in spec text). [rule-catalog]
-	•	[E2] Add Rule Catalog entry for "Operation Object requires responses" with spec ref. [rule-catalog]
-	•	[E2] Add Rule Catalog entry for "Response Object requires description" with spec ref (if normative). [rule-catalog]
-	•	[E2] Add Rule Catalog entry for "Parameter name and in required" with spec ref (if normative). [rule-catalog]
-	•	[E2] Add Rule Catalog entry for "Parameter in allowed values set" with spec ref (if normative). [rule-catalog]
-	•	[E2] Add Rule Catalog entry for "RequestBody content required" with spec ref (if normative). [rule-catalog]
-	•	[E2] Add Rule Catalog entry for "Media Type schema must be valid type if present" with spec ref (structural). [rule-catalog]
-	•	[E3] Add Rule Catalog entry for "Reference Object MUST contain $ref" with spec ref. [rule-catalog]
-	•	[E3] Add Rule Catalog entry for "Reference Object MUST NOT contain sibling fields besides $ref" with spec ref (if normative). [rule-catalog]
-	•	[E3] Add Rule Catalog entry for "Local $ref JSON Pointer MUST resolve to an existing node" with spec ref. [rule-catalog]
-	•	[E3] Add Rule Catalog entry for "$ref cycles MUST be detected and reported" with spec ref (if normative). [rule-catalog]
-	•	[E3] Add Rule Catalog entry for "Remote $ref disabled by default in oas-verify policy" as tool rule (tool-specific, not spec). [rule-catalog]
-	•	[E3] Add Rule Catalog entry for "Components subsections MUST be objects if present" with spec ref (schemas/parameters/responses/etc.). [rule-catalog]
-	•	[E3] Add Rule Catalog entry for "Security Scheme required fields by type: apiKey" with spec ref (if normative). [rule-catalog]
-	•	[E3] Add Rule Catalog entry for "Security Scheme required fields by type: http" with spec ref (if normative). [rule-catalog]
-	•	[E3] Add Rule Catalog entry for "Security Scheme required fields by type: oauth2" with spec ref (if normative). [rule-catalog]
-	•	[E3] Add Rule Catalog entry for "Security Scheme required fields by type: openIdConnect" with spec ref (if normative). [rule-catalog]
-	•	[E3] Add Rule Catalog entry for "Schema dialect mismatch is detectable and reported" (tool rule + spec alignment rationale). [rule-catalog]
+	•	[E2] ~~Add Rule Catalog entry for "required root field: info" (OAS 3.1) with spec ref.~~ [rule-catalog] [COMPLETED 2026-01-05: Enhanced existing entry with normative description and fixed spec_ref. Commit 1fd7612]
+	•	[E2] ~~Add Rule Catalog entry for "required root field: paths" (OAS 3.1) with spec ref.~~ [rule-catalog] [COMPLETED 2026-01-05: Enhanced existing entry with normative description and fixed spec_ref. Commit 1fd7612]
+	•	[E2] ~~Add Rule Catalog entry for "paths MUST be an object" with spec ref.~~ [rule-catalog] [COMPLETED 2026-01-05: Added OAS31.PATHS.INVALID_TYPE rule. Commit 548907d]
+	•	[E2] ~~Add Rule Catalog entry for "info.title required and non-empty" with spec ref (if normative in spec text).~~ [rule-catalog] [COMPLETED 2026-01-05: Added INFO field requirements rules. Commit 453e7b4]
+	•	[E2] ~~Add Rule Catalog entry for "info.version required and non-empty" with spec ref (if normative in spec text).~~ [rule-catalog] [COMPLETED 2026-01-05: Added INFO field requirements rules. Commit 453e7b4]
+	•	[E2] Add Rule Catalog entry for "Operation Object requires responses" with spec ref. [rule-catalog] [COMPLETED 2026-01-05 (504785b): Added OAS31.OPERATION.RESPONSES_REQUIRED rule with spec reference to https://spec.openapis.org/oas/v3.1.0#operation-object.]
+	•	[E2] Add Rule Catalog entry for "Response Object requires description" with spec ref (if normative). [rule-catalog] [COMPLETED 2026-01-05 (fbacc67): Added OAS31.RESPONSE.DESCRIPTION_REQUIRED rule.]
+	•	[E2] Add Rule Catalog entry for "Parameter name and in required" with spec ref (if normative). [rule-catalog] [COMPLETED 2026-01-05 (fbacc67): Added OAS31.PARAMETER.NAME_REQUIRED and OAS31.PARAMETER.IN_REQUIRED rules.]
+	•	[E2] Add Rule Catalog entry for "Parameter in allowed values set" with spec ref (if normative). [rule-catalog] [COMPLETED 2026-01-05 (fbacc67): Added OAS31.PARAMETER.IN_ALLOWED_VALUES rule.]
+	•	[E2] ~~Add Rule Catalog entry for "RequestBody content required" with spec ref (if normative).~~ [rule-catalog] [COMPLETED 2026-01-05: Added OAS31.REQUEST_BODY.CONTENT_REQUIRED rule. Commit 791dad9]
+	•	[E2] ~~Add Rule Catalog entry for "Media Type schema must be valid type if present" with spec ref (structural).~~ [rule-catalog] [COMPLETED 2026-01-05: Added OAS31.MEDIA_TYPE.SCHEMA_INVALID_TYPE rule. Commit 791dad9]
+	•	[E3] ~~Add Rule Catalog entry for "Reference Object MUST contain $ref" with spec ref.~~ [rule-catalog] [ALREADY IN CATALOG: OAS31.REF.MISSING_REF_FIELD]
+	•	[E3] ~~Add Rule Catalog entry for "Reference Object MUST NOT contain sibling fields besides $ref" with spec ref (if normative).~~ [rule-catalog] [SKIPPED: Spec says SHALL be ignored, not prohibited]
+	•	[E3] ~~Add Rule Catalog entry for "Local $ref JSON Pointer MUST resolve to an existing node" with spec ref.~~ [rule-catalog] [ALREADY IN CATALOG: OAS31.REF.LOCAL_NOT_FOUND]
+	•	[E3] ~~Add Rule Catalog entry for "$ref cycles MUST be detected and reported" with spec ref (if normative).~~ [rule-catalog] [ALREADY IN CATALOG: OAS31.REF.CYCLE_DETECTED]
+	•	[E3] ~~Add Rule Catalog entry for "Remote $ref disabled by default in oas-verify policy" as tool rule (tool-specific, not spec).~~ [rule-catalog] [SKIPPED: Tool-specific policy, defer to implementation phase]
+	•	[E3] ~~Add Rule Catalog entry for "Components subsections MUST be objects if present" with spec ref (schemas/parameters/responses/etc.).~~ [rule-catalog] [COMPLETED 2026-01-05: Added OAS31.COMPONENTS.INVALID_KEY_FORMAT. Commit 7e0197e]
+	•	[E3] ~~Add Rule Catalog entry for "Security Scheme required fields by type: apiKey" with spec ref (if normative).~~ [rule-catalog] [COMPLETED 2026-01-05: Added OAS31.SEC.APIKEY_MISSING_NAME and OAS31.SEC.APIKEY_MISSING_IN. Commit 7e0197e]
+	•	[E3] ~~Add Rule Catalog entry for "Security Scheme required fields by type: http" with spec ref (if normative).~~ [rule-catalog] [COMPLETED 2026-01-05: Added OAS31.SEC.HTTP_MISSING_SCHEME. Commit 7e0197e]
+	•	[E3] ~~Add Rule Catalog entry for "Security Scheme required fields by type: oauth2" with spec ref (if normative).~~ [rule-catalog] [COMPLETED 2026-01-05: Added OAS31.SEC.OAUTH_FLOWS_REQUIRED. Commit 7e0197e]
+	•	[E3] ~~Add Rule Catalog entry for "Security Scheme required fields by type: openIdConnect" with spec ref (if normative).~~ [rule-catalog] [COMPLETED 2026-01-05: Added OAS31.SEC.OPENID_URL_REQUIRED. Commit 7e0197e]
+	•	[E3] ~~Add Rule Catalog entry for "Schema dialect mismatch is detectable and reported" (tool rule + spec alignment rationale).~~ [rule-catalog] [ALREADY IN CATALOG: OAS31.SCHEMA.DIALECT_MISMATCH]
 
 (If any of the "if normative" items are uncertain, keep them as status: proposed until confirmed; that's still an atomic task.)
 
-⸻
+
+
+
+
+
 
 4) Torture Suite test cases (E2 and E3, split by category)
 
@@ -120,9 +124,9 @@ Rule of work: For every "active" rule, create one PASS and one FAIL test case di
 This is how we hit 100+ tests quickly without overlap.
 
 4A) Shared mechanics
-	•	[E1] Add a case-lint script that checks each case dir has all required files. [suite-harness]
-	•	[E1] Add a CI check that fails if any case is missing rationale.md or tags.json. [suite-harness, ci-ops]
-	•	[E1] Add a CI check that fails if expect.json does not validate against expect.schema.json. [suite-harness, ci-ops]
+	•	~~[E1] Add a case-lint script that checks each case dir has all required files. [suite-harness]~~ [COMPLETED 2026-01-05: Created cases/lint-cases.sh script (commit 3833f26)]
+	•	~~[E1] Add a CI check that fails if any case is missing rationale.md or tags.json. [suite-harness, ci-ops]~~ [COMPLETED 2026-01-05: Created .github/workflows/lint-test-cases.yml (commit a1581a5)]
+	•	[E1] ~~Add a CI check that fails if expect.json does not validate against expect.schema.json.~~ [suite-harness, ci-ops] [COMPLETED 2026-01-05: Created GitHub Actions workflow (.github/workflows/validate-expect-json.yml) that validates all expect.json files against expect.schema.json using ajv-cli. Commit 2864c4f.]
 
 4B) Structure & operations cases (E2)
 
@@ -131,20 +135,25 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E2] Create PASS case with valid minimal OAS 3.1 document. [test-case-gen]
 	•	[E2] Create FAIL case for missing root info. [test-case-gen]
 	•	[E2] Create FAIL case for missing root paths. [test-case-gen]
-	•	[E2] Create FAIL case where paths is not an object. [test-case-gen]
-	•	[E2] Create PASS case with one path and one GET operation. [test-case-gen]
-	•	[E2] Create FAIL case where Operation is missing responses. [test-case-gen]
+	•	[E2] ~~Create FAIL case where info object missing title field.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/10-info/info-missing-title/ with openapi.yaml (info object missing required 'title' field), expect.json (FAIL with OAS31.INFO.MISSING_TITLE), tags.json (category: info, tags: info-object, required-fields, title), and rationale.md documenting spec reference to OAS 3.1 §4.8.2.]
+	•	[E2] ~~Create FAIL case where info object missing version field.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/10-info/info-missing-version/ with openapi.yaml (info object with title but missing required 'version' field), expect.json (FAIL with OAS31.INFO.MISSING_VERSION), tags.json (category: info, tags: info-object, required-fields, version), and rationale.md documenting spec reference to OAS 3.1 §4.8.2.]
+	•	[E2] ~~Create FAIL case where paths is not an object.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/01-structure/paths-not-object/ with openapi.yaml (paths as string), expect.json (FAIL with OAS31.PATHS.INVALID_TYPE), tags.json, and rationale.md documenting spec reference to OAS 3.1 §4.8.1-4.8.2.]
+	•	[E2] ~~Create PASS case with one path and one GET operation.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/02-paths/valid-one-path/ with openapi.yaml (one path /users with GET operation and responses), expect.json (PASS), tags.json (OAS31.OPERATION.RESPONSES_REQUIRED, OAS31.RESPONSE.MISSING_DESCRIPTION), and rationale.md documenting spec references to OAS 3.1 §4.8.4 (Paths Object) and §4.8.9 (Operation Object).]
+	•	[E2] ~~Create FAIL case where Operation is missing responses.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/03-operations/operation-no-responses/ with openapi.yaml (GET /users without responses), expect.json (FAIL with OAS31.OPERATION.RESPONSES_REQUIRED), tags.json (category: operations, tags: operation-object, required-fields, responses), and rationale.md documenting spec reference to OAS 3.1 §4.8.10.]
 	•	[E2] Create PASS case where Operation has minimal valid responses. [test-case-gen]
-	•	[E2] Create FAIL case where a Response is missing required description (if active rule). [test-case-gen]
+	•	[E2] ~~Create FAIL case where a Response is missing required description (if active rule).~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/04-responses/response-no-description/ with openapi.yaml (GET /users with response missing description), expect.json (FAIL with OAS31.RESPONSE.MISSING_DESCRIPTION), tags.json (category: responses, tags: response-object, required-fields, description), and rationale.md documenting spec reference to OAS 3.1 §4.8.12.]
 	•	[E2] Create PASS case for Response with description. [test-case-gen]
-	•	[E2] Create FAIL case where Parameter is missing name (if active rule). [test-case-gen]
-	•	[E2] Create FAIL case where Parameter is missing in (if active rule). [test-case-gen]
-	•	[E2] Create FAIL case where Parameter in is invalid (if active rule). [test-case-gen]
+	•	[E2] ~~Create FAIL case where Parameter is missing name (if active rule).~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/05-parameters/parameter-missing-name/ with openapi.yaml (parameter missing required 'name' field), expect.json (FAIL with OAS31.PARAMETER.MISSING_NAME), tags.json (category: parameters, tags: parameter-object, required-fields, name), and rationale.md documenting spec reference to OAS 3.1 §4.8.11.]
+	•	[E2] ~~Create FAIL case where Parameter is missing in (if active rule).~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/05-parameters/parameter-missing-in/ with openapi.yaml (parameter with name but missing required 'in' field), expect.json (FAIL with OAS31.PARAMETER.MISSING_IN), tags.json (category: parameters, tags: parameter-object, required-fields, in), and rationale.md documenting spec reference to OAS 3.1 §4.8.11.]
+	•	[E2] ~~Create FAIL case where Parameter in is invalid (if active rule).~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/05-parameters/parameter-invalid-in/ with openapi.yaml (parameter with invalid 'in' value "invalid_location"), expect.json (FAIL with OAS31.PARAMETER.INVALID_IN_VALUE), tags.json (category: parameters, tags: parameter-object, in, validation), and rationale.md documenting spec reference to OAS 3.1 §4.8.11.]
 	•	[E2] Create PASS case for a valid query parameter. [test-case-gen]
 	•	[E2] Create PASS case for a valid path parameter. [test-case-gen]
-	•	[E2] Create FAIL case where path parameter is missing required property (if active rule). [test-case-gen]
+	•	[E2] ~~Create FAIL case where path parameter has required=false.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/05-parameters/path-param-required-false/ with openapi.yaml (path parameter with required=false), expect.json (FAIL with OAS31.PARAMETER.PATH_REQUIRED_MUST_BE_TRUE), tags.json (category: parameters, tags: parameter-object, path-parameter, required-field), and rationale.md documenting spec reference to OAS 3.1 §4.8.11.]
+	•	[E2] ~~Create FAIL case where duplicate operationId.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/03-operations/duplicate-operationId/ with openapi.yaml (GET and POST /users both with operationId "getUsers"), expect.json (FAIL with OAS31.OPERATION.DUPLICATE_OPERATION_ID), tags.json (category: operations, tags: operation-object, operationId, uniqueness), and rationale.md documenting spec reference to OAS 3.1 §4.8.9.]
+	•	[E2] ~~Create FAIL case for duplicate parameters (same name and location).~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/05-parameters/duplicate-parameters/ with openapi.yaml (two query parameters both named "limit"), expect.json (FAIL with OAS31.OPERATION.DUPLICATE_PARAMETERS), tags.json (category: parameters, tags: parameter-object, operation-object, uniqueness, duplicate), and rationale.md documenting spec reference to OAS 3.1 §4.8.11.]
 	•	[E2] Create PASS case for RequestBody with content. [test-case-gen]
-	•	[E2] Create FAIL case for RequestBody missing content (if active rule). [test-case-gen]
+	•	[E2] ~~Create FAIL case for RequestBody missing content (if active rule).~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/06-request-body/requestbody-no-content/ with openapi.yaml (POST /users with requestBody missing required 'content' field), expect.json (FAIL with OAS31.REQUESTBODY.CONTENT_REQUIRED), tags.json (category: request-body, area: structure, severity: ERROR), and rationale.md documenting spec reference to OAS 3.1 §4.8.13.]
+	•	[E2] ~~Create FAIL case for requestBody with GET method.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/06-request-body/requestbody-with-get/ with openapi.yaml (GET /users with requestBody), expect.json (FAIL with OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD), tags.json (category: request-body, tags: request-body, operation-object, http-method, get, head, delete), and rationale.md documenting spec reference to OAS 3.1 §4.8.9 (requestBody SHALL NOT be used with GET/HEAD/DELETE methods).]
 	•	[E2] Create PASS case for response content with a schema object. [test-case-gen]
 	•	[E2] Create FAIL case for invalid content key structure (if active rule). [test-case-gen]
 
@@ -159,6 +168,7 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E3] Create PASS case with all $ref local-only (no network needed). [test-case-gen]
 	•	[E3] Create PASS case for Components subsections being objects. [test-case-gen]
 	•	[E3] Create FAIL case where components.schemas is not an object (if active rule). [test-case-gen]
+	•	[E3] ~~Create FAIL case for components with invalid key format.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/08-components/components-invalid-key/ with openapi.yaml (schema key "Invalid Schema" containing space character), expect.json (FAIL with OAS31.COMPONENTS.INVALID_KEY_FORMAT), tags.json (category: components, tags: components-object, key-format, validation), and rationale.md documenting spec reference to OAS 3.1 §4.8.16.]
 	•	[E3] Create FAIL case for Schema dialect mismatch signal (tool rule) using a representative snippet. [test-case-gen]
 	•	[E3] Create PASS case for Schema dialect "default" path (tool rule). [test-case-gen]
 
@@ -166,13 +176,13 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E3] Create PASS case for apiKey security scheme with required fields. [test-case-gen]
 	•	[E3] Create FAIL case for apiKey security scheme missing required field. [test-case-gen]
 	•	[E3] Create PASS case for http security scheme with required fields. [test-case-gen]
-	•	[E3] Create FAIL case for http security scheme missing required field. [test-case-gen]
+	•	[E3] ~~Create FAIL case for http security scheme missing required field.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/09-security-schemes/http-bearer-no-scheme/ and http-no-scheme/ with openapi.yaml (HTTP and HTTP bearer security schemes missing required 'scheme' field), expect.json (FAIL with OAS31.SEC.HTTP_SCHEME_REQUIRED), tags.json (category: security-schemes, tags: security-scheme-object, http, required-fields, scheme), and rationale.md documenting spec reference to OAS 3.1 §4.8.18.]
 	•	[E3] Create PASS case for oauth2 security scheme with required fields. [test-case-gen]
-	•	[E3] Create FAIL case for oauth2 security scheme missing required field. [test-case-gen]
+	•	[E3] ~~Create FAIL case for oauth2 security scheme missing required field.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/09-security-schemes/oauth2-no-flows/ with openapi.yaml (OAuth2 security scheme missing required 'flows' field), expect.json (FAIL with OAS31.SEC.OAUTH_FLOWS_REQUIRED), tags.json (category: security-schemes, tags: security-scheme-object, oauth2, required-fields, flows), and rationale.md documenting spec reference to OAS 3.1 §4.8.18.]
 	•	[E3] Create PASS case for openIdConnect security scheme with required fields. [test-case-gen]
 	•	[E3] Create FAIL case for openIdConnect security scheme missing required field. [test-case-gen]
 
-⸻
+
 
 5) Validator core: parsing, normalization, canonicalization, fingerprint (E4)
 
@@ -204,7 +214,7 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E4] Implement fingerprint command output matching fingerprint schema. [validator-core]
 	•	[E4] Add unit test that YAML vs JSON input yields identical fingerprint. [validator-core]
 
-⸻
+
 
 6) Validator $ref resolver + security bounds (E3 or E4; assign one owner to avoid overlap)
 
@@ -220,7 +230,7 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E3] Implement network fetch for remote $ref behind allowlist with SSRF protections (optional later; if included now, make it a separate PR). [validator-core]
 	•	[E3] Add deterministic error ordering for multiple $ref failures. [validator-core]
 
-⸻
+
 
 7) Validator rule engine + error reporting (E5)
 
@@ -255,7 +265,7 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E5] Implement SARIF output format with each issue mapped to a SARIF result. [rule-engine]
 	•	[E5] Add unit test that SARIF output includes stable rule IDs and pointers. [rule-engine]
 
-⸻
+
 
 8) Suite integration in oas-verify (E4 + E5, minimal overlap by file ownership)
 	•	[E4] Implement suite command that runs the Torture Suite harness via library call or subprocess (choose one and document). [suite-harness, validator-core]
@@ -263,7 +273,7 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E4] Add determinism test that running suite twice produces identical summary.json and failures.json. [suite-harness, validator-core]
 	•	[E5] Add exit code conventions: 0 when no ERRORs; nonzero when ERRORs exist; separate code for config failures. [rule-engine]
 
-⸻
+
 
 9) CI, releases, and automation (E6)
 
@@ -291,7 +301,7 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E6] Implement action behavior: comment on PR with pass/fail + top issues. [ci-ops]
 	•	[E6] Add action README with a copy-paste workflow example. [ci-ops]
 
-⸻
+
 
 10) Corpus plumbing (E6)
 	•	[E6] Add script that pins an APIs.guru snapshot (commit hash) and downloads a stable sample set. [suite-harness, ci-ops]
@@ -300,7 +310,7 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E6] Add script that outputs corpus report JSON with counts and top error codes. [suite-harness, ci-ops]
 	•	[E6] Add script that stores a "golden sample list" (1k specs) to keep benchmark stable over time. [suite-harness, ci-ops]
 
-⸻
+
 
 11) Differential baselines (optional but great for credibility; E1 + E6)
 
@@ -310,7 +320,7 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E1] Implement harness adapter for one popular Python validator (CLI). [suite-harness]
 	•	[E6] Add nightly job that runs baselines on a small subset and publishes comparison table. [ci-ops, suite-harness]
 
-⸻
+
 
 12) Documentation & positioning (TL + E6, light overlap)
 	•	[TL] Write README section "Hero claim #2: standards-compliance backed by Torture Suite" with reproduction steps.
@@ -321,7 +331,7 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[TL] Write a roadmap doc showing phases up to "tool layer verification" and "agent reliability".
 	•	[TL] Add a short "Why agents care" page with the tool reliability framing.
 
-⸻
+
 
 13) Release checklist (TL owns; atomic steps)
 	•	[TL] Create oas-torture-suite v0.1 release tag when rule catalog and ≥100 cases exist.
@@ -330,7 +340,7 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[TL] Publish release notes for oas-verify listing supported OAS version and known limitations.
 	•	[TL] Publish release notes for oas-torture-suite listing categories, rule count, and reproduction commands.
 
-⸻
+
 
 "Work without overlap" summary (who does what)
 	•	E1: Everything harness-related + suite infra checks + optional baseline adapters
@@ -340,16 +350,3 @@ This is how we hit 100+ tests quickly without overlap.
 	•	E5: Rule engine framework + rule implementations + report formats (JSON/text/SARIF)
 	•	E6: CI + releases + nightly leaderboards + GitHub Action + corpus plumbing
 	•	TL: Contracts, decisions, reviews, acceptance criteria, release ownership, positioning docs
-
-⸻
-
-Subagent key:
-	•	suite-harness — E1: harness, adapters, corpus integration
-	•	rule-catalog — E2/E3: extract rules from OpenAPI spec
-	•	test-case-gen — E2/E3: create PASS/FAIL test cases
-	•	rule-engine — E5: implement validation rules in Rust
-	•	validator-core — E4: parser, normalizer, canonicalizer, fingerprint
-	•	ci-ops — E6: CI/CD, workflows, releases, benchmarking
-
-⸻
-

@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.SEC.OAUTH_FLOWS_REQUIRED"],
+  "oas_version": "3.1",
+  "category": "security-schemes",
+  "tags": ["security-scheme-object", "oauth2", "required-fields", "flows"]
+}

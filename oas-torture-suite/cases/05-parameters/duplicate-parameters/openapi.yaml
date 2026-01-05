@@ -1,0 +1,23 @@
+openapi: 3.1.0
+info:
+  title: Test API
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: List users
+      operationId: listUsers
+      parameters:
+        - name: limit
+          in: query
+          description: Maximum number of results
+          schema:
+            type: integer
+        - name: limit
+          in: query
+          description: Also maximum number of results (DUPLICATE)
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Success

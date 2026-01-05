@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.SEC.HTTP_SCHEME_REQUIRED"],
+  "oas_version": "3.1",
+  "category": "security-schemes",
+  "tags": ["security-scheme-object", "http", "required-fields", "scheme"]
+}

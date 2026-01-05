@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.SEC.OAUTH_FLOWS_REQUIRED",
+      "json_pointer": "#/components/securitySchemes/OAuth2Auth",
+      "level": "ERROR"
+    }
+  ]
+}

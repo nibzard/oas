@@ -1,0 +1,18 @@
+openapi: 3.1.0
+info:
+  title: Test API - HTTP Bearer Security Scheme Missing Scheme
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: Successful response
+components:
+  securitySchemes:
+    # HTTP bearer security scheme missing required 'scheme' field
+    BearerAuth:
+      type: http
+      bearerFormat: JWT
+      # Missing: scheme (should be "bearer")

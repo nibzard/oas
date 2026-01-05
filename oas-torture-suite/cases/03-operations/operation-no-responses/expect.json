@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.OPERATION.RESPONSES_REQUIRED",
+      "json_pointer": "#/paths/~1users/get",
+      "level": "ERROR"
+    }
+  ]
+}

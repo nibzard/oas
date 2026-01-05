@@ -1,0 +1,11 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.PARAMETER.INVALID_IN_VALUE",
+      "json_pointer": "#/paths/~1users/get/parameters/0/in",
+      "message_contains": "in",
+      "level": "ERROR"
+    }
+  ]
+}

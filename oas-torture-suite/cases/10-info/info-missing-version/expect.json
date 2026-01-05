@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.INFO.MISSING_VERSION",
+      "json_pointer": "#/info",
+      "level": "ERROR"
+    }
+  ]
+}

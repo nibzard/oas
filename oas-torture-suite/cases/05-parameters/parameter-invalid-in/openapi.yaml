@@ -1,0 +1,17 @@
+openapi: 3.1.0
+info:
+  title: Test API - Invalid Parameter in Value
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: List users
+      parameters:
+        - name: limit
+          in: invalid_location
+          description: This parameter has an invalid 'in' value
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Successful response

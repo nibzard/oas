@@ -1,0 +1,25 @@
+openapi: 3.1.0
+info:
+  title: Test API - Invalid Component Key
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: Successful response
+components:
+  schemas:
+    # Valid key
+    UserSchema:
+      type: object
+      properties:
+        id:
+          type: string
+    # Invalid key - contains space character
+    'Invalid Schema':
+      type: object
+      properties:
+        name:
+          type: string

@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD",
+      "json_pointer": "#/paths/~1users/get",
+      "level": "WARNING"
+    }
+  ]
+}

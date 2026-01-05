@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.PATHS.INVALID_TYPE"],
+  "oas_version": "3.1",
+  "category": "structure",
+  "tags": ["paths", "type-validation"]
+}

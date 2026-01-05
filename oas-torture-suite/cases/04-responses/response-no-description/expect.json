@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.RESPONSE.MISSING_DESCRIPTION",
+      "json_pointer": "#/paths/~1users/get/responses/200",
+      "level": "ERROR"
+    }
+  ]
+}
