@@ -159,19 +159,67 @@ pub fn escape_json_pointer(s: &str) -> String {
 /// # Returns
 /// A reference to the resolved value, or an error if the reference is invalid
 pub fn resolve_local_ref<'a>(doc: &'a Value, ref_value: &str) -> Result<&'a Value, RefError> {
+    resolve_local_ref_with_cycle_detection(doc, ref_value, &mut Vec::new())
+}
+
+/// Resolve a local $ref with cycle detection
+///
+/// This is the internal implementation that tracks the resolution path
+/// to detect cycles. The `path` parameter contains the JSON Pointer strings
+/// of all $refs in the current resolution chain.
+///
+/// # Arguments
+/// * `doc` - The root document to resolve against
+/// * `ref_value` - The $ref string value to resolve
+/// * `path` - The current resolution path (visited $refs in order)
+fn resolve_local_ref_with_cycle_detection<'a>(
+    doc: &'a Value,
+    ref_value: &str,
+    path: &mut Vec<String>,
+) -> Result<&'a Value, RefError> {
+    // Parse the $ref value
     let (_uri, fragment) = parse_ref(ref_value)?;
 
-    // Check for remote reference (not supported by resolve_local_ref)
+    // Check for remote reference (not supported)
     if _uri.is_some() {
         return Err(RefError::RemoteRefNotAllowed(ref_value.to_string()));
     }
 
-    // Resolve the JSON Pointer fragment
+    // Get the JSON Pointer fragment
     let fragment = fragment.ok_or_else(|| {
         RefError::InvalidRefFormat(ref_value.to_string())
     })?;
 
-    resolve_json_pointer(doc, &fragment)
+    // Check for cycle: if this fragment is already in our path, we have a cycle
+    if let Some(idx) = path.iter().position(|p| p == &fragment) {
+        // Build a readable cycle path
+        let cycle_path: Vec<&str> = path[idx..].iter().map(|s| s.as_str()).collect();
+        let cycle_path_str = cycle_path.iter().map(|s| format!("#{}", s)).collect::<Vec<_>>().join(" -> ");
+        return Err(RefError::CycleDetected(format!("{} -> {}", cycle_path_str, ref_value)));
+    }
+
+    // Add current fragment to path
+    path.push(fragment.clone());
+
+    // Resolve the JSON Pointer
+    let resolved = resolve_json_pointer(doc, &fragment)?;
+
+    // Check if the resolved value itself contains a $ref
+    if let Some(nested_ref) = resolved.get("$ref") {
+        if let Some(nested_ref_str) = nested_ref.as_str() {
+            // Recursively resolve the nested $ref
+            // Note: this uses the same doc (local refs only)
+            let result = resolve_local_ref_with_cycle_detection(doc, nested_ref_str, path)?;
+            // Pop the current path after successful nested resolution
+            path.pop();
+            return Ok(result);
+        }
+    }
+
+    // Pop the current path before returning
+    path.pop();
+
+    Ok(resolved)
 }
 
 #[cfg(test)]
@@ -370,6 +418,176 @@ mod tests {
         let result = resolve_local_ref(&doc, "#/$defs/base").unwrap();
         assert_eq!(result["type"], "object");
         assert!(result["properties"]["id"].is_object());
+    }
+
+    // Tests for cycle detection
+
+    #[test]
+    fn test_resolve_local_ref_direct_cycle() {
+        // A -> A (direct self-reference)
+        let doc = json!({
+            "components": {
+                "schemas": {
+                    "Circular": {
+                        "$ref": "#/components/schemas/Circular"
+                    }
+                }
+            }
+        });
+
+        let result = resolve_local_ref(&doc, "#/components/schemas/Circular");
+        assert!(matches!(result, Err(RefError::CycleDetected(_))));
+    }
+
+    #[test]
+    fn test_resolve_local_ref_two_node_cycle() {
+        // A -> B -> A
+        let doc = json!({
+            "components": {
+                "schemas": {
+                    "A": {"$ref": "#/components/schemas/B"},
+                    "B": {"$ref": "#/components/schemas/A"}
+                }
+            }
+        });
+
+        let result = resolve_local_ref(&doc, "#/components/schemas/A");
+        assert!(matches!(result, Err(RefError::CycleDetected(_))));
+
+        // Check the error message contains the cycle path
+        if let Err(RefError::CycleDetected(msg)) = result {
+            assert!(msg.contains("A"));
+            assert!(msg.contains("B"));
+        }
+    }
+
+    #[test]
+    fn test_resolve_local_ref_three_node_cycle() {
+        // A -> B -> C -> B
+        let doc = json!({
+            "components": {
+                "schemas": {
+                    "A": {"$ref": "#/components/schemas/B"},
+                    "B": {"$ref": "#/components/schemas/C"},
+                    "C": {"$ref": "#/components/schemas/B"}
+                }
+            }
+        });
+
+        let result = resolve_local_ref(&doc, "#/components/schemas/A");
+        assert!(matches!(result, Err(RefError::CycleDetected(_))));
+    }
+
+    #[test]
+    fn test_resolve_local_ref_chain_no_cycle() {
+        // A -> B -> C -> D (linear chain, no cycle)
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"$ref": "#/$defs/C"},
+                "C": {"$ref": "#/$defs/D"},
+                "D": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref(&doc, "#/$defs/A").unwrap();
+        assert_eq!(result["type"], "string");
+    }
+
+    #[test]
+    fn test_resolve_local_ref_chain_with_final_value() {
+        // A -> B -> C -> (actual schema)
+        let doc = json!({
+            "components": {
+                "schemas": {
+                    "UserRef": {"$ref": "#/components/schemas/UserBase"},
+                    "UserBase": {"$ref": "#/components/schemas/User"},
+                    "User": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "string"}
+                        }
+                    }
+                }
+            }
+        });
+
+        let result = resolve_local_ref(&doc, "#/components/schemas/UserRef").unwrap();
+        assert_eq!(result["type"], "object");
+        assert!(result["properties"]["id"].is_object());
+    }
+
+    #[test]
+    fn test_resolve_local_ref_self_referencing_cycle() {
+        // Self-referencing schemas through $ref create cycles
+        let doc = json!({
+            "components": {
+                "schemas": {
+                    "Node": {
+                        "type": "object",
+                        "properties": {
+                            "value": {"type": "string"},
+                            "next": {"$ref": "#/components/schemas/Node"}
+                        }
+                    }
+                }
+            }
+        });
+
+        // This creates a cycle when resolving: Node -> Node (through properties.next)
+        // Note: Our current implementation only detects $ref cycles at the top level,
+        // not nested within properties. This test documents current behavior.
+        let result = resolve_local_ref(&doc, "#/components/schemas/Node");
+        // Currently returns the schema object (doesn't traverse into properties)
+        assert!(result.is_ok());
+        assert_eq!(result.unwrap()["type"], "object");
+    }
+
+    #[test]
+    fn test_resolve_local_ref_no_false_positive() {
+        // Ensure we don't detect cycles when there are none
+        let doc = json!({
+            "components": {
+                "schemas": {
+                    "Common": {"type": "string"},
+                    "User": {"$ref": "#/components/schemas/Common"},
+                    "Post": {"$ref": "#/components/schemas/Common"}
+                }
+            }
+        });
+
+        // Both User and Post should resolve to Common without cycles
+        let result1 = resolve_local_ref(&doc, "#/components/schemas/User").unwrap();
+        assert_eq!(result1["type"], "string");
+
+        let result2 = resolve_local_ref(&doc, "#/components/schemas/Post").unwrap();
+        assert_eq!(result2["type"], "string");
+    }
+
+    #[test]
+    fn test_resolve_local_ref_multiple_chains_no_cycle() {
+        // Multiple schemas pointing to the same base
+        let doc = json!({
+            "$defs": {
+                "Base": {
+                    "type": "object",
+                    "properties": {"id": {"type": "string"}}
+                },
+                "A": {"$ref": "#/$defs/Base"},
+                "B": {"$ref": "#/$defs/Base"},
+                "C": {"$ref": "#/$defs/Base"}
+            }
+        });
+
+        // All should resolve successfully
+        let result_a = resolve_local_ref(&doc, "#/$defs/A").unwrap();
+        assert_eq!(result_a["type"], "object");
+
+        let result_b = resolve_local_ref(&doc, "#/$defs/B").unwrap();
+        assert_eq!(result_b["type"], "object");
+
+        let result_c = resolve_local_ref(&doc, "#/$defs/C").unwrap();
+        assert_eq!(result_c["type"], "object");
     }
 }
 
