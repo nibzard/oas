@@ -1,0 +1,7 @@
+{
+  "category": "structure",
+  "rules": [
+    "OAS31.STRUCT.REQUIRED_FIELDS"
+  ],
+  "tags": ["minimal", "positive", "baseline"]
+}
