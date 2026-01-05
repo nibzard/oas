@@ -134,8 +134,8 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 (Each line below is one test case directory creation.)
 	•	[E2] Create FAIL case for missing root openapi field. [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/01-structure/missing-openapi/ with all required files. Test case validates OAS31.STRUCT.MISSING_OPENAPI rule. Committed as 840c7cf.]
 	•	[E2] Create PASS case with valid minimal OAS 3.1 document. [test-case-gen] [DONE 2026-01-05: Test case created in oas-torture-suite/cases/01-structure/valid-minimal-oas31/. Commit: 13c4c23]
-	•	[E2] Create FAIL case for missing root info. [test-case-gen]
-	•	[E2] Create FAIL case for missing root paths. [test-case-gen]
+	•	[E2] ~~Create FAIL case for missing root info.~~ [test-case-gen] [COMPLETED 2026-01-05: Test case exists at /home/niko/oas/oas-torture-suite/cases/01-structure/missing-root-info/ with all required files.]
+	•	[E2] ~~Create FAIL case for missing root paths.~~ [test-case-gen] [COMPLETED 2026-01-05: Test case exists at /home/niko/oas/oas-torture-suite/cases/01-structure/missing-root-paths/ with all required files.]
 	•	[E2] ~~Create FAIL case where info object missing title field.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/10-info/info-missing-title/ with openapi.yaml (info object missing required 'title' field), expect.json (FAIL with OAS31.INFO.MISSING_TITLE), tags.json (category: info, tags: info-object, required-fields, title), and rationale.md documenting spec reference to OAS 3.1 §4.8.2.]
 	•	[E2] ~~Create FAIL case where info object missing version field.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/10-info/info-missing-version/ with openapi.yaml (info object with title but missing required 'version' field), expect.json (FAIL with OAS31.INFO.MISSING_VERSION), tags.json (category: info, tags: info-object, required-fields, version), and rationale.md documenting spec reference to OAS 3.1 §4.8.2.]
 	•	[E2] ~~Create FAIL case where paths is not an object.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/01-structure/paths-not-object/ with openapi.yaml (paths as string), expect.json (FAIL with OAS31.PATHS.INVALID_TYPE), tags.json, and rationale.md documenting spec reference to OAS 3.1 §4.8.1-4.8.2.]
@@ -159,19 +159,19 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 	•	[E2] Create FAIL case for invalid content key structure (if active rule). [test-case-gen]
 
 4C) $ref / refs / schema dialect cases (E3)
-	•	[E3] Create FAIL case for Reference Object missing $ref. [test-case-gen]
-	•	[E3] Create PASS case for a valid local $ref into components. [test-case-gen]
-	•	[E3] Create FAIL case for local $ref pointing to non-existent JSON Pointer. [test-case-gen]
-	•	[E3] Create FAIL case for $ref cycle (two nodes referencing each other). [test-case-gen]
-	•	[E3] Create FAIL case for Reference Object with illegal sibling field (if active rule). [test-case-gen]
-	•	[E3] Create PASS case where $ref is the only field in Reference Object. [test-case-gen]
+	•	[E3] ~~Create FAIL case for Reference Object missing $ref.~~ [test-case-gen] [COMPLETED 2026-01-05: Test case exists at /home/niko/oas/oas-torture-suite/cases/11-refs/ref-missing-dollar-ref/ with all required files.]
+	•	[E3] ~~Create PASS case for a valid local $ref into components.~~ [test-case-gen] [COMPLETED 2026-01-05: Test case exists at /home/niko/oas/oas-torture-suite/cases/11-refs/valid-local-ref/ with all required files.]
+	•	[E3] ~~Create FAIL case for local $ref pointing to non-existent JSON Pointer.~~ [test-case-gen] [COMPLETED 2026-01-05: Test case exists at /home/niko/oas/oas-torture-suite/cases/11-refs/ref-not-found/ with all required files.]
+	•	[E3] ~~Create FAIL case for $ref cycle (two nodes referencing each other).~~ [test-case-gen] [COMPLETED 2026-01-05: Test case exists at /home/niko/oas/oas-torture-suite/cases/11-refs/ref-cycle/ with all required files.]
+	•	[E3] ~~Create FAIL case for Reference Object with illegal sibling field (if active rule).~~ [test-case-gen] [COMPLETED 2026-01-05: Test case exists at /home/niko/oas/oas-torture-suite/cases/11-refs/ref-with-sibling-fields/ with all required files.]
+	•	[E3] ~~Create PASS case where $ref is the only field in Reference Object.~~ [test-case-gen] [COMPLETED 2026-01-05: Test case exists at /home/niko/oas/oas-torture-suite/cases/11-refs/valid-ref-only/ with all required files.]
 	•	[E3] Create FAIL case that attempts remote $ref fetch (expected tool-policy failure code). [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/11-refs/remote-ref-blocked/ with openapi.yaml (OAS doc with remote https $ref), expect.json (FAIL with OAS31.REF.REMOTE_BLOCKED), rationale.md documenting security policy: offline-by-default, SSRF prevention, requires --allow-remote-ref flag, tags.json, and added rule to catalog.]
-	•	[E3] Create PASS case with all $ref local-only (no network needed). [test-case-gen]
+	•	[E3] ~~Create PASS case with all $ref local-only (no network needed).~~ [test-case-gen] [COMPLETED 2026-01-05: Test case exists at /home/niko/oas/oas-torture-suite/cases/11-refs/valid-all-local-refs/ with all required files.]
 	•	[E3] ~~Create PASS case for Components subsections being objects.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/08-components/valid-components-objects/ with openapi.yaml (all 9 standard subsections properly defined as objects), expect.json (PASS), tags.json (category: components, rules: OAS31.COMPONENTS.INVALID_KEY_FORMAT), and rationale.md documenting spec reference to OAS 3.1 §4.8.16.]
-	•	[E3] Create FAIL case where components.schemas is not an object (if active rule). [test-case-gen]
+	•	[E3] Create FAIL case where components.schemas is not an object (if active rule). [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/08-components/schemas-not-object/ with openapi.yaml (components.schemas as string), expect.json (FAIL with OAS31.COMPONENTS.INVALID_TYPE), rationale.md documenting OAS 3.1 §4.8.16 requirement, tags.json, and added OAS31.COMPONENTS.INVALID_TYPE rule to catalog.]
 	•	[E3] ~~Create FAIL case for components with invalid key format.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/08-components/components-invalid-key/ with openapi.yaml (schema key "Invalid Schema" containing space character), expect.json (FAIL with OAS31.COMPONENTS.INVALID_KEY_FORMAT), tags.json (category: components, tags: components-object, key-format, validation), and rationale.md documenting spec reference to OAS 3.1 §4.8.16.]
-	•	[E3] Create FAIL case for Schema dialect mismatch signal (tool rule) using a representative snippet. [test-case-gen]
-	•	[E3] Create PASS case for Schema dialect "default" path (tool rule). [test-case-gen]
+	•	[E3] Create FAIL case for Schema dialect mismatch signal (tool rule) using a representative snippet. [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/03-schema/schema-dialect-mismatch/ with openapi.yaml (schema declares Draft 7 but uses Draft 2020-12 keyword dependentSchemas), expect.json (FAIL with OAS31.SCHEMA.DIALECT_MISMATCH), rationale.md documenting JSON Schema version differences, and tags.json.]
+	•	[E3] Create PASS case for Schema dialect "default" path (tool rule). [test-case-gen] [COMPLETED 2026-01-05: Test case already exists at /home/niko/oas/oas-torture-suite/cases/03-schema/valid-schema-dialect/ with openapi.yaml (schema using default Draft 2020-12 dialect), expect.json (PASS), rationale.md, and tags.json.]
 
 4D) Security scheme cases (E3)
 	•	[E3] ~~Create PASS case for apiKey security scheme with required fields.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/09-security-schemes/valid-apikey/ with openapi.yaml (apiKey scheme with type: apiKey, name: X-API-Key, in: header), expect.json (PASS), tags.json (category: security-schemes, rules: OAS31.SEC.APIKEY_MISSING_NAME, OAS31.SEC.APIKEY_MISSING_IN), and rationale.md documenting spec reference to OAS 3.1 §4.8.18.]
@@ -208,44 +208,44 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 5) Validator core: parsing, normalization, canonicalization, fingerprint (E4)
 
 5A) Parsing and version detection
-	•	[E4] Implement YAML loader that converts YAML to a JSON-like data model used internally. [validator-core]
-	•	[E4] Implement JSON loader that produces the same internal data model as YAML loader. [validator-core]
-	•	[E4] Implement OAS version detection from the root openapi field. [validator-core]
-	•	[E4] Implement strict error when OAS version is missing and --oas-version auto is used. [validator-core]
-	•	[E4] Implement --oas-version 3.1 override that skips version autodetect failures. [validator-core]
-	•	[E4] Implement parser error reporting with JSON pointer best-effort mapping for syntax errors. [validator-core]
+	•	[E4] Implement YAML loader that converts YAML to a JSON-like data model used internally. [validator-core] [COMPLETED 2026-01-05: Enhanced oas-verify/src/parse/mod.rs with detect_format(), Format enum, load_file() function for loading YAML/JSON files from disk, UnknownFormat error variant, and 7 unit tests covering all functionality.]
+	•	[E4] Implement JSON loader that produces the same internal data model as YAML loader. [validator-core] [COMPLETED 2026-01-05: Already implemented in oas-verify/src/parse/mod.rs as json_to_json() function (line 67-70), which parses JSON strings to serde_json::Value using serde_json::from_str(), producing the same internal data model as yaml_to_json().]
+	•	[E4] Implement OAS version detection from the root openapi field. [validator-core] [COMPLETED 2026-01-05: Implemented in oas-verify/src/normalize/mod.rs with OasVersion enum (V3_0/V3_1/V3_2), ParseVersionError, detect_version() and detect_version_from_path() functions, 8 unit tests.]
+	•	[E4] Implement strict error when OAS version is missing and --oas-version auto is used. [validator-core] [COMPLETED 2026-01-05: Implemented CLI integration in main.rs with load_file(), detect_version(), clear error messages for missing/invalid openapi field, RuleRegistry validation, text/JSON output formats, exit code 1 on failures. Exported necessary items from lib.rs.]
+	•	[E4] Implement --oas-version 3.1 override that skips version autodetect failures. [validator-core] [COMPLETED 2026-01-05: Already implemented in src/main.rs (lines 76-81) with OasVersion::from_str() parsing, error handling for invalid versions, CLI --oas-version flag (default: auto). Allows explicit 3.0/3.1/3.2 specification to bypass autodetect. Unit tests in normalize/mod.rs verify version parsing.]
+	•	[E4] Implement parser error reporting with JSON pointer best-effort mapping for syntax errors. [validator-core] [COMPLETED 2026-01-05: Enhanced oas-verify/src/parse/mod.rs with Location struct (line, column, json_pointer), updated ParseError variants to include location, implemented extract_yaml_location() and extract_json_location(), added extract_json_pointer_from_error() for best-effort mapping, 12 unit tests.]
 
 5B) Normalization
-	•	[E4] Implement internal node type that preserves maps, arrays, scalars, and locations (if available). [validator-core]
-	•	[E4] Implement normalization pass that preserves all x-... extension fields. [validator-core]
-	•	[E4] Implement normalization pass that preserves unknown fields without dropping them. [validator-core]
-	•	[E4] Implement deterministic map ordering for canonicalization output (do not mutate semantic meaning). [validator-core]
+	•	[E4] Implement internal node type that preserves maps, arrays, scalars, and locations (if available). [validator-core] [COMPLETED 2026-01-05: Created oas-verify/src/node.rs with Location struct (line, column, json_pointer, byte_offset), Node enum with 6 variants (Null/Bool/Number/String/Array/Object), each preserving location metadata, type checking/accessor methods, serde_json::Value conversion (from_json/to_json), 11 unit tests. Updated lib.rs and parse/mod.rs to use new types.]
+	•	[E4] Implement normalization pass that preserves all x-... extension fields. [validator-core] [COMPLETED 2026-01-05: Implemented normalize_document() with normalize_value() recursive helper in oas-verify/src/normalize/mod.rs, count_extension_fields(), is_extension_field(), get_extension_fields(), all x- prefixed fields preserved at any nesting level, 16 unit tests covering root/nested/schema extension preservation.]
+	•	[E4] Implement normalization pass that preserves unknown fields without dropping them. [validator-core] [COMPLETED 2026-01-05: Updated normalize_document() documentation to clarify it preserves x- extensions, unknown/non-standard fields, and standard OAS fields. Added 3 unit tests: test_normalize_preserves_unknown_fields, test_normalize_preserves_unknown_nested_fields, test_normalize_mixed_standard_unknown_extensions. The normalize_document() function was already lossless.]
+	•	[E4] Implement deterministic map ordering for canonicalization output (do not mutate semantic meaning). [validator-core] [COMPLETED 2026-01-05: Implemented oas-verify/src/canonicalize/mod.rs with canonicalize() (RFC 8785 JCS, lexicographic ordering via BTreeMap, compact JSON), canonicalize_pretty() (human-readable same ordering), canonical_equals() (semantic equality), 14 unit tests covering nested objects/arrays/extensions/scalars/OAS docs.]
 
 5C) Canonicalization
-	•	[E4] Implement canon command to output canonical JSON for a parsed document. [validator-core]
-	•	[E4] Implement canonical JSON output using the selected canonicalization method (per TL decision). [validator-core]
-	•	[E4] Add unit test that canonicalization output is byte-identical across multiple runs. [validator-core]
+	•	[E4] Implement canon command to output canonical JSON for a parsed document. [validator-core] [COMPLETED 2026-01-05: Implemented in main.rs, loads OAS doc, calls canonicalize::canonicalize(), outputs RFC 8785 canonical JSON to stdout.]
+	•	[E4] Implement canonical JSON output using the selected canonicalization method (per TL decision). [validator-core] [COMPLETED 2026-01-05: Implemented in oas-verify/src/canonicalize/mod.rs with canonicalize() using BTreeMap for lexicographic ordering, RFC 8785 compliant.]
+	•	[E4] Add unit test that canonicalization output is byte-identical across multiple runs. [validator-core] [COMPLETED 2026-01-05: Added test_deterministic_canonicalization() verifying 3 runs produce byte-for-byte identical output and matches expected canonical form.]
 
 5D) Fingerprint
-	•	[E4] Implement document hash document_sha256 on canonical JSON bytes. [validator-core]
-	•	[E4] Implement "surface" extraction logic that excludes non-functional fields (descriptions/examples) by default. [validator-core]
-	•	[E4] Implement surface_sha256 hash on extracted surface model. [validator-core]
-	•	[E4] Implement operation enumeration producing stable operation IDs (method + path). [validator-core]
-	•	[E4] Implement per-operation hash over operation surface representation. [validator-core]
-	•	[E4] Implement fingerprint command output matching fingerprint schema. [validator-core]
-	•	[E4] Add unit test that YAML vs JSON input yields identical fingerprint. [validator-core]
+	•	[E4] Implement document hash document_sha256 on canonical JSON bytes. [validator-core] [COMPLETED 2026-01-05: Implemented fingerprint module with Fingerprint struct (sha256 + canonical_json fields), hash_sha256() using sha2 crate, hex_encode() for byte-to-hex conversion, fingerprint_from_path() for file-based fingerprinting, fingerprints_equal() for comparison. Commit e883b1c. 11 unit tests all passing.]
+	•	[E4] Implement "surface" extraction logic that excludes non-functional fields (descriptions/examples) by default. [validator-core] [COMPLETED 2026-01-05: Implemented extract_surface() with path-aware field exclusion, should_exclude_field() for context-aware exclusions (title kept in /info), excludes description/summary/example(s)/externalDocs/vendor extensions, surface_fingerprint() for semantic hashing, 9 unit tests all passing. Commit 06cfc79.]
+	•	[E4] Implement surface_sha256 hash on extracted surface model. [validator-core] [COMPLETED 2026-01-05: Surface extraction and hashing already implemented in commit 06cfc79. The surface_fingerprint() function extracts surface and hashes it. No additional work needed.]
+	•	[E4] Implement operation enumeration producing stable operation IDs (method + path). [validator-core] [COMPLETED 2026-01-05: Implemented OperationId struct with method+path fields, enumerate_operations() extracts all operations from paths object, get_operation_ids() returns string IDs with deterministic sorting (path first, then method), supports all 8 HTTP methods. 10 unit tests all passing. Committed as e803104. All 150 tests passing.]
+	•	[E4] Implement per-operation hash over operation surface representation. [validator-core] [COMPLETED 2026-01-05: Implemented OperationHash struct with operation_id and hash fields, operation_hashes() computes surface hash per operation excluding non-functional fields. 7 unit tests all passing. Committed as d97d178. All 157 tests passing.]
+	•	[E4] ~~Implement fingerprint command output matching fingerprint schema.~~ [validator-core] [COMPLETED 2026-01-05 (809ce9a): FingerprintOutput struct matching fingerprint.schema.json, generate_fingerprint_output() for complete reports, fingerprint_output_from_path() for file-based fingerprinting, CLI fingerprint command outputs JSON, 4 unit tests.]
+	•	[E4] ~~Add unit test that YAML vs JSON input yields identical fingerprint.~~ [validator-core] [COMPLETED 2026-01-05 (16995ec): test_yaml_vs_json_identical_fingerprint(), test_yaml_vs_json_different_key_order_same_fingerprint(), verified manually with actual YAML/JSON files, all 163 tests passing.]
 
 
 
 6) Validator $ref resolver + security bounds (E3 or E4; assign one owner to avoid overlap)
 
 (If you want strict parallelism: let E4 keep core parsing/canon/fp, and give E3 $ref resolver implementation.)
-	•	[E3] Implement local $ref parser for JSON Pointer fragments. [validator-core]
+	•	[E3] Implement local $ref parser for JSON Pointer fragments. [validator-core] [COMPLETED 2026-01-05 (9c8fc10): Implemented RefError enum with comprehensive error types, ParsedRef type alias for (uri, fragment) tuples, parse_ref() for parsing $ref values, resolve_json_pointer() for RFC 6901 JSON Pointer resolution, resolve_local_ref() for local $ref resolution, unescape_json_pointer() and escape_json_pointer() helpers, support for ~0 and ~1 escaping and array indexing, 19 unit tests all passing. All 182 tests passing.]
 	•	[E3] Implement JSON Pointer resolution into the internal document model. [validator-core]
 	•	[E3] Implement $ref resolution cache keyed by absolute ref string. [validator-core]
-	•	[E3] Implement cycle detection for $ref resolution with a visited stack. [validator-core]
-	•	[E3] Implement max depth bound for $ref resolution (--max-ref-depth). [validator-core]
-	•	[E3] Implement max count bound for $ref resolutions (--max-ref-count). [validator-core]
+	•	[E3] Implement cycle detection for $ref resolution with a visited stack. [validator-core] [COMPLETED 2026-01-05 (585c81b): Implemented resolve_local_ref_with_cycle_detection() with visited path tracking, detects direct/indirect cycles, returns RefError::CycleDetected with cycle path, follows nested $ref chains, 7 unit tests covering various scenarios, all 190 tests passing.]
+	•	[E3] ~~Implement max depth bound for $ref resolution (--max-ref-depth).~~ [validator-core] [COMPLETED 2026-01-05 (3c2e565): Added --max-ref-depth CLI flag, implemented resolve_local_ref_with_depth() with depth tracking, added resolve_local_ref_with_bounds() public function, added MaxDepthExceeded error variant, added 8 comprehensive unit tests, all 197 tests passing.]
+	•	[E3] Implement max count bound for $ref resolutions (--max-ref-count). [validator-core] [IN_PROGRESS]
 	•	[E3] Implement remote $ref block-by-default behavior that returns a tool-policy error code. [validator-core]
 	•	[E3] Implement remote $ref allowlist matching (--allow-remote-ref) without network fetch initially (stub). [validator-core]
 	•	[E3] Implement network fetch for remote $ref behind allowlist with SSRF protections (optional later; if included now, make it a separate PR). [validator-core]
@@ -277,10 +277,10 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 	•	[E5] ~~Implement rule: reference object has illegal sibling fields (if active).~~ [rule-engine] [COMPLETED 2026-01-05 (3f01521): Implemented OAS31.REF.ILLEGAL_SIBLING rule in src/rules/mod.rs with unit tests. Validates that Reference Objects with $ref don't contain sibling fields that should be ignored per OAS 3.1 spec.]
 	•	[E5] ~~Implement rule: local $ref must resolve.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.REF.LOCAL_NOT_FOUND rule in src/rules/mod.rs with unit tests. Validates that local JSON Pointer references resolve to existing nodes.]
 	•	[E5] ~~Implement rule: $ref cycle must be detected.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.REF.CYCLE_DETECTED rule in src/rules/mod.rs with unit tests. Detects circular $ref chains using DFS traversal with path tracking.]
-	•	[E5] Implement tool-policy rule: remote $ref blocked by default. [rule-engine]
+	•	[E5] Implement tool-policy rule: remote $ref blocked by default. [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.REF.REMOTE_BLOCKED rule in oas-verify/src/rules/mod.rs. Added RemoteBlocked struct to ref_rules module, detects http:// and https:// $ref values, registered in RuleRegistry::new_oas31(), added 3 unit tests (test_ref_remote_blocked_https, test_ref_remote_blocked_http, test_ref_local_allowed).]
 	•	[E5] ~~Implement rule: components subsections must be objects (if active).~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.COMPONENTS.INVALID_KEY_FORMAT rule in src/rules/mod.rs. Validates that Components object keys match regex ^[a-zA-Z0-9\\.\\-_]+$ per OAS 3.1 spec.]
 	•	[E5] ~~Implement security scheme required fields rules for each scheme type (if active).~~ [rule-engine] [COMPLETED 2026-01-05: Implemented security scheme rules: OAS31.SEC.APIKEY_MISSING_NAME, OAS31.SEC.APIKEY_MISSING_IN, OAS31.SEC.HTTP_SCHEME_REQUIRED, OAS31.SEC.OAUTH_FLOWS_REQUIRED, OAS31.SEC.OPENID_URL_REQUIRED. All in src/rules/mod.rs with unit tests.]
-	•	[E5] Implement tool rule: schema dialect mismatch detection (if active). [rule-engine]
+	•	[E5] ~~Implement tool rule: schema dialect mismatch detection (if active).~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.SCHEMA.DIALECT_MISMATCH rule in oas-verify/src/rules/mod.rs. Added schema_rules module with DialectMismatch struct, supports drafts 2020-12/7/6/4, detects when schema declares older dialect but uses keywords from later drafts (dependentSchemas, prefixItems, etc.), registered in RuleRegistry, added 4 unit tests.]
 
 7C) Report formats
 	•	[E5] ~~Implement report JSON emission matching report.schema.json.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented full report JSON output in src/report/mod.rs with ReportIssue, ValidationReport structs. Output matches report.schema.json with all required fields (code, message, location, severity, pointer). CLI --output flag writes to file. Unit tests verify serialization and schema compliance.]

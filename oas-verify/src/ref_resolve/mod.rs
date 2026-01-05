@@ -29,6 +29,9 @@ pub enum RefError {
 
     #[error("Maximum reference depth exceeded: {0}")]
     MaxDepthExceeded(usize),
+
+    #[error("Maximum reference count exceeded: {0}")]
+    MaxCountExceeded(usize),
 }
 
 /// Parsed $ref components: (optional_document_uri, json_pointer_fragment)
@@ -159,28 +162,30 @@ pub fn escape_json_pointer(s: &str) -> String {
 /// # Returns
 /// A reference to the resolved value, or an error if the reference is invalid
 pub fn resolve_local_ref<'a>(doc: &'a Value, ref_value: &str) -> Result<&'a Value, RefError> {
-    resolve_local_ref_with_bounds(doc, ref_value, &mut Vec::new(), usize::MAX)
+    resolve_local_ref_with_bounds(doc, ref_value, &mut Vec::new(), usize::MAX, usize::MAX)
 }
 
 /// Resolve a local $ref with bounds checking
 ///
-/// This function resolves a $ref with cycle detection and depth limits.
+/// This function resolves a $ref with cycle detection, depth limits, and count limits.
 ///
 /// # Arguments
 /// * `doc` - The root document to resolve against
 /// * `ref_value` - The $ref string value to resolve
 /// * `path` - The current resolution path (for cycle detection)
-/// * `max_depth` - Maximum resolution depth (to prevent stack overflow)
+/// * `max_depth` - Maximum resolution depth (to prevent deep chains)
+/// * `max_count` - Maximum total number of $ref resolutions (to prevent excessive traversal)
 pub fn resolve_local_ref_with_bounds<'a>(
     doc: &'a Value,
     ref_value: &str,
     path: &mut Vec<String>,
     max_depth: usize,
+    max_count: usize,
 ) -> Result<&'a Value, RefError> {
-    resolve_local_ref_with_depth(doc, ref_value, path, 0, max_depth)
+    resolve_local_ref_with_depth_and_count(doc, ref_value, path, 0, max_depth, 0, max_count)
 }
 
-/// Internal resolution function with depth tracking
+/// Internal resolution function with depth and count tracking
 ///
 /// # Arguments
 /// * `doc` - The root document to resolve against
@@ -188,12 +193,16 @@ pub fn resolve_local_ref_with_bounds<'a>(
 /// * `path` - The current resolution path (for cycle detection)
 /// * `current_depth` - Current depth in the resolution chain
 /// * `max_depth` - Maximum allowed depth (0 means no nested refs allowed)
-fn resolve_local_ref_with_depth<'a>(
+/// * `current_count` - Current number of $ref resolutions performed
+/// * `max_count` - Maximum total number of $ref resolutions allowed
+fn resolve_local_ref_with_depth_and_count<'a>(
     doc: &'a Value,
     ref_value: &str,
     path: &mut Vec<String>,
     current_depth: usize,
     max_depth: usize,
+    current_count: usize,
+    max_count: usize,
 ) -> Result<&'a Value, RefError> {
     // Parse the $ref value
     let (_uri, fragment) = parse_ref(ref_value)?;
@@ -225,15 +234,33 @@ fn resolve_local_ref_with_depth<'a>(
     // Check if the resolved value itself contains a $ref
     if let Some(nested_ref) = resolved.get("$ref") {
         if let Some(nested_ref_str) = nested_ref.as_str() {
+            // Increment count for the next resolution (only when following nested refs)
+            let next_count = current_count + 1;
+
+            // Check count limit before following nested ref
+            if next_count > max_count {
+                path.pop();
+                return Err(RefError::MaxCountExceeded(max_count));
+            }
+
             // Check depth limit before following nested ref
             let next_depth = current_depth + 1;
             if next_depth > max_depth {
                 path.pop();
                 return Err(RefError::MaxDepthExceeded(max_depth));
             }
-            // Recursively resolve the nested $ref with increased depth
+
+            // Recursively resolve the nested $ref with increased depth and count
             // Note: this uses the same doc (local refs only)
-            let result = resolve_local_ref_with_depth(doc, nested_ref_str, path, next_depth, max_depth)?;
+            let result = resolve_local_ref_with_depth_and_count(
+                doc,
+                nested_ref_str,
+                path,
+                next_depth,
+                max_depth,
+                next_count,
+                max_count,
+            )?;
             // Pop the current path after successful nested resolution
             path.pop();
             return Ok(result);
@@ -626,7 +653,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0, usize::MAX);
         // Depth 0 means we can lookup A, but can't follow nested $ref to B
         assert!(matches!(result, Err(RefError::MaxDepthExceeded(0))));
     }
@@ -642,7 +669,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 1);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 1, usize::MAX);
         // Depth 1 allows A -> B (depth 1), but not B -> C (would be depth 2)
         assert!(matches!(result, Err(RefError::MaxDepthExceeded(1))));
     }
@@ -659,7 +686,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 3).unwrap();
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 3, usize::MAX).unwrap();
         assert_eq!(result["type"], "string");
     }
 
@@ -692,7 +719,7 @@ mod tests {
         });
 
         // With depth limit 2, we should hit depth limit before cycle
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 2);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 2, usize::MAX);
         assert!(matches!(result, Err(RefError::MaxDepthExceeded(2))));
     }
 
@@ -705,7 +732,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0).unwrap();
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0, usize::MAX).unwrap();
         assert_eq!(result["type"], "string");
     }
 
@@ -718,12 +745,148 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0, usize::MAX);
         if let Err(RefError::MaxDepthExceeded(depth)) = result {
             assert_eq!(depth, 0);
         } else {
             panic!("Expected MaxDepthExceeded error");
         }
+    }
+
+    // Tests for count bounds
+
+    #[test]
+    fn test_resolve_local_ref_count_limit_zero() {
+        // max_count=0 means no $ref resolutions allowed
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 0);
+        // Count 0 means we can't resolve any $refs at all
+        assert!(matches!(result, Err(RefError::MaxCountExceeded(0))));
+    }
+
+    #[test]
+    fn test_resolve_local_ref_count_limit_one() {
+        // max_count=1 should allow one $ref resolution
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"$ref": "#/$defs/C"},
+                "C": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 1);
+        // Count 1 allows A -> B (1 resolution), but not B -> C (would be 2)
+        assert!(matches!(result, Err(RefError::MaxCountExceeded(1))));
+    }
+
+    #[test]
+    fn test_resolve_local_ref_count_limit_sufficient() {
+        // max_count=3 should allow A -> B -> C -> D (3 resolutions)
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"$ref": "#/$defs/C"},
+                "C": {"$ref": "#/$defs/D"},
+                "D": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 3).unwrap();
+        assert_eq!(result["type"], "string");
+    }
+
+    #[test]
+    fn test_resolve_local_ref_count_default_unlimited() {
+        // Default resolve_local_ref should have effectively unlimited count
+        let doc = json!({
+            "$defs": {
+                "L1": {"$ref": "#/$defs/L2"},
+                "L2": {"$ref": "#/$defs/L3"},
+                "L3": {"$ref": "#/$defs/L4"},
+                "L4": {"$ref": "#/$defs/L5"},
+                "L5": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref(&doc, "#/$defs/L1").unwrap();
+        assert_eq!(result["type"], "string");
+    }
+
+    #[test]
+    fn test_resolve_local_ref_count_limit_with_cycle() {
+        // Count limit should trigger before cycle detection
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"$ref": "#/$defs/C"},
+                "C": {"$ref": "#/$defs/A"}
+            }
+        });
+
+        // With count limit 2, we should hit count limit before cycle
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 2);
+        assert!(matches!(result, Err(RefError::MaxCountExceeded(2))));
+    }
+
+    #[test]
+    fn test_resolve_local_ref_no_ref_no_count_cost() {
+        // Resolving a value without $ref should not count against count
+        let doc = json!({
+            "$defs": {
+                "A": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 0).unwrap();
+        assert_eq!(result["type"], "string");
+    }
+
+    #[test]
+    fn test_resolve_local_ref_max_count_exceeded_error_message() {
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 0);
+        if let Err(RefError::MaxCountExceeded(count)) = result {
+            assert_eq!(count, 0);
+        } else {
+            panic!("Expected MaxCountExceeded error");
+        }
+    }
+
+    #[test]
+    fn test_resolve_local_ref_depth_and_count_limits_together() {
+        // Test that both limits work together
+        let doc = json!({
+            "$defs": {
+                "A": {"$ref": "#/$defs/B"},
+                "B": {"$ref": "#/$defs/C"},
+                "C": {"type": "string"}
+            }
+        });
+
+        // Depth limit should trigger first
+        let result1 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 1, usize::MAX);
+        assert!(matches!(result1, Err(RefError::MaxDepthExceeded(1))));
+
+        // Count limit should trigger first
+        let result2 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 1);
+        assert!(matches!(result2, Err(RefError::MaxCountExceeded(1))));
+
+        // Both limits should be sufficient
+        let result3 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 5, 5).unwrap();
+        assert_eq!(result3["type"], "string");
     }
 }
 
