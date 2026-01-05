@@ -250,7 +250,7 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E5] ~~Implement rule: paths must be an object.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.PATHS.INVALID_TYPE rule in src/rules/mod.rs with unit tests.]
 	•	[E5] ~~Implement rule: info object missing title field.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.INFO.MISSING_TITLE rule in src/rules/mod.rs with unit tests.]
 	•	[E5] ~~Implement rule: info object missing version field.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.INFO.MISSING_VERSION rule in src/rules/mod.rs with unit tests.]
-	•	[E5] Implement rule: operation missing responses. [rule-engine]
+	•	[E5] ~~Implement rules: operation object validation.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.OPERATION.RESPONSES_REQUIRED, OAS31.OPERATION.DUPLICATE_OPERATION_ID, OAS31.OPERATION.DUPLICATE_PARAMETERS, and OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD rules in src/rules/mod.rs with unit tests.]
 	•	[E5] Implement rule: response missing description (if active). [rule-engine]
 	•	[E5] Implement rule: reference object missing $ref. [rule-engine]
 	•	[E5] Implement rule: reference object has illegal sibling fields (if active). [rule-engine]

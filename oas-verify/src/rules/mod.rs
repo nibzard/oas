@@ -83,6 +83,12 @@ impl RuleRegistry {
         // Info object rules
         self.register(Box::new(info_rules::MissingTitle));
         self.register(Box::new(info_rules::MissingVersion));
+
+        // Operation object rules
+        self.register(Box::new(operation_rules::ResponsesRequired));
+        self.register(Box::new(operation_rules::DuplicateOperationId));
+        self.register(Box::new(operation_rules::DuplicateParameters));
+        self.register(Box::new(operation_rules::RequestBodyWithGetMethod));
     }
 
     /// Register a rule
@@ -266,6 +272,183 @@ mod info_rules {
     }
 }
 
+// Operation object rules module
+mod operation_rules {
+    use super::{Rule, ValidationIssue, Severity};
+    use serde_json::Value;
+    use std::collections::{HashMap, HashSet};
+
+    pub struct ResponsesRequired;
+    pub struct DuplicateOperationId;
+    pub struct DuplicateParameters;
+    pub struct RequestBodyWithGetMethod;
+
+    impl Rule for ResponsesRequired {
+        fn id(&self) -> &'static str {
+            "OAS31.OPERATION.RESPONSES_REQUIRED"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if !op_obj.contains_key("responses") {
+                                            let json_pointer = format!("#/paths/{}/{}", escape_json_pointer(path), method);
+                                            issues.push(ValidationIssue::error(
+                                                self.id(),
+                                                &json_pointer,
+                                                "Operation object 'responses' field is REQUIRED"
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for DuplicateOperationId {
+        fn id(&self) -> &'static str {
+            "OAS31.OPERATION.DUPLICATE_OPERATION_ID"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    let mut operation_ids = HashMap::new();
+                    let mut duplicates = Vec::new();
+
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(operation_id) = op_obj.get("operationId").and_then(|v| v.as_str()) {
+                                            let location = format!("{}/{}", path, method);
+                                            if let Some(existing) = operation_ids.get(operation_id) {
+                                                duplicates.push((operation_id, existing.clone(), location));
+                                            } else {
+                                                operation_ids.insert(operation_id, location);
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if !duplicates.is_empty() {
+                        issues.push(ValidationIssue::error(
+                            self.id(),
+                            "#/paths",
+                            &format!("Duplicate operationId found: {}", duplicates[0].0)
+                        ));
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for DuplicateParameters {
+        fn id(&self) -> &'static str {
+            "OAS31.OPERATION.DUPLICATE_PARAMETERS"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(params) = op_obj.get("parameters").and_then(|v| v.as_array()) {
+                                            let mut seen_params = HashSet::new();
+
+                                            for (idx, param) in params.iter().enumerate() {
+                                                if let Some(param_obj) = param.as_object() {
+                                                    if let (Some(name), Some(in_loc)) = (
+                                                        param_obj.get("name").and_then(|v| v.as_str()),
+                                                        param_obj.get("in").and_then(|v| v.as_str())
+                                                    ) {
+                                                        let key = format!("{}:{}", name, in_loc);
+                                                        if seen_params.contains(&key) {
+                                                            let json_pointer = format!("#/paths/{}/{}/parameters", escape_json_pointer(path), method);
+                                                            issues.push(ValidationIssue::error(
+                                                                self.id(),
+                                                                &json_pointer,
+                                                                &format!("Duplicate parameter found: name '{}' in '{}'", name, in_loc)
+                                                            ));
+                                                        } else {
+                                                            seen_params.insert(key);
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for RequestBodyWithGetMethod {
+        fn id(&self) -> &'static str {
+            "OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            for method in ["get", "head", "delete"] {
+                                if let Some(operation) = path_obj.get(method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if op_obj.contains_key("requestBody") {
+                                            let json_pointer = format!("#/paths/{}/{}", escape_json_pointer(path), method);
+                                            issues.push(ValidationIssue::new(
+                                                self.id(),
+                                                Severity::Warn,
+                                                &json_pointer,
+                                                &format!("{} operation SHOULD NOT have a requestBody", method.to_uppercase())
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    /// Helper to escape path segments for JSON Pointer
+    fn escape_json_pointer(segment: &str) -> String {
+        segment.replace('~', "~0").replace('/', "~1")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,5 +567,220 @@ mod tests {
         let issues = registry.validate(&doc);
 
         assert!(issues.is_empty(), "Expected no issues but got: {:?}", issues);
+    }
+
+    // Operation rule tests
+
+    #[test]
+    fn test_operation_missing_responses() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "summary": "List users"
+                        // Missing 'responses' field
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.OPERATION.RESPONSES_REQUIRED"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.OPERATION.RESPONSES_REQUIRED").unwrap();
+        assert_eq!(issue.json_pointer, "#/paths/~1users/get");
+    }
+
+    #[test]
+    fn test_duplicate_operation_id() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "getUsers",
+                        "responses": {"200": {"description": "OK"}}
+                    },
+                    "post": {
+                        "operationId": "getUsers",
+                        "responses": {"201": {"description": "Created"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.OPERATION.DUPLICATE_OPERATION_ID"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.OPERATION.DUPLICATE_OPERATION_ID").unwrap();
+        assert_eq!(issue.json_pointer, "#/paths");
+        assert!(issue.message.contains("getUsers"));
+    }
+
+    #[test]
+    fn test_duplicate_parameters() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "listUsers",
+                        "parameters": [
+                            {"name": "limit", "in": "query", "schema": {"type": "integer"}},
+                            {"name": "limit", "in": "query", "schema": {"type": "integer"}}
+                        ],
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.OPERATION.DUPLICATE_PARAMETERS"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.OPERATION.DUPLICATE_PARAMETERS").unwrap();
+        assert_eq!(issue.json_pointer, "#/paths/~1users/get/parameters");
+        assert!(issue.message.contains("duplicate"));
+    }
+
+    #[test]
+    fn test_request_body_with_get_method() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "requestBody": {
+                            "content": {
+                                "application/json": {
+                                    "schema": {"type": "object"}
+                                }
+                            }
+                        },
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD").unwrap();
+        assert_eq!(issue.level, Severity::Warn);
+        assert_eq!(issue.json_pointer, "#/paths/~1users/get");
+        assert!(issue.message.contains("GET"));
+        assert!(issue.message.contains("requestBody"));
+    }
+
+    #[test]
+    fn test_request_body_with_head_method() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "head": {
+                        "requestBody": {
+                            "content": {"application/json": {"schema": {"type": "object"}}}
+                        },
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD"));
+    }
+
+    #[test]
+    fn test_request_body_with_delete_method() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "delete": {
+                        "requestBody": {
+                            "content": {"application/json": {"schema": {"type": "object"}}}
+                        },
+                        "responses": {"204": {"description": "No Content"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD"));
+    }
+
+    #[test]
+    fn test_request_body_with_post_method_allowed() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "post": {
+                        "requestBody": {
+                            "content": {"application/json": {"schema": {"type": "object"}}}
+                        },
+                        "responses": {"201": {"description": "Created"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.OPERATION.REQUEST_BODY_WITH_GET_METHOD"));
+    }
+
+    #[test]
+    fn test_valid_complete_operation() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "getUsers",
+                        "parameters": [
+                            {"name": "limit", "in": "query", "schema": {"type": "integer"}}
+                        ],
+                        "responses": {
+                            "200": {"description": "Success"}
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        let operation_issues: Vec<_> = issues.iter()
+            .filter(|i| i.rule_id.starts_with("OAS31.OPERATION."))
+            .collect();
+        assert!(operation_issues.is_empty(), "Unexpected operation issues: {:?}", operation_issues);
     }
 }
