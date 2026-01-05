@@ -1,0 +1,15 @@
+{
+  "fetched_date": null,
+  "source_url": null,
+  "commit_hash": null,
+  "sample_size": 0,
+  "total_apis_available": 0,
+  "downloaded": 0,
+  "failed": 0,
+  "skipped": 0,
+  "total_files": 0,
+  "normalized_date": null,
+  "unique_files": 0,
+  "duplicates_removed": 0,
+  "note": "Run ./scripts/fetch-corpus-samples.sh to populate the corpus"
+}

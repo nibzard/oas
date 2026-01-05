@@ -300,27 +300,27 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 	•	[E4] ~~Implement suite command that runs the Torture Suite harness via library call or subprocess (choose one and document).~~ [suite-harness, validator-core] [COMPLETED 2026-01-06: Implemented suite command that invokes harness library.]
 	•	[E5] ~~Implement an adapter output mode --format suite-json that emits exactly the normalized format the harness expects.~~ [rule-engine, suite-harness] [COMPLETED 2026-01-06]
 	•	[E4] Add determinism test that running suite twice produces identical summary.json and failures.json. [suite-harness, validator-core] [COMPLETED 2026-01-06]
-	•	[E5] [IN_PROGRESS] Add exit code conventions: 0 when no ERRORs; nonzero when ERRORs exist; separate code for config failures. [rule-engine]
+	•	[E5] Add exit code conventions: 0 when no ERRORs; nonzero when ERRORs exist; separate code for config failures. [rule-engine] [COMPLETED 2026-01-06]
 
 
 
 9) CI, releases, and automation (E6)
 
 9A) CI for oas-torture-suite
-	•	[E6] Add GitHub workflow to run case-lint and rule-catalog-lint on PRs. [ci-ops]
-	•	[E6] Add GitHub workflow to run harness against oas-verify (pinned binary build) on PRs. [ci-ops, suite-harness]
-	•	[E6] Add GitHub workflow that generates and uploads summary.json and failures.json artifacts on PRs. [ci-ops, suite-harness]
+	•	[E6] Add GitHub workflow to run case-lint and rule-catalog-lint on PRs. [ci-ops] [COMPLETED 2026-01-06: GitHub workflows exist at .github/workflows/lint-rule-catalog.yml and .github/workflows/lint-test-cases.yml]
+	•	[E6] ~~Add GitHub workflow to run harness against oas-verify (pinned binary build) on PRs.~~ [ci-ops, suite-harness] [COMPLETED 2026-01-06]
+	•	[E6] Add GitHub workflow that generates and uploads summary.json and failures.json artifacts on PRs. [ci-ops, suite-harness] [COMPLETED 2026-01-06: Artifacts already uploaded by .github/workflows/test-harness.yml created for line 311.]
 
 9B) CI for oas-verify
-	•	[E6] Add GitHub workflow to run Rust fmt/clippy/test on PRs. [ci-ops]
-	•	[E6] Add GitHub workflow to build release binaries for Linux/macOS/Windows. [ci-ops]
-	•	[E6] Add GitHub workflow to run Torture Suite (checkout suite repo) against PR build. [ci-ops, suite-harness]
-	•	[E6] Add GitHub workflow to run determinism checks (same input → identical canon/fp). [ci-ops, validator-core]
+	•	[E6] ~~Add GitHub workflow to run Rust fmt/clippy/test on PRs.~~ [ci-ops] [COMPLETED 2026-01-06]
+	•	[E6] ~~Add GitHub workflow to build release binaries for Linux/macOS/Windows.~~ [ci-ops] [COMPLETED]
+	•	[E6] Add GitHub workflow to run Torture Suite (checkout suite repo) against PR build. [ci-ops, suite-harness] [COMPLETED 2026-01-06: Already implemented in .github/workflows/test-harness.yml which builds oas-verify and runs the Torture Suite harness against it on PRs.]
+	•	[E6] Add GitHub workflow to run determinism checks (same input → identical canon/fp). [ci-ops, validator-core] [COMPLETED 2026-01-06: GitHub workflow .github/workflows/test-determinism.yml created. Tests verify canonicalization and fingerprinting produce byte-identical output across multiple runs for same input. YAML/JSON equivalence validated. Exit code conventions implemented.]
 
 9C) Nightly leaderboards
-	•	[E6] Add nightly workflow that runs Torture Suite full set and commits reports/nightly/summary.json. [ci-ops, suite-harness]
-	•	[E6] Add nightly workflow that runs performance benchmark (suite + pinned sample) and writes reports/nightly/perf.json. [ci-ops, validator-core]
-	•	[E6] Add nightly workflow that runs corpus benchmark on pinned APIs.guru snapshot sample and writes reports/nightly/corpus.json. [ci-ops, suite-harness]
+	•	[E6] ~~Add nightly workflow that runs Torture Suite full set and commits reports/nightly/summary.json.~~ [ci-ops, suite-harness] [COMPLETED 2026-01-06]
+	•	[E6] Add nightly workflow that runs performance benchmark (suite + pinned sample) and writes reports/nightly/perf.json. [ci-ops, validator-core] [COMPLETED 2026-01-06]
+	•	[E6] [IN_PROGRESS] Add nightly workflow that runs corpus benchmark on pinned APIs.guru snapshot sample and writes reports/nightly/corpus.json. [ci-ops, suite-harness]
 	•	[E6] Update README badges/graphs from nightly outputs (static markdown table or shields). [ci-ops]
 
 9D) GitHub Action (user-facing)

@@ -1,0 +1,8 @@
+{
+  "normalized_date": null,
+  "total_files_scanned": 0,
+  "unique_files": 0,
+  "duplicate_files_removed": 0,
+  "duplicates": [],
+  "note": "Run ./scripts/normalize-corpus.sh to detect duplicates"
+}

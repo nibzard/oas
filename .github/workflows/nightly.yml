@@ -326,3 +326,85 @@ jobs:
             cat reports/nightly/perf.json >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           fi
+  corpus:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-corpus-${{ hashFiles('oas-verify/**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-corpus-
+
+      - name: Build oas-verify
+        run: |
+          cd oas-verify
+          cargo build --release
+
+      - name: Fetch corpus samples
+        run: |
+          ./scripts/fetch-corpus-samples.sh \
+            --corpus-dir ./corpus \
+            --sample-size 100
+
+      - name: Normalize corpus
+        run: |
+          ./scripts/normalize-corpus.sh \
+            --corpus-dir ./corpus
+
+      - name: Create reports directory
+        run: mkdir -p reports/nightly
+
+      - name: Run corpus benchmark
+        run: |
+          ./scripts/corpus-benchmark.sh \
+            --oas-verify-bin ./oas-verify/target/release/oas-verify \
+            --corpus-dir ./corpus \
+            --sample-size 100 \
+            --output reports/nightly/corpus.json
+
+      - name: Commit corpus results
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add reports/nightly/corpus.json corpus/duplicates.json
+          git diff --staged --quiet || git commit -m "Nightly corpus benchmark results - $(date -u +"%Y-%m-%d")"
+
+      - name: Push results
+        run: |
+          git push
+
+      - name: Upload corpus results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-corpus-${{ github.run_number }}
+          path: |
+            reports/nightly/corpus.json
+            corpus/duplicates.json
+            corpus/metadata.json
+          retention-days: 90
+
+      - name: Report corpus summary
+        if: always()
+        run: |
+          if [ -f reports/nightly/corpus.json ]; then
+            echo "## Nightly Corpus Benchmark Results - $(date -u +"%Y-%m-%d")" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo '```json' >> $GITHUB_STEP_SUMMARY
+            cat reports/nightly/corpus.json >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+          fi

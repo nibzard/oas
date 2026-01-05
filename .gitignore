@@ -1,0 +1,30 @@
+# Rust
+target/
+**/*.rs.bk
+*.pdb
+Cargo.lock
+
+# Corpus (downloaded OpenAPI specs)
+corpus/*.json
+corpus/*.yaml
+corpus/*.yml
+!corpus/metadata.json
+!corpus/duplicates.json
+
+# Reports
+reports/nightly/*.json
+!reports/nightly/.gitkeep
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log

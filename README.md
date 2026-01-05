@@ -44,16 +44,31 @@ Secondary leaderboards: fastest validator; parses the most real-world specs.
 │   ├── harness/          # Test runner + adapters
 │   └── corpora/          # Real-world corpus scripts (APIs.guru)
 │
-└── oas-verify/           # Validator artifact (Rust)
-    ├── src/
-    │   ├── parse/        # YAML/JSON → internal model
-    │   ├── normalize/    # Lossless normalization
-    │   ├── ref_resolve/  # $ref resolution (local first)
-    │   ├── rules/        # Normative rule engine
-    │   ├── canonicalize/ # Deterministic JSON output
-    │   ├── fingerprint/  # Stable hashes
-    │   └── report/       # JSON/text/SARIF formats
-    └── cli.rs            # CLI entry point
+├── oas-verify/           # Validator artifact (Rust)
+│   ├── src/
+│   │   ├── parse/        # YAML/JSON → internal model
+│   │   ├── normalize/    # Lossless normalization
+│   │   ├── ref_resolve/  # $ref resolution (local first)
+│   │   ├── rules/        # Normative rule engine
+│   │   ├── canonicalize/ # Deterministic JSON output
+│   │   ├── fingerprint/  # Stable hashes
+│   │   └── report/       # JSON/text/SARIF formats
+│   └── cli.rs            # CLI entry point
+│
+├── scripts/              # Utility scripts
+│   ├── fetch-corpus-samples.sh    # Download APIs.guru specs
+│   ├── normalize-corpus.sh        # Deduplicate corpus
+│   └── corpus-benchmark.sh        # Run corpus benchmarks
+│
+├── corpus/               # Real-world OpenAPI specs (gitignored except metadata)
+│   ├── metadata.json     # Corpus metadata
+│   └── duplicates.json   # Duplicate detection report
+│
+└── reports/              # Benchmark and test reports
+    └── nightly/          # Nightly CI results
+        ├── summary.json  # Torture Suite results
+        ├── perf.json     # Performance benchmarks
+        └── corpus.json   # Corpus validation results
 ```
 
 ## Quick Start (Future)
@@ -77,8 +92,24 @@ oas-verify suite --suite-path ../oas-torture-suite
 We define compliance by:
 1. **Torture Suite pass rate** — % of test cases passed
 2. **Rule catalog coverage** — % of implemented normative MUST/SHALL rules
+3. **Corpus validation** — % of real-world specs from APIs.guru that pass validation
 
 The Rule Catalog is extracted from the OpenAPI Specification text with stable IDs (e.g., `OAS31.STRUCT.MISSING_INFO`).
+
+## Nightly Benchmarks
+
+Three automated nightly workflows track validator health:
+
+### 1. Torture Suite Run
+Runs full test suite, commits `reports/nightly/summary.json`
+
+### 2. Performance Benchmarks
+Measures validation speed on pinned sample, commits `reports/nightly/perf.json`
+
+### 3. Corpus Validation
+Validates 100 real-world specs from APIs.guru, commits `reports/nightly/corpus.json`
+
+See `.github/workflows/nightly.yml` for details.
 
 ## Roadmap Phases
 
