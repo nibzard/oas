@@ -100,6 +100,7 @@ The Rule Catalog is extracted from the OpenAPI Specification text with stable ID
 - [SECURITY.md](SECURITY.md) — Security policy and model
 - [OAS_VERSION_TARGET.md](OAS_VERSION_TARGET.md) — OAS version support policy (v0.1 = OAS 3.1 only)
 - [STANDARDS_COMPLIANCE.md](STANDARDS_COMPLIANCE.md) — What "standards-compliant" means here
+- [CONTRIBUTING.md](CONTRIBUTING.md) — How to contribute (add rule → add tests → implement → green)
 
 ## License
 
