@@ -30,7 +30,7 @@ impl ValidationIssue {
 }
 
 /// Severity level
-#[derive(Debug, Clone, Copy, serde::Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize)]
 #[serde(rename_all = "UPPERCASE")]
 pub enum Severity {
     Error,
@@ -355,7 +355,7 @@ mod operation_rules {
             let mut issues = Vec::new();
             if let Some(obj) = doc.as_object() {
                 if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
-                    let mut operation_ids = HashMap::new();
+                    let mut operation_ids: HashMap<String, String> = HashMap::new();
                     let mut duplicates = Vec::new();
 
                     for (path, path_item) in paths {
@@ -368,7 +368,7 @@ mod operation_rules {
                                             if let Some(existing) = operation_ids.get(operation_id) {
                                                 duplicates.push((operation_id, existing.clone(), location));
                                             } else {
-                                                operation_ids.insert(operation_id, location);
+                                                operation_ids.insert(operation_id.to_string(), location.to_string());
                                             }
                                         }
                                     }

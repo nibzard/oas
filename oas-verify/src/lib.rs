@@ -13,7 +13,7 @@ pub mod report;
 
 /// Re-exports of common types
 pub use rules::ValidationIssue;
-pub use report::ValidationReport;
+pub use report::{ValidationReport, ReportFormat};
 
 /// oas-verify version
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
