@@ -1,0 +1,355 @@
+Below is a self-contained, execution-ready task list written as a principal engineer / team lead.
+Each line is an atomic task (one clear "done" outcome).
+I've organized it into workstreams with owners so people can work in parallel with minimal overlap.
+
+Suggested owners (rename to your team):
+	•	TL = you (Principal Eng / Lead)
+	•	E1 = Torture Suite infra + harness
+	•	E2 = Rule catalog + tests (structure + operations)
+	•	E3 = Rule catalog + tests (refs + schema dialect)
+	•	E4 = Validator core (parse/normalize/canon/fingerprint)
+	•	E5 = Rule engine + reporting formats (JSON/SARIF) + CLI UX polish
+	•	E6 = CI/release/bench/leaderboards + GitHub Action + corpus plumbing
+
+⸻
+
+0) Cross-team contracts (BLOCKERS — do these first)
+	•	[TL] ~~Decide and publish the license to use for both repos (e.g., Apache-2.0 or MIT).~~ [COMPLETED]
+	•	[TL] Create and publish the Rule ID format (OAS31.AREA.NAME) as a short doc in both repos. [COMPLETED]
+	•	[TL] ~~Define and publish the validator report JSON schema (issues array + metadata) in oas-verify.~~ [COMPLETED]
+	•	[TL] ~~Define and publish the Torture Suite expect.json schema in oas-torture-suite.~~ [COMPLETED]
+	•	[TL] ~~Define and publish the fingerprint JSON schema (required fields + hashing rules) in oas-verify.~~ [COMPLETED]
+	•	[TL] ~~Decide and publish the canonicalization method (e.g., RFC8785/JCS) and document it.~~ [COMPLETED]
+	•	[TL] ~~Decide and publish the default security policy (no network; remote $ref behind allowlist).~~ [COMPLETED]
+	•	[TL] ~~Decide and publish the initial supported OAS version target for v0.1 (OAS 3.1 only).~~ [COMPLETED]
+	•	[TL] ~~Create a short "What does standards-compliant mean here?" statement referencing Rule Catalog + Suite.~~ [COMPLETED]
+	•	[TL] Create a single-page CONTRIBUTING.md baseline that describes "add rule → add tests → implement → green". [COMPLETED]
+
+⸻
+
+1) Repo scaffolding & hygiene (parallel, low dependency)
+
+1A) oas-torture-suite scaffolding
+	•	[E1] ~~Create oas-torture-suite repository with initial directory layout (rules/, cases/, harness/, corpora/, reports/).~~ [suite-harness] [COMPLETED]
+	•	[E1] Add suite.yaml metadata file with suite name, version, supported OAS versions, and default filters. [suite-harness] [COMPLETED]
+	•	[E1] Add expect.schema.json file containing the Torture Suite expectation JSON Schema. [suite-harness] [COMPLETED 2026-01-05: Created expect.schema.json with validation schema for test case expectations including outcome (pass/fail/error), error_code, message, location fields, and optional details map. Supports all required fields defined in harness architecture.]
+	•	[E1] Add CASE_TEMPLATE/ directory with empty openapi.yaml, expect.json, rationale.md, tags.json. [suite-harness] [COMPLETED 2026-01-05 (33d9800): Created CASE_TEMPLATE/ with four template files - openapi.yaml (minimal OAS 3.1.0 doc), expect.json (validation outcome template), rationale.md (documentation template), tags.json (metadata template).]
+	•	[E1] Add a README section describing how to run the suite and how to add a test. [suite-harness] [COMPLETED 2026-01-05: Created comprehensive README.md with suite usage instructions (build, run commands, filters by --oas/--category/--rule, output formats summary.json/failures.json) and detailed test authoring guide (template usage, file formats with examples for openapi.yaml/expect.json/rationale.md/tags.json, verification steps, and test execution).]
+
+1B) oas-verify scaffolding
+	•	[E4] Create oas-verify repository with Rust workspace structure and module folders (parse/, normalize/, ref_resolve/, rules/, canonicalize/, fingerprint/, report/). [validator-core] [COMPLETED]
+	•	[E4] Add initial CLI skeleton (verify, canon, fingerprint, suite) with placeholder outputs. [validator-core] [COMPLETED]
+	•	[E4] Add report.schema.json file defining the validator report schema. [validator-core] [COMPLETED]
+	•	[E4] Add fingerprint.schema.json file defining the fingerprint output schema. [validator-core] [COMPLETED]
+	•	[E4] Add a README section showing installation and one example run (oas-verify verify openapi.yaml). [validator-core] [COMPLETED]
+
+⸻
+
+2) Torture Suite harness (E1 owns end-to-end)
+	•	[E1] Implement harness command run that discovers all test case directories under cases/. [suite-harness] [COMPLETED]
+	•	[E1] Implement harness filter --oas 3.1 that runs only tests tagged for OAS 3.1. [suite-harness] [COMPLETED]
+	•	[E1] Implement harness filter --category <name> that runs only tests in a category folder. [suite-harness] [COMPLETED]
+	•	[E1] Implement harness filter --rule <RULE_ID> that runs only tests referencing a rule ID. [suite-harness] [COMPLETED]
+	•	[E1] Implement harness output summary.json including counts (pass/fail/skipped) and suite version. [suite-harness] [COMPLETED 2026-01-05 (5b5fae1): Implemented Summary struct with suite_version, suite_name, total, pass, fail, skipped fields. Added SummaryReport wrapper struct and write_summary_report() function. Integrated into main.rs with actual file writing to output directory. Summary includes optional filter fields (oas/category/rule) for reproducibility.]
+	•	[E1] Implement harness output failures.json listing mismatched cases and diffs (expected vs observed). [suite-harness] [COMPLETED 2026-01-05 (3c57f13): Implemented failures.json with TestFailure, ObservedError, FailuresReport structs and write_failures_report() function. Reports include case_id, path, expected/observed outcomes, mismatch_type, and error details.]
+	•	[E1] Implement harness output junit.xml for CI consumption. [suite-harness] [COMPLETED 2026-01-05: Added write_junit_report() function generating JUnit XML format with proper XML escaping. Added --junit CLI flag (default: reports/junit.xml). Integrated into Run command. Added comprehensive test test_junit_xml_output verifying XML structure, test counts, and special character escaping.]
+	•	[E1] Implement deterministic ordering for test execution (sorted paths) and deterministic output ordering. [suite-harness] [COMPLETED 2026-01-05: Added preserve_order feature to serde_json; test discovery already sorts paths alphabetically; results collected in sorted order; added two tests for deterministic discovery and JSON output ordering.]
+	•	[E1] Add harness adapter interface ValidatorAdapter (binary path + args + output parser). [suite-harness] [COMPLETED 2026-01-05: Created ValidatorAdapter trait with validate() and name() methods, ValidationResult/ValidationError/AdapterError types, and working OasVerifyAdapter implementation in src/adapters/validator.rs and src/adapters/oas_verify.rs. Build succeeds.]
+	•	[E1] Implement adapter for oas-verify (invoke binary; parse report JSON; normalize to suite format). [suite-harness] [COMPLETED 2026-01-05: OasVerifyAdapter fully implements ValidatorAdapter trait. Invokes oas-verify binary via Command with configurable binary_path and extra_args. Parses report JSON with OasVerifyReport/OasVerifyError structs. Normalizes to ValidationResult via report_to_validation_result().]
+	•	[E1] Add a harness "golden output" test that asserts stable summary.json ordering. [suite-harness] [COMPLETED 2026-01-05: Added test_golden_output_stable_ordering() in harness/src/lib.rs. Verifies byte-identical JSON across multiple serialization runs for same SummaryReport. Tests both in-memory serialization and file writes. Validates JSON round-trips correctly. Ensures deterministic ordering of test results (test-alpha, test-bravo, test-charlie). All 5 tests pass.]
+	•	[E1] Add harness CLI flag --fail-fast that stops on first mismatch. [suite-harness] [COMPLETED 2026-01-05: Implemented --fail-fast flag in Run command. Stops execution on first test failure. Still writes summary.json, failures.json, and junit.xml with partial results. Returns exit code 1 on failures for CI. Prints message when fail-fast triggers.]
+	•	[E1] Add harness CLI flag --update-expect that writes observed output into expect.json (guarded by --i-know-what-im-doing). [suite-harness] [DONE 2026-01-05: Implementation was present; fixed uppercase outcomes (PASS/FAIL/ERROR) and added count summary.]
+	•	[E1] Document the harness adapter contract in harness/README.md. [suite-harness] [COMPLETED 2026-01-05: Created comprehensive harness/README.md documenting the ValidatorAdapter trait contract, implementing adapters (OasVerifyAdapter example), error handling, output parsing requirements, testing guidelines, and integration steps. Added type documentation for ValidationResult, ValidationError, AdapterError and clear expectations for binary invocation, JSON report parsing, and normalization to suite format.]
+
+⸻
+
+3) Rule Catalog (E2 + E3, split by spec areas)
+
+3A) Rule Catalog file mechanics
+	•	[E2] ~~Create rules/oas31.rules.yaml with schema header and an empty rule list.~~ [rule-catalog] [COMPLETED 2026-01-05: File exists at /home/niko/oas/oas-torture-suite/rules/oas31.rules.yaml with version header, schema comment, and initial rule entries.]
+	•	[E2] ~~Add a rule entry template including fields: id, level, spec_ref, description, status, tests_pass, tests_fail.~~ [rule-catalog] [COMPLETED 2026-01-05: Template schema exists in oas31.rules.yaml with all required fields (id, oas_version, level, spec_ref, description, status, tests_pass, tests_fail). Seven active rules already defined using this template.]
+	•	[E2] ~~Add a rule catalog linter script that validates required fields and unique IDs.~~ [rule-catalog] [COMPLETED 2026-01-05 (5c433ca): Created rules/lint-rules.sh bash script that validates rule catalog YAML files. Checks for duplicate rule IDs (format: OAS{MAJOR}{MINOR}.{AREA}.{RULE_NAME}), missing required fields (id, level, spec_ref, description, status), invalid level values (must be must/should/may/tool), invalid status values (active/proposed/deprecated), and malformed spec_ref URLs. Added Makefile with 'lint-rules' target. Validated with test cases covering duplicates, missing fields, and invalid formats. Exits with code 1 on validation failure.]
+	•	[E2] Add a CI check that fails if rule IDs are duplicated or missing required fields. [rule-catalog, ci-ops] [COMPLETED 2026-01-05 (2d5f593): GitHub Actions workflow (.github/workflows/lint-rules.yml) runs rules/lint-rules.sh on PRs. Fixed linter bugs: duplicate ID detection (was only checking adjacent duplicates, now checks all), YAML parsing (fixed yq query to properly extract all rule IDs), field validation (improved error messages).]
+
+3B) Initial rule extraction (split ownership, minimal overlap)
+
+(Each of these is one atomic deliverable: a list of candidate MUST/SHALL requirements for the named section, with spec refs.)
+	•	[E2] Extract candidate MUST/SHALL requirements from OpenAPI Object section into a markdown note with spec anchors. [rule-catalog] [COMPLETED 2026-01-05: Extracted 7 candidate requirements from OpenAPI Object spec section (https://spec.openapis.org/oas/v3.1.0#openapi-object). Identified 2 new rule proposals: OAS31.STRUCT.JSON_SCHEMA_VALIDATION and OAS31.STRUCT.UNSUPPORTED_VERSION. Analysis saved to rules/extracted/openapi-object.md.]
+	•	[E2] Extract candidate MUST/SHALL requirements from Info Object section into a markdown note with spec anchors. [rule-catalog] [COMPLETED 2026-01-05: Extracted 7 candidate requirements from Info Object spec section. Proposed 3 new rules: OAS31.INFO.MISSING_TITLE, OAS31.INFO.TITLE_NON_EMPTY, OAS31.INFO.LICENSE_REQUIRED_FIELDS. Analysis saved to rules/extracted/info-object.md.]
+	•	[E2] Extract candidate MUST/SHALL requirements from Paths Object / Path Item section into a markdown note with spec anchors. [rule-catalog] [COMPLETED 2026-01-05: Extracted 11 candidate requirements from Paths Object and Path Item spec sections (https://spec.openapis.org/oas/v3.1.0#paths-object and https://spec.openapis.org/oas/v3.1.0#path-item-object). Proposed 6 new rules: OAS31.PATHS.MISSING_REQUIRED, OAS31.PATHS.INVALID_TYPE, OAS31.PATHITEM.CONFLICTING_FIELDS, OAS31.PATHITEM.REF_SIBLINGS, OAS31.PATHITEM.SERVER_UNALLOWED, OAS31.PATHITEM.PARAM_UNALLOWED. Analysis saved to rules/extracted/paths-object.md.]
+	•	[E2] Extract candidate MUST/SHALL requirements from Operation Object section into a markdown note with spec anchors. [rule-catalog] [COMPLETED 2026-01-05: Extracted 13 candidate requirements from Operation Object spec section (https://spec.openapis.org/oas/v3.1.0#operation-object). Proposed 5 new rules: OAS31.OPERATION.RESPONSES_REQUIRED, OAS31.OPERATION.METHOD_VARIANTS, OAS31.OPERATION.DUPLICATE_OPERATIONID, OAS31.OPERATION.CALLBACK_UNALLOWED, OAS31.OPERATION.SECURITY_UNALLOWED. Analysis saved to rules/extracted/operation-object.md (committed fa24896).]
+	•	[E3] Extract candidate MUST/SHALL requirements from Reference Object / $ref usage sections into a markdown note with spec anchors. [rule-catalog] [COMPLETED 2026-01-05: Extracted 15 candidate requirements from Reference Object spec section (https://spec.openapis.org/oas/v3.1.0#reference-object) and related $ref usage sections. Proposed 8 new rules covering: $ref field validation, URI validity, target type validation, additional properties restriction, fragment validation, and Link Object reference rules. Analysis saved to notes/reference-object-requirements.md (committed e182b45).]
+	•	[E3] Extract candidate MUST/SHALL requirements from Schema Object / JSON Schema dialect sections into a markdown note with spec anchors. [rule-catalog]
+	•	[E3] Extract candidate MUST/SHALL requirements from Components Object section into a markdown note with spec anchors. [rule-catalog]
+	•	[E3] Extract candidate MUST/SHALL requirements from Security Scheme sections into a markdown note with spec anchors. [rule-catalog]
+
+3C) Convert extracted requirements into catalog entries (atomic per entry)
+
+(Create ~25–50 "active" rules for v0.1; each line below is one rule entry task.)
+	•	[E2] Add Rule Catalog entry for "required root field: openapi" (OAS 3.1) with spec ref. [rule-catalog]
+	•	[E2] Add Rule Catalog entry for "required root field: info" (OAS 3.1) with spec ref. [rule-catalog]
+	•	[E2] Add Rule Catalog entry for "required root field: paths" (OAS 3.1) with spec ref. [rule-catalog]
+	•	[E2] Add Rule Catalog entry for "paths MUST be an object" with spec ref. [rule-catalog]
+	•	[E2] Add Rule Catalog entry for "info.title required and non-empty" with spec ref (if normative in spec text). [rule-catalog]
+	•	[E2] Add Rule Catalog entry for "info.version required and non-empty" with spec ref (if normative in spec text). [rule-catalog]
+	•	[E2] Add Rule Catalog entry for "Operation Object requires responses" with spec ref. [rule-catalog]
+	•	[E2] Add Rule Catalog entry for "Response Object requires description" with spec ref (if normative). [rule-catalog]
+	•	[E2] Add Rule Catalog entry for "Parameter name and in required" with spec ref (if normative). [rule-catalog]
+	•	[E2] Add Rule Catalog entry for "Parameter in allowed values set" with spec ref (if normative). [rule-catalog]
+	•	[E2] Add Rule Catalog entry for "RequestBody content required" with spec ref (if normative). [rule-catalog]
+	•	[E2] Add Rule Catalog entry for "Media Type schema must be valid type if present" with spec ref (structural). [rule-catalog]
+	•	[E3] Add Rule Catalog entry for "Reference Object MUST contain $ref" with spec ref. [rule-catalog]
+	•	[E3] Add Rule Catalog entry for "Reference Object MUST NOT contain sibling fields besides $ref" with spec ref (if normative). [rule-catalog]
+	•	[E3] Add Rule Catalog entry for "Local $ref JSON Pointer MUST resolve to an existing node" with spec ref. [rule-catalog]
+	•	[E3] Add Rule Catalog entry for "$ref cycles MUST be detected and reported" with spec ref (if normative). [rule-catalog]
+	•	[E3] Add Rule Catalog entry for "Remote $ref disabled by default in oas-verify policy" as tool rule (tool-specific, not spec). [rule-catalog]
+	•	[E3] Add Rule Catalog entry for "Components subsections MUST be objects if present" with spec ref (schemas/parameters/responses/etc.). [rule-catalog]
+	•	[E3] Add Rule Catalog entry for "Security Scheme required fields by type: apiKey" with spec ref (if normative). [rule-catalog]
+	•	[E3] Add Rule Catalog entry for "Security Scheme required fields by type: http" with spec ref (if normative). [rule-catalog]
+	•	[E3] Add Rule Catalog entry for "Security Scheme required fields by type: oauth2" with spec ref (if normative). [rule-catalog]
+	•	[E3] Add Rule Catalog entry for "Security Scheme required fields by type: openIdConnect" with spec ref (if normative). [rule-catalog]
+	•	[E3] Add Rule Catalog entry for "Schema dialect mismatch is detectable and reported" (tool rule + spec alignment rationale). [rule-catalog]
+
+(If any of the "if normative" items are uncertain, keep them as status: proposed until confirmed; that's still an atomic task.)
+
+⸻
+
+4) Torture Suite test cases (E2 and E3, split by category)
+
+Rule of work: For every "active" rule, create one PASS and one FAIL test case directory.
+This is how we hit 100+ tests quickly without overlap.
+
+4A) Shared mechanics
+	•	[E1] Add a case-lint script that checks each case dir has all required files. [suite-harness]
+	•	[E1] Add a CI check that fails if any case is missing rationale.md or tags.json. [suite-harness, ci-ops]
+	•	[E1] Add a CI check that fails if expect.json does not validate against expect.schema.json. [suite-harness, ci-ops]
+
+4B) Structure & operations cases (E2)
+
+(Each line below is one test case directory creation.)
+	•	[E2] Create FAIL case for missing root openapi field. [test-case-gen]
+	•	[E2] Create PASS case with valid minimal OAS 3.1 document. [test-case-gen]
+	•	[E2] Create FAIL case for missing root info. [test-case-gen]
+	•	[E2] Create FAIL case for missing root paths. [test-case-gen]
+	•	[E2] Create FAIL case where paths is not an object. [test-case-gen]
+	•	[E2] Create PASS case with one path and one GET operation. [test-case-gen]
+	•	[E2] Create FAIL case where Operation is missing responses. [test-case-gen]
+	•	[E2] Create PASS case where Operation has minimal valid responses. [test-case-gen]
+	•	[E2] Create FAIL case where a Response is missing required description (if active rule). [test-case-gen]
+	•	[E2] Create PASS case for Response with description. [test-case-gen]
+	•	[E2] Create FAIL case where Parameter is missing name (if active rule). [test-case-gen]
+	•	[E2] Create FAIL case where Parameter is missing in (if active rule). [test-case-gen]
+	•	[E2] Create FAIL case where Parameter in is invalid (if active rule). [test-case-gen]
+	•	[E2] Create PASS case for a valid query parameter. [test-case-gen]
+	•	[E2] Create PASS case for a valid path parameter. [test-case-gen]
+	•	[E2] Create FAIL case where path parameter is missing required property (if active rule). [test-case-gen]
+	•	[E2] Create PASS case for RequestBody with content. [test-case-gen]
+	•	[E2] Create FAIL case for RequestBody missing content (if active rule). [test-case-gen]
+	•	[E2] Create PASS case for response content with a schema object. [test-case-gen]
+	•	[E2] Create FAIL case for invalid content key structure (if active rule). [test-case-gen]
+
+4C) $ref / refs / schema dialect cases (E3)
+	•	[E3] Create FAIL case for Reference Object missing $ref. [test-case-gen]
+	•	[E3] Create PASS case for a valid local $ref into components. [test-case-gen]
+	•	[E3] Create FAIL case for local $ref pointing to non-existent JSON Pointer. [test-case-gen]
+	•	[E3] Create FAIL case for $ref cycle (two nodes referencing each other). [test-case-gen]
+	•	[E3] Create FAIL case for Reference Object with illegal sibling field (if active rule). [test-case-gen]
+	•	[E3] Create PASS case where $ref is the only field in Reference Object. [test-case-gen]
+	•	[E3] Create FAIL case that attempts remote $ref fetch (expected tool-policy failure code). [test-case-gen]
+	•	[E3] Create PASS case with all $ref local-only (no network needed). [test-case-gen]
+	•	[E3] Create PASS case for Components subsections being objects. [test-case-gen]
+	•	[E3] Create FAIL case where components.schemas is not an object (if active rule). [test-case-gen]
+	•	[E3] Create FAIL case for Schema dialect mismatch signal (tool rule) using a representative snippet. [test-case-gen]
+	•	[E3] Create PASS case for Schema dialect "default" path (tool rule). [test-case-gen]
+
+4D) Security scheme cases (E3)
+	•	[E3] Create PASS case for apiKey security scheme with required fields. [test-case-gen]
+	•	[E3] Create FAIL case for apiKey security scheme missing required field. [test-case-gen]
+	•	[E3] Create PASS case for http security scheme with required fields. [test-case-gen]
+	•	[E3] Create FAIL case for http security scheme missing required field. [test-case-gen]
+	•	[E3] Create PASS case for oauth2 security scheme with required fields. [test-case-gen]
+	•	[E3] Create FAIL case for oauth2 security scheme missing required field. [test-case-gen]
+	•	[E3] Create PASS case for openIdConnect security scheme with required fields. [test-case-gen]
+	•	[E3] Create FAIL case for openIdConnect security scheme missing required field. [test-case-gen]
+
+⸻
+
+5) Validator core: parsing, normalization, canonicalization, fingerprint (E4)
+
+5A) Parsing and version detection
+	•	[E4] Implement YAML loader that converts YAML to a JSON-like data model used internally. [validator-core]
+	•	[E4] Implement JSON loader that produces the same internal data model as YAML loader. [validator-core]
+	•	[E4] Implement OAS version detection from the root openapi field. [validator-core]
+	•	[E4] Implement strict error when OAS version is missing and --oas-version auto is used. [validator-core]
+	•	[E4] Implement --oas-version 3.1 override that skips version autodetect failures. [validator-core]
+	•	[E4] Implement parser error reporting with JSON pointer best-effort mapping for syntax errors. [validator-core]
+
+5B) Normalization
+	•	[E4] Implement internal node type that preserves maps, arrays, scalars, and locations (if available). [validator-core]
+	•	[E4] Implement normalization pass that preserves all x-... extension fields. [validator-core]
+	•	[E4] Implement normalization pass that preserves unknown fields without dropping them. [validator-core]
+	•	[E4] Implement deterministic map ordering for canonicalization output (do not mutate semantic meaning). [validator-core]
+
+5C) Canonicalization
+	•	[E4] Implement canon command to output canonical JSON for a parsed document. [validator-core]
+	•	[E4] Implement canonical JSON output using the selected canonicalization method (per TL decision). [validator-core]
+	•	[E4] Add unit test that canonicalization output is byte-identical across multiple runs. [validator-core]
+
+5D) Fingerprint
+	•	[E4] Implement document hash document_sha256 on canonical JSON bytes. [validator-core]
+	•	[E4] Implement "surface" extraction logic that excludes non-functional fields (descriptions/examples) by default. [validator-core]
+	•	[E4] Implement surface_sha256 hash on extracted surface model. [validator-core]
+	•	[E4] Implement operation enumeration producing stable operation IDs (method + path). [validator-core]
+	•	[E4] Implement per-operation hash over operation surface representation. [validator-core]
+	•	[E4] Implement fingerprint command output matching fingerprint schema. [validator-core]
+	•	[E4] Add unit test that YAML vs JSON input yields identical fingerprint. [validator-core]
+
+⸻
+
+6) Validator $ref resolver + security bounds (E3 or E4; assign one owner to avoid overlap)
+
+(If you want strict parallelism: let E4 keep core parsing/canon/fp, and give E3 $ref resolver implementation.)
+	•	[E3] Implement local $ref parser for JSON Pointer fragments. [validator-core]
+	•	[E3] Implement JSON Pointer resolution into the internal document model. [validator-core]
+	•	[E3] Implement $ref resolution cache keyed by absolute ref string. [validator-core]
+	•	[E3] Implement cycle detection for $ref resolution with a visited stack. [validator-core]
+	•	[E3] Implement max depth bound for $ref resolution (--max-ref-depth). [validator-core]
+	•	[E3] Implement max count bound for $ref resolutions (--max-ref-count). [validator-core]
+	•	[E3] Implement remote $ref block-by-default behavior that returns a tool-policy error code. [validator-core]
+	•	[E3] Implement remote $ref allowlist matching (--allow-remote-ref) without network fetch initially (stub). [validator-core]
+	•	[E3] Implement network fetch for remote $ref behind allowlist with SSRF protections (optional later; if included now, make it a separate PR). [validator-core]
+	•	[E3] Add deterministic error ordering for multiple $ref failures. [validator-core]
+
+⸻
+
+7) Validator rule engine + error reporting (E5)
+
+7A) Rule engine framework
+	•	[E5] Implement a Rule trait interface that takes a document model and emits issues. [rule-engine]
+	•	[E5] Implement a registry that loads active rules for OAS 3.1 from a compiled-in list (v0.1). [rule-engine]
+	•	[E5] Implement a mapping from Rule IDs to rule implementations for reporting. [rule-engine]
+	•	[E5] Implement severity handling and --strict behavior (WARN becomes FAIL). [rule-engine]
+	•	[E5] Implement JSON Pointer emission for each issue. [rule-engine]
+
+7B) Rule implementations (one atomic task per rule)
+
+(Implement rules that correspond to the "active" Rule Catalog entries.)
+	•	[E5] Implement rule: missing root openapi field. [rule-engine]
+	•	[E5] Implement rule: missing root info field. [rule-engine]
+	•	[E5] Implement rule: missing root paths field. [rule-engine]
+	•	[E5] Implement rule: paths must be an object. [rule-engine]
+	•	[E5] Implement rule: operation missing responses. [rule-engine]
+	•	[E5] Implement rule: response missing description (if active). [rule-engine]
+	•	[E5] Implement rule: reference object missing $ref. [rule-engine]
+	•	[E5] Implement rule: reference object has illegal sibling fields (if active). [rule-engine]
+	•	[E5] Implement rule: local $ref must resolve. [rule-engine]
+	•	[E5] Implement rule: $ref cycle must be detected. [rule-engine]
+	•	[E5] Implement tool-policy rule: remote $ref blocked by default. [rule-engine]
+	•	[E5] Implement rule: components subsections must be objects (if active). [rule-engine]
+	•	[E5] Implement security scheme required fields rules for each scheme type (if active). [rule-engine]
+	•	[E5] Implement tool rule: schema dialect mismatch detection (if active). [rule-engine]
+
+7C) Report formats
+	•	[E5] Implement report JSON emission matching report.schema.json. [rule-engine]
+	•	[E5] Implement text output format that prints sorted issues with pointers and codes. [rule-engine]
+	•	[E5] Implement SARIF output format with each issue mapped to a SARIF result. [rule-engine]
+	•	[E5] Add unit test that SARIF output includes stable rule IDs and pointers. [rule-engine]
+
+⸻
+
+8) Suite integration in oas-verify (E4 + E5, minimal overlap by file ownership)
+	•	[E4] Implement suite command that runs the Torture Suite harness via library call or subprocess (choose one and document). [suite-harness, validator-core]
+	•	[E5] Implement an adapter output mode --format suite-json that emits exactly the normalized format the harness expects. [rule-engine, suite-harness]
+	•	[E4] Add determinism test that running suite twice produces identical summary.json and failures.json. [suite-harness, validator-core]
+	•	[E5] Add exit code conventions: 0 when no ERRORs; nonzero when ERRORs exist; separate code for config failures. [rule-engine]
+
+⸻
+
+9) CI, releases, and automation (E6)
+
+9A) CI for oas-torture-suite
+	•	[E6] Add GitHub workflow to run case-lint and rule-catalog-lint on PRs. [ci-ops]
+	•	[E6] Add GitHub workflow to run harness against oas-verify (pinned binary build) on PRs. [ci-ops, suite-harness]
+	•	[E6] Add GitHub workflow that generates and uploads summary.json and failures.json artifacts on PRs. [ci-ops, suite-harness]
+
+9B) CI for oas-verify
+	•	[E6] Add GitHub workflow to run Rust fmt/clippy/test on PRs. [ci-ops]
+	•	[E6] Add GitHub workflow to build release binaries for Linux/macOS/Windows. [ci-ops]
+	•	[E6] Add GitHub workflow to run Torture Suite (checkout suite repo) against PR build. [ci-ops, suite-harness]
+	•	[E6] Add GitHub workflow to run determinism checks (same input → identical canon/fp). [ci-ops, validator-core]
+
+9C) Nightly leaderboards
+	•	[E6] Add nightly workflow that runs Torture Suite full set and commits reports/nightly/summary.json. [ci-ops, suite-harness]
+	•	[E6] Add nightly workflow that runs performance benchmark (suite + pinned sample) and writes reports/nightly/perf.json. [ci-ops, validator-core]
+	•	[E6] Add nightly workflow that runs corpus benchmark on pinned APIs.guru snapshot sample and writes reports/nightly/corpus.json. [ci-ops, suite-harness]
+	•	[E6] Update README badges/graphs from nightly outputs (static markdown table or shields). [ci-ops]
+
+9D) GitHub Action (user-facing)
+	•	[E6] Create oas-verify-action repo (or folder) that wraps oas-verify verify. [ci-ops]
+	•	[E6] Implement action inputs: path, oas_version, strict, allow_remote_ref. [ci-ops]
+	•	[E6] Implement action outputs: summary, report_path, fingerprint_path. [ci-ops]
+	•	[E6] Implement action behavior: comment on PR with pass/fail + top issues. [ci-ops]
+	•	[E6] Add action README with a copy-paste workflow example. [ci-ops]
+
+⸻
+
+10) Corpus plumbing (E6)
+	•	[E6] Add script that pins an APIs.guru snapshot (commit hash) and downloads a stable sample set. [suite-harness, ci-ops]
+	•	[E6] Add script that normalizes corpus paths and excludes duplicates deterministically. [suite-harness, ci-ops]
+	•	[E6] Add script that runs oas-verify verify across sample and aggregates outcomes by error code. [suite-harness, validator-core, ci-ops]
+	•	[E6] Add script that outputs corpus report JSON with counts and top error codes. [suite-harness, ci-ops]
+	•	[E6] Add script that stores a "golden sample list" (1k specs) to keep benchmark stable over time. [suite-harness, ci-ops]
+
+⸻
+
+11) Differential baselines (optional but great for credibility; E1 + E6)
+
+(These are "best-effort comparisons," clearly labeled, to show your suite is harder / more precise.)
+	•	[E1] Implement harness adapter for one popular JS validator (binary or node script). [suite-harness]
+	•	[E1] Implement harness adapter for one popular Go validator (binary). [suite-harness]
+	•	[E1] Implement harness adapter for one popular Python validator (CLI). [suite-harness]
+	•	[E6] Add nightly job that runs baselines on a small subset and publishes comparison table. [ci-ops, suite-harness]
+
+⸻
+
+12) Documentation & positioning (TL + E6, light overlap)
+	•	[TL] Write README section "Hero claim #2: standards-compliance backed by Torture Suite" with reproduction steps.
+	•	[TL] Write README section that distinguishes normative spec rules vs informational schema checks.
+	•	[TL] Write SECURITY.md explaining remote $ref policy and resource bounds.
+	•	[E6] Write a "How to add a rule" doc with a 5-step checklist (catalog → tests → implement → green → release notes).
+	•	[E6] Write a "How to add a test case" doc with the case template and common pitfalls.
+	•	[TL] Write a roadmap doc showing phases up to "tool layer verification" and "agent reliability".
+	•	[TL] Add a short "Why agents care" page with the tool reliability framing.
+
+⸻
+
+13) Release checklist (TL owns; atomic steps)
+	•	[TL] Create oas-torture-suite v0.1 release tag when rule catalog and ≥100 cases exist.
+	•	[TL] Freeze oas-torture-suite v0.1 by pinning suite version in suite.yaml.
+	•	[TL] Create oas-verify v0.1 release tag when it passes 100% of suite v0.1 for OAS 3.1.
+	•	[TL] Publish release notes for oas-verify listing supported OAS version and known limitations.
+	•	[TL] Publish release notes for oas-torture-suite listing categories, rule count, and reproduction commands.
+
+⸻
+
+"Work without overlap" summary (who does what)
+	•	E1: Everything harness-related + suite infra checks + optional baseline adapters
+	•	E2: Structure/operation rule extraction + rule entries + matching PASS/FAIL cases
+	•	E3: $ref rules/tests + resolver implementation + schema dialect/security rules/tests
+	•	E4: Parser/normalizer/canonicalizer/fingerprint + CLI skeleton + determinism
+	•	E5: Rule engine framework + rule implementations + report formats (JSON/text/SARIF)
+	•	E6: CI + releases + nightly leaderboards + GitHub Action + corpus plumbing
+	•	TL: Contracts, decisions, reviews, acceptance criteria, release ownership, positioning docs
+
+⸻
+
+Subagent key:
+	•	suite-harness — E1: harness, adapters, corpus integration
+	•	rule-catalog — E2/E3: extract rules from OpenAPI spec
+	•	test-case-gen — E2/E3: create PASS/FAIL test cases
+	•	rule-engine — E5: implement validation rules in Rust
+	•	validator-core — E4: parser, normalizer, canonicalizer, fingerprint
+	•	ci-ops — E6: CI/CD, workflows, releases, benchmarking
+
+⸻
+
