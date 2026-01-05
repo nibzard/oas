@@ -1,0 +1,18 @@
+openapi: 3.1.0
+info:
+  title: Test API - Valid API Key Security Scheme
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: Successful response
+components:
+  securitySchemes:
+    # Valid apiKey security scheme with all required fields
+    ApiKeyAuth:
+      type: apiKey
+      name: X-API-Key
+      in: header

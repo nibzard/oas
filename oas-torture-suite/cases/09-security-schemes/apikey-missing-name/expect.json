@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "code": "OAS31.SEC.APIKEY_MISSING_NAME",
+      "message": "Security scheme with type 'apiKey' must include required field 'name'",
+      "location": "/components/securitySchemes/ApiKeyAuth"
+    }
+  ]
+}

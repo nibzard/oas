@@ -1,0 +1,11 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.SEC.OPENID_URL_REQUIRED",
+      "json_pointer": "#/components/securitySchemes/OpenIDConnectAuth",
+      "message_contains": "openIdConnectUrl",
+      "level": "ERROR"
+    }
+  ]
+}

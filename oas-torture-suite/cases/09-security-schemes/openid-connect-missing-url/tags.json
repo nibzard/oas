@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.SEC.OPENID_URL_REQUIRED"],
+  "oas_version": "3.1",
+  "category": "security-schemes",
+  "tags": ["security-scheme-object", "openid-connect", "required-fields", "openIdConnectUrl", "negative"]
+}
