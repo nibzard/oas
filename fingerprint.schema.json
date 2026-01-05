@@ -74,8 +74,8 @@
     },
     "canonicalization_method": {
       "type": "string",
-      "description": "Canonicalization method used",
-      "enum": ["RFC8785", "JCS"]
+      "description": "Canonicalization method used (per RFC.md §6.8)",
+      "enum": ["RFC8785"]
     },
     "metadata": {
       "type": "object",
