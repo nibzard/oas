@@ -247,20 +247,20 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 	•	[E3] ~~Implement max depth bound for $ref resolution (--max-ref-depth).~~ [validator-core] [COMPLETED 2026-01-05 (3c2e565): Added --max-ref-depth CLI flag, implemented resolve_local_ref_with_depth() with depth tracking, added resolve_local_ref_with_bounds() public function, added MaxDepthExceeded error variant, added 8 comprehensive unit tests, all 197 tests passing.]
 	•	[E3] ~~Implement max count bound for $ref resolutions (--max-ref-count).~~ [validator-core] [COMPLETED 2026-01-05 (0ea12cc): Added --max-ref-count CLI flag, implemented count tracking in resolve_local_ref_with_depth_and_count(), updated resolve_local_ref_with_bounds() to include max_count parameter, added MaxCountExceeded error variant, added 8 comprehensive unit tests (count limit zero/one/sufficient/default/unlimited/with-cycle/no-cost/error-message), added test for both depth and count limits working together. All 205 tests passing.]
 	•	[E3] ~~Implement remote $ref block-by-default behavior that returns a tool-policy error code.~~ [validator-core] [ALREADY IMPLEMENTED: OAS31.REF.REMOTE_BLOCKED rule exists in src/rules/mod.rs, detects http:// and https:// $ref URLs, returns ERROR-level ValidationIssue, registered in RuleRegistry::new_oas31(), 2 unit tests passing (test_ref_remote_blocked_http, test_ref_remote_blocked_https).]
-	•	[E3] Implement remote $ref allowlist matching (--allow-remote-ref) without network fetch initially (stub). [validator-core] [IN_PROGRESS]
-	•	[E3] Implement network fetch for remote $ref behind allowlist with SSRF protections (optional later; if included now, make it a separate PR). [validator-core]
-	•	[E3] Add deterministic error ordering for multiple $ref failures. [validator-core]
+	•	[E3] Implement remote $ref allowlist matching (--allow-remote-ref) without network fetch initially (stub). [validator-core] [COMPLETED 2026-01-05: Added RemoteRefAllowlist enum (None/All/Pattern modes), implemented pattern matching with ** (prefix) and * (wildcard), added RemoteRefNotInAllowlist error variant, added --allow-remote-ref CLI flag, stub implementation returns "not yet implemented" error, added 6 comprehensive tests, all 211 tests passing.]
+	•	[E3] Implement network fetch for remote $ref behind allowlist with SSRF protections (optional later; if included now, make it a separate PR). [validator-core] [COMPLETED 2026-01-05: Implemented fetch_remote_ref() with FetchConfig (max_response_size, timeout, https_only, block_private_networks), check_ssrf_protection() blocking localhost/private IPs, NetworkFetchError variant, 15 comprehensive tests. All 230 tests passing.]
+	•	[E3] Add deterministic error ordering for multiple $ref failures. [validator-core] [COMPLETED 2026-01-05: Implemented SortValue enum with String/Number variants, sort_key() method returning (type_id, SortValue) tuple, and PartialEq/Eq/PartialOrd/Ord traits for RefError. Orders by type first (declaration order), then by value (strings alphabetically, numbers numerically). 5 comprehensive tests covering ordering, equality, and comparison. All 216 tests passing.]
 
 
 
 7) Validator rule engine + error reporting (E5)
 
 7A) Rule engine framework
-	•	[E5] Implement a Rule trait interface that takes a document model and emits issues. [rule-engine]
-	•	[E5] Implement a registry that loads active rules for OAS 3.1 from a compiled-in list (v0.1). [rule-engine]
-	•	[E5] Implement a mapping from Rule IDs to rule implementations for reporting. [rule-engine]
-	•	[E5] Implement severity handling and --strict behavior (WARN becomes FAIL). [rule-engine]
-	•	[E5] Implement JSON Pointer emission for each issue. [rule-engine]
+	•	[E5] ~~Implement a Rule trait interface that takes a document model and emits issues.~~ [rule-engine] [COMPLETED 2026-01-05: Rule trait exists in src/rules/mod.rs with id() and validate() methods.]
+	•	[E5] ~~Implement a registry that loads active rules for OAS 3.1 from a compiled-in list (v0.1).~~ [rule-engine] [COMPLETED 2026-01-05: RuleRegistry with new_oas31() method registering all active rules.]
+	•	[E5] ~~Implement a mapping from Rule IDs to rule implementations for reporting.~~ [rule-engine] [COMPLETED 2026-01-05: rule_ids() method returns Vec<&'static str> of all registered rule IDs.]
+	•	[E5] ~~Implement severity handling and --strict behavior (WARN becomes FAIL).~~ [rule-engine] [COMPLETED 2026-01-05 (1110672): Implemented --strict flag, Severity enum (Error/Warn/Info), promote_severity() method transforms WARN to ERROR in strict mode, 231 tests passing.]
+	•	[E5] ~~Implement JSON Pointer emission for each issue.~~ [rule-engine] [COMPLETED 2026-01-05: ValidationIssue struct has json_pointer field populated by all rules.]
 
 7B) Rule implementations (one atomic task per rule)
 
