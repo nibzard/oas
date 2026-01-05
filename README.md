@@ -96,6 +96,7 @@ The Rule Catalog is extracted from the OpenAPI Specification text with stable ID
 - [SPEC.md](SPEC.md) — Detailed project specification
 - [RFC.md](RFC.md) — Normative requirements and design decisions
 - [TODO.md](TODO.md) — Execution plan with atomic tasks
+- [RULE_ID_FORMAT.md](RULE_ID_FORMAT.md) — Rule ID format specification (OAS31.AREA.NAME)
 
 ## License
 
