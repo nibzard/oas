@@ -80,13 +80,13 @@ Suggested owners (rename to your team):
 	•	[E2] Extract candidate MUST/SHALL requirements from Operation Object section into a markdown note with spec anchors. [rule-catalog] [COMPLETED 2026-01-05: Extracted 13 candidate requirements from Operation Object spec section (https://spec.openapis.org/oas/v3.1.0#operation-object). Proposed 5 new rules: OAS31.OPERATION.RESPONSES_REQUIRED, OAS31.OPERATION.METHOD_VARIANTS, OAS31.OPERATION.DUPLICATE_OPERATIONID, OAS31.OPERATION.CALLBACK_UNALLOWED, OAS31.OPERATION.SECURITY_UNALLOWED. Analysis saved to rules/extracted/operation-object.md (committed fa24896).]
 	•	[E3] Extract candidate MUST/SHALL requirements from Reference Object / $ref usage sections into a markdown note with spec anchors. [rule-catalog] [COMPLETED 2026-01-05: Extracted 15 candidate requirements from Reference Object spec section (https://spec.openapis.org/oas/v3.1.0#reference-object) and related $ref usage sections. Proposed 8 new rules covering: $ref field validation, URI validity, target type validation, additional properties restriction, fragment validation, and Link Object reference rules. Analysis saved to notes/reference-object-requirements.md (committed e182b45).]
 	•	[E3] Extract candidate MUST/SHALL requirements from Schema Object / JSON Schema dialect sections into a markdown note with spec anchors. [rule-catalog] [COMPLETED 2026-01-05: Extracted 22+ normative requirements from Schema Object spec section (https://spec.openapis.org/oas/v3.1.0#schema-object) and related sections. Proposed 13 new rules covering: schema dialect ($schema keyword), discriminator validation, polymorphism constraints, deprecated example field, XML usage constraints, and media type schema requirements. Analysis saved to notes/schema-object-requirements.md (committed ba31e85).]
-	•	[E3] Extract candidate MUST/SHALL requirements from Components Object section into a markdown note with spec anchors. [rule-catalog]
-	•	[E3] Extract candidate MUST/SHALL requirements from Security Scheme sections into a markdown note with spec anchors. [rule-catalog]
+	•	[E3] Extract candidate MUST/SHALL requirements from Components Object section into a markdown note with spec anchors. [rule-catalog] [COMPLETED 2025-01-05]
+	•	[E3] Extract candidate MUST/SHALL requirements from Security Scheme sections into a markdown note with spec anchors. [rule-catalog] [COMPLETED 2025-01-05: Extracted candidate requirements from Security Scheme Object spec section. Analysis saved to notes/security-scheme-object-requirements.md.]
 
 3C) Convert extracted requirements into catalog entries (atomic per entry)
 
 (Create ~25–50 "active" rules for v0.1; each line below is one rule entry task.)
-	•	[E2] Add Rule Catalog entry for "required root field: openapi" (OAS 3.1) with spec ref. [rule-catalog]
+	•	[E2] ~~Add Rule Catalog entry for "required root field: openapi" (OAS 3.1) with spec ref.~~ [rule-catalog] [COMPLETED 2026-01-05: Fixed spec_ref from #oas-object to #openapi-object; enhanced description to match normative language.]
 	•	[E2] Add Rule Catalog entry for "required root field: info" (OAS 3.1) with spec ref. [rule-catalog]
 	•	[E2] Add Rule Catalog entry for "required root field: paths" (OAS 3.1) with spec ref. [rule-catalog]
 	•	[E2] Add Rule Catalog entry for "paths MUST be an object" with spec ref. [rule-catalog]
