@@ -147,6 +147,65 @@ pub enum LoadError {
     ParseError(PathBuf, #[source] serde_json::Error),
 }
 
+/// Test result for a single test case
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TestResult {
+    pub case_id: String,
+    pub path: PathBuf,
+    pub outcome: String,
+    pub passed: bool,
+    pub skipped: bool,
+}
+
+/// Summary statistics for a test run
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Summary {
+    pub suite_version: String,
+    pub suite_name: String,
+    pub total: usize,
+    pub pass: usize,
+    pub fail: usize,
+    pub skipped: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filter_oas: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filter_category: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub filter_rule: Option<String>,
+}
+
+/// Full summary report for a test run
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SummaryReport {
+    pub summary: Summary,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub results: Vec<TestResult>,
+}
+
+/// Write summary.json report
+pub fn write_summary_report(
+    output_path: &Path,
+    report: &SummaryReport,
+) -> Result<(), WriteError> {
+    let content = serde_json::to_string_pretty(report)
+        .map_err(|e| WriteError::SerializeError(output_path.to_path_buf(), e))?;
+
+    fs::write(output_path, content)
+        .map_err(|e| WriteError::WriteError(output_path.to_path_buf(), e))?;
+
+    Ok(())
+}
+
+/// Errors during report writing
+#[derive(Debug, thiserror::Error)]
+pub enum WriteError {
+    #[error("Serialize error for {0:?}: {1}")]
+    SerializeError(PathBuf, #[source] serde_json::Error),
+
+    #[error("Write error to {0:?}: {1}")]
+    WriteError(PathBuf, #[source] std::io::Error),
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
