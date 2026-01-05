@@ -42,11 +42,11 @@ check_required_fields() {
     local rule_id="$2"
 
     for field in "${required_fields[@]}"; do
-        if $LINT_WITH_YQ; then
+        if [[ $LINT_WITH_YQ -eq 1 ]]; then
             field_value=$(yq eval ".rules[$rule_num].$field" "$RULES_FILE" 2>/dev/null || echo "")
         else
             # Fallback: grep for field in rule entry
-            field_value=$(grep -A 20 "^  - id: $rule_id" "$RULES_FILE" | grep "^    $field:" | cut -d: -f2 | xargs || echo "")
+            field_value=$(grep -A 20 "^  - id: $rule_id" "$RULES_FILE" | grep "    $field:" | cut -d: -f2 | xargs || echo "")
         fi
 
         if [[ -z "$field_value" || "$field_value" == "null" ]]; then
