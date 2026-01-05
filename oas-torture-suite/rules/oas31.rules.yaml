@@ -136,3 +136,50 @@ rules:
     status: active
     tests_pass: 0
     tests_fail: 0
+
+  # Response Object rules
+  - id: OAS31.RESPONSE.MISSING_DESCRIPTION
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#response-object"
+    description: The Response Object `description` field is REQUIRED
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # Parameter Object rules
+  - id: OAS31.PARAMETER.MISSING_NAME
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#parameter-object"
+    description: The Parameter Object `name` field is REQUIRED
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.PARAMETER.MISSING_IN
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#parameter-object"
+    description: The Parameter Object `in` field is REQUIRED
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.PARAMETER.INVALID_IN_VALUE
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#parameter-object"
+    description: The Parameter Object `in` field MUST be one of: query, header, path, or cookie
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.PARAMETER.PATH_REQUIRED_MUST_BE_TRUE
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#parameter-object"
+    description: For `in: path`, the Parameter Object `required` field is REQUIRED and MUST be true
+    status: active
+    tests_pass: 0
+    tests_fail: 0
