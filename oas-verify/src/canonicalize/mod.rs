@@ -299,4 +299,32 @@ mod tests {
         // Info level: title, version
         assert!(result.find(r#""title":"#).unwrap() < result.find(r#""version":"#).unwrap());
     }
+
+    #[test]
+    fn test_deterministic_canonicalization() {
+        // Test that canonicalization is deterministic (same input → same output)
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {
+                "title": "Test API",
+                "version": "1.0.0",
+                "x-custom": "value"
+            },
+            "paths": {},
+            "x-root-ext": "extension"
+        });
+
+        // Run canonicalization multiple times
+        let result1 = canonicalize(&doc);
+        let result2 = canonicalize(&doc);
+        let result3 = canonicalize(&doc);
+
+        // All results should be byte-for-byte identical
+        assert_eq!(result1, result2);
+        assert_eq!(result2, result3);
+
+        // Verify the expected canonical form
+        let expected = r#"{"info":{"title":"Test API","version":"1.0.0","x-custom":"value"},"openapi":"3.1.0","paths":{},"x-root-ext":"extension"}"#;
+        assert_eq!(result1, expected);
+    }
 }

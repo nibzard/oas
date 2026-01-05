@@ -1,6 +1,7 @@
 use clap::{Parser, Subcommand};
 use oas_verify::{
     VERSION,
+    canonicalize,
     normalize::{detect_version, OasVersion, ParseVersionError},
     parse::load_file,
     rules::RuleRegistry,
@@ -116,8 +117,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Ok(())
         }
         Commands::Canon { path } => {
-            println!("Canonicalizing: {}", path);
-            // TODO: Implement canonicalization
+            let path = Path::new(&path);
+
+            // Load the document
+            let doc = load_file(path)?;
+
+            // Output canonical JSON (RFC 8785)
+            let canonical = canonicalize::canonicalize(&doc);
+            println!("{}", canonical);
+
             Ok(())
         }
         Commands::Fingerprint { path } => {
