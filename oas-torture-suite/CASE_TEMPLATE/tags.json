@@ -1,6 +1,6 @@
 {
-  "rules": ["OAS31.XXX.YYY"],
+  "rules": ["OAS31.STRUCT.EXAMPLE_RULE"],
   "oas_version": "3.1",
   "category": "structure",
-  "tags": ["minimal", "smoke"]
+  "tags": []
 }

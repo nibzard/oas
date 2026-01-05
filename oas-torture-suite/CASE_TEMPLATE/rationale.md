@@ -1,15 +1,15 @@
 # Test Case Rationale
 
 ## Purpose
-Briefly describe what this test case validates.
+Verify that [describe what this test validates].
 
 ## Scenario
-Explain the specific OpenAPI document structure being tested.
+[Describe the OpenAPI document structure and what makes it unique/interesting].
 
 ## Expected Behavior
 - **Outcome**: PASS or FAIL
-- **Why**: Reference the specific normative requirement from the OpenAPI spec
+- **Why**: [Explain which spec requirement this validates]
 
 ## Related Rules
-- Rule ID: OAS31.XXX.YYY
-- Spec reference: https://spec.openapis.org/oas/v3.1.0.html#...
+- Rule ID: OAS31.STRUCT.EXAMPLE_RULE
+- Spec reference: [Link to relevant spec section]

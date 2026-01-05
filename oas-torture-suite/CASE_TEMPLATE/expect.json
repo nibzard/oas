@@ -1,4 +1,10 @@
 {
-  "outcome": "PASS",
-  "errors": []
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.STRUCT.MISSING_INFO",
+      "json_pointer": "#/info",
+      "level": "ERROR"
+    }
+  ]
 }
