@@ -1,0 +1,11 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.COMPONENTS.INVALID_TYPE",
+      "json_pointer": "#/components/schemas",
+      "message": "Components subsection 'schemas' must be an object, not string",
+      "level": "ERROR"
+    }
+  ]
+}

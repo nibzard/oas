@@ -165,7 +165,7 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 	•	[E3] Create FAIL case for $ref cycle (two nodes referencing each other). [test-case-gen]
 	•	[E3] Create FAIL case for Reference Object with illegal sibling field (if active rule). [test-case-gen]
 	•	[E3] Create PASS case where $ref is the only field in Reference Object. [test-case-gen]
-	•	[E3] Create FAIL case that attempts remote $ref fetch (expected tool-policy failure code). [test-case-gen]
+	•	[E3] Create FAIL case that attempts remote $ref fetch (expected tool-policy failure code). [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/11-refs/remote-ref-blocked/ with openapi.yaml (OAS doc with remote https $ref), expect.json (FAIL with OAS31.REF.REMOTE_BLOCKED), rationale.md documenting security policy: offline-by-default, SSRF prevention, requires --allow-remote-ref flag, tags.json, and added rule to catalog.]
 	•	[E3] Create PASS case with all $ref local-only (no network needed). [test-case-gen]
 	•	[E3] ~~Create PASS case for Components subsections being objects.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/08-components/valid-components-objects/ with openapi.yaml (all 9 standard subsections properly defined as objects), expect.json (PASS), tags.json (category: components, rules: OAS31.COMPONENTS.INVALID_KEY_FORMAT), and rationale.md documenting spec reference to OAS 3.1 §4.8.16.]
 	•	[E3] Create FAIL case where components.schemas is not an object (if active rule). [test-case-gen]

@@ -1,0 +1,14 @@
+openapi: 3.1.0
+info:
+  title: Components Schemas Invalid Type
+  version: 1.0.0
+paths:
+  /example:
+    get:
+      operationId: exampleOp
+      responses:
+        '200':
+          description: Success
+components:
+  # This is invalid: schemas must be an object, not a string
+  schemas: "this-should-be-an-object-not-a-string"

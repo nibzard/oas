@@ -232,6 +232,15 @@ rules:
     tests_pass: 0
     tests_fail: 0
 
+  - id: OAS31.COMPONENTS.INVALID_TYPE
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#components-object"
+    description: Components subsections (schemas, parameters, responses, etc.) MUST be objects, not arrays, strings, or other types
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
   # Security Scheme Object rules
   - id: OAS31.SEC.MISSING_TYPE
     oas_version: "3.1"
