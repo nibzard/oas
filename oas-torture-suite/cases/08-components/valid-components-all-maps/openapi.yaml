@@ -1,0 +1,77 @@
+openapi: 3.1.0
+info:
+  title: Valid Components All Maps
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+      parameters:
+        - $ref: '#/components/parameters/LimitParam'
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+  responses:
+    NotFound:
+      description: Resource not found
+  parameters:
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+  examples:
+    UserExample:
+      value:
+        id: 1
+        name: John Doe
+  requestBodies:
+    CreateUser:
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/User'
+  headers:
+    RateLimit:
+      description: Rate limit
+      schema:
+        type: integer
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  links:
+    GetUser:
+      operationId: getUser
+      parameters:
+        userId: $response.body#/id
+  callbacks:
+    Webhook:
+      post:
+        requestBody:
+          content:
+            application/json:
+              schema:
+                type: object
+        responses:
+          '200':
+            description: Success
+  pathItems:
+    /users/{id}:
+      get:
+        responses:
+          '200':
+            description: Success

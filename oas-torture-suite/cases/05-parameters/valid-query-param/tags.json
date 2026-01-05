@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.PARAMETER.MISSING_NAME", "OAS31.PARAMETER.MISSING_IN", "OAS31.PARAMETER.INVALID_IN_VALUE"],
+  "oas_version": "3.1",
+  "category": "parameters",
+  "tags": ["parameter-object", "query", "positive"]
+}

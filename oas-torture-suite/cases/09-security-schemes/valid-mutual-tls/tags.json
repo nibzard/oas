@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.SEC.MISSING_TYPE", "OAS31.SEC.INVALID_TYPE"],
+  "oas_version": "3.1",
+  "category": "security-schemes",
+  "tags": ["security-scheme", "mutualTLS", "positive"]
+}

@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.OPERATION.RESPONSES_REQUIRED", "OAS31.OPERATION.DUPLICATE_OPERATION_ID", "OAS31.OPERATION.DUPLICATE_PARAMETERS"],
+  "oas_version": "3.1",
+  "category": "operations",
+  "tags": ["operation-object", "complete", "positive"]
+}

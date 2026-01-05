@@ -1,0 +1,10 @@
+openapi: 3.1.0
+info:
+  title: Invalid HTTP Scheme API
+  version: 1.0.0
+paths: {}
+components:
+  securitySchemes:
+    InvalidHttp:
+      type: http
+      scheme: unknown
