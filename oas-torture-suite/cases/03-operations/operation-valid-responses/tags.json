@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.OPERATION.RESPONSES_REQUIRED", "OAS31.RESPONSE.MISSING_DESCRIPTION"],
+  "oas_version": "3.1",
+  "category": "operations",
+  "tags": ["operation-object", "responses", "valid"]
+}
