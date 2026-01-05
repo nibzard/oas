@@ -89,6 +89,21 @@ impl RuleRegistry {
         self.register(Box::new(operation_rules::DuplicateOperationId));
         self.register(Box::new(operation_rules::DuplicateParameters));
         self.register(Box::new(operation_rules::RequestBodyWithGetMethod));
+
+        // Parameter object rules
+        self.register(Box::new(parameter_rules::MissingName));
+        self.register(Box::new(parameter_rules::MissingIn));
+        self.register(Box::new(parameter_rules::InvalidInValue));
+        self.register(Box::new(parameter_rules::PathRequiredMustBeTrue));
+
+        // Response object rules
+        self.register(Box::new(response_rules::MissingDescription));
+
+        // RequestBody object rules
+        self.register(Box::new(requestbody_rules::ContentRequired));
+
+        // MediaType object rules
+        self.register(Box::new(media_type_rules::InvalidSchemaType));
     }
 
     /// Register a rule
@@ -449,6 +464,484 @@ mod operation_rules {
     }
 }
 
+// Parameter object rules module
+mod parameter_rules {
+    use super::{Rule, ValidationIssue, Severity};
+    use serde_json::Value;
+
+    pub struct MissingName;
+    pub struct MissingIn;
+    pub struct InvalidInValue;
+    pub struct PathRequiredMustBeTrue;
+
+    impl Rule for MissingName {
+        fn id(&self) -> &'static str {
+            "OAS31.PARAMETER.MISSING_NAME"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            // Check parameters in path item
+                            if let Some(params) = path_obj.get("parameters").and_then(|v| v.as_array()) {
+                                for (idx, param) in params.iter().enumerate() {
+                                    if let Some(param_obj) = param.as_object() {
+                                        if !param_obj.contains_key("name") {
+                                            let json_pointer = format!("#/paths/{}/parameters/{}", escape_json_pointer(path), idx);
+                                            issues.push(ValidationIssue::error(
+                                                self.id(),
+                                                &json_pointer,
+                                                "Parameter object 'name' field is REQUIRED"
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Check parameters in operations
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(params) = op_obj.get("parameters").and_then(|v| v.as_array()) {
+                                            for (idx, param) in params.iter().enumerate() {
+                                                if let Some(param_obj) = param.as_object() {
+                                                    if !param_obj.contains_key("name") {
+                                                        let json_pointer = format!("#/paths/{}/{}/parameters/{}", escape_json_pointer(path), method, idx);
+                                                        issues.push(ValidationIssue::error(
+                                                            self.id(),
+                                                            &json_pointer,
+                                                            "Parameter object 'name' field is REQUIRED"
+                                                        ));
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for MissingIn {
+        fn id(&self) -> &'static str {
+            "OAS31.PARAMETER.MISSING_IN"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            // Check parameters in path item
+                            if let Some(params) = path_obj.get("parameters").and_then(|v| v.as_array()) {
+                                for (idx, param) in params.iter().enumerate() {
+                                    if let Some(param_obj) = param.as_object() {
+                                        if !param_obj.contains_key("in") {
+                                            let json_pointer = format!("#/paths/{}/parameters/{}", escape_json_pointer(path), idx);
+                                            issues.push(ValidationIssue::error(
+                                                self.id(),
+                                                &json_pointer,
+                                                "Parameter object 'in' field is REQUIRED"
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Check parameters in operations
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(params) = op_obj.get("parameters").and_then(|v| v.as_array()) {
+                                            for (idx, param) in params.iter().enumerate() {
+                                                if let Some(param_obj) = param.as_object() {
+                                                    if !param_obj.contains_key("in") {
+                                                        let json_pointer = format!("#/paths/{}/{}/parameters/{}", escape_json_pointer(path), method, idx);
+                                                        issues.push(ValidationIssue::error(
+                                                            self.id(),
+                                                            &json_pointer,
+                                                            "Parameter object 'in' field is REQUIRED"
+                                                        ));
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for InvalidInValue {
+        fn id(&self) -> &'static str {
+            "OAS31.PARAMETER.INVALID_IN_VALUE"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            let valid_values = ["query", "header", "path", "cookie"];
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            // Check parameters in path item
+                            if let Some(params) = path_obj.get("parameters").and_then(|v| v.as_array()) {
+                                for (idx, param) in params.iter().enumerate() {
+                                    if let Some(param_obj) = param.as_object() {
+                                        if let Some(in_value) = param_obj.get("in").and_then(|v| v.as_str()) {
+                                            if !valid_values.contains(&in_value) {
+                                                let json_pointer = format!("#/paths/{}/parameters/{}/in", escape_json_pointer(path), idx);
+                                                issues.push(ValidationIssue::error(
+                                                    self.id(),
+                                                    &json_pointer,
+                                                    &format!("Parameter 'in' must be one of: query, header, path, cookie. Found: '{}'", in_value)
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Check parameters in operations
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(params) = op_obj.get("parameters").and_then(|v| v.as_array()) {
+                                            for (idx, param) in params.iter().enumerate() {
+                                                if let Some(param_obj) = param.as_object() {
+                                                    if let Some(in_value) = param_obj.get("in").and_then(|v| v.as_str()) {
+                                                        if !valid_values.contains(&in_value) {
+                                                            let json_pointer = format!("#/paths/{}/{}/parameters/{}/in", escape_json_pointer(path), method, idx);
+                                                            issues.push(ValidationIssue::error(
+                                                                self.id(),
+                                                                &json_pointer,
+                                                                &format!("Parameter 'in' must be one of: query, header, path, cookie. Found: '{}'", in_value)
+                                                            ));
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for PathRequiredMustBeTrue {
+        fn id(&self) -> &'static str {
+            "OAS31.PARAMETER.PATH_REQUIRED_MUST_BE_TRUE"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            // Check parameters in path item
+                            if let Some(params) = path_obj.get("parameters").and_then(|v| v.as_array()) {
+                                for (idx, param) in params.iter().enumerate() {
+                                    if let Some(param_obj) = param.as_object() {
+                                        if param_obj.get("in").and_then(|v| v.as_str()) == Some("path") {
+                                            // Check if required is missing or false
+                                            let required = param_obj.get("required").and_then(|v| v.as_bool()).unwrap_or(false);
+                                            if !required {
+                                                let json_pointer = format!("#/paths/{}/parameters/{}", escape_json_pointer(path), idx);
+                                                issues.push(ValidationIssue::error(
+                                                    self.id(),
+                                                    &json_pointer,
+                                                    "Path parameters must have 'required' set to true"
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Check parameters in operations
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(params) = op_obj.get("parameters").and_then(|v| v.as_array()) {
+                                            for (idx, param) in params.iter().enumerate() {
+                                                if let Some(param_obj) = param.as_object() {
+                                                    if param_obj.get("in").and_then(|v| v.as_str()) == Some("path") {
+                                                        // Check if required is missing or false
+                                                        let required = param_obj.get("required").and_then(|v| v.as_bool()).unwrap_or(false);
+                                                        if !required {
+                                                            let json_pointer = format!("#/paths/{}/{}/parameters/{}", escape_json_pointer(path), method, idx);
+                                                            issues.push(ValidationIssue::error(
+                                                                self.id(),
+                                                                &json_pointer,
+                                                                "Path parameters must have 'required' set to true"
+                                                            ));
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    fn escape_json_pointer(segment: &str) -> String {
+        segment.replace('~', "~0").replace('/', "~1")
+    }
+}
+
+// Response object rules module
+mod response_rules {
+    use super::{Rule, ValidationIssue};
+    use serde_json::Value;
+
+    pub struct MissingDescription;
+
+    impl Rule for MissingDescription {
+        fn id(&self) -> &'static str {
+            "OAS31.RESPONSE.MISSING_DESCRIPTION"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            // Check responses in path item
+                            if let Some(responses) = path_obj.get("responses").and_then(|v| v.as_object()) {
+                                for (status_code, response) in responses {
+                                    if let Some(response_obj) = response.as_object() {
+                                        if !response_obj.contains_key("description") {
+                                            let json_pointer = format!("#/paths/{}/responses/{}", escape_json_pointer(path), status_code);
+                                            issues.push(ValidationIssue::error(
+                                                self.id(),
+                                                &json_pointer,
+                                                "Response object 'description' field is REQUIRED"
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Check responses in operations
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(responses) = op_obj.get("responses").and_then(|v| v.as_object()) {
+                                            for (status_code, response) in responses {
+                                                if let Some(response_obj) = response.as_object() {
+                                                    if !response_obj.contains_key("description") {
+                                                        let json_pointer = format!("#/paths/{}/{}/responses/{}", escape_json_pointer(path), method, status_code);
+                                                        issues.push(ValidationIssue::error(
+                                                            self.id(),
+                                                            &json_pointer,
+                                                            "Response object 'description' field is REQUIRED"
+                                                        ));
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    fn escape_json_pointer(segment: &str) -> String {
+        segment.replace('~', "~0").replace('/', "~1")
+    }
+}
+
+// RequestBody object rules module
+mod requestbody_rules {
+    use super::{Rule, ValidationIssue};
+    use serde_json::Value;
+
+    pub struct ContentRequired;
+
+    impl Rule for ContentRequired {
+        fn id(&self) -> &'static str {
+            "OAS31.REQUESTBODY.CONTENT_REQUIRED"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(request_body) = op_obj.get("requestBody") {
+                                            if let Some(rb_obj) = request_body.as_object() {
+                                                if !rb_obj.contains_key("content") {
+                                                    let json_pointer = format!("#/paths/{}/{}/requestBody", escape_json_pointer(path), method);
+                                                    issues.push(ValidationIssue::error(
+                                                        self.id(),
+                                                        &json_pointer,
+                                                        "Request Body object 'content' field is REQUIRED"
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    fn escape_json_pointer(segment: &str) -> String {
+        segment.replace('~', "~0").replace('/', "~1")
+    }
+}
+
+// MediaType object rules module
+mod media_type_rules {
+    use super::{Rule, ValidationIssue};
+    use serde_json::Value;
+
+    pub struct InvalidSchemaType;
+
+    impl Rule for InvalidSchemaType {
+        fn id(&self) -> &'static str {
+            "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            // Helper function to check media type objects
+            fn check_media_type(
+                content: &Value,
+                base_pointer: &str,
+                issues: &mut Vec<ValidationIssue>,
+            ) {
+                if let Some(content_obj) = content.as_object() {
+                    for (media_type, media_type_obj) in content_obj {
+                        if let Some(mt_obj) = media_type_obj.as_object() {
+                            if let Some(schema) = mt_obj.get("schema") {
+                                // Schema must be an object or boolean (Schema Object)
+                                // In OAS 3.1, schema can be:
+                                // - Schema Object (object with specific properties)
+                                // - Reference Object (object with $ref)
+                                // - boolean (for true/false schemas)
+                                // - Other JSON Schema constructs (object, array, etc.)
+
+                                // The rule is: schema must NOT be a primitive type like string, number, etc.
+                                // It should be an object or boolean
+                                if !schema.is_object() && !schema.is_boolean() {
+                                    let json_pointer = format!("{}/schema", base_pointer);
+                                    issues.push(ValidationIssue::error(
+                                        "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE",
+                                        &json_pointer,
+                                        &format!("Media Type schema must be a Schema Object (object or boolean), not {}", match schema {
+                                            Value::String(_) => "string",
+                                            Value::Number(_) => "number",
+                                            Value::Array(_) => "array",
+                                            Value::Null => "null",
+                                            _ => "unknown type"
+                                        })
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            // Check requestBody content
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(request_body) = op_obj.get("requestBody") {
+                                            if let Some(rb_obj) = request_body.as_object() {
+                                                if let Some(content) = rb_obj.get("content") {
+                                                    let base_pointer = format!("#/paths/{}/{}/requestBody/content", escape_json_pointer(path), method);
+                                                    check_media_type(content, &base_pointer, &mut issues);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Check response content
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(responses) = op_obj.get("responses") {
+                                            if let Some(resp_obj) = responses.as_object() {
+                                                for (status_code, response) in resp_obj {
+                                                    if let Some(resp_inner) = response.as_object() {
+                                                        if let Some(content) = resp_inner.get("content") {
+                                                            let base_pointer = format!("#/paths/{}/{}/responses/{}/content", escape_json_pointer(path), method, status_code);
+                                                            check_media_type(content, &base_pointer, &mut issues);
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+
+    fn escape_json_pointer(segment: &str) -> String {
+        segment.replace('~', "~0").replace('/', "~1")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -782,5 +1275,442 @@ mod tests {
             .filter(|i| i.rule_id.starts_with("OAS31.OPERATION."))
             .collect();
         assert!(operation_issues.is_empty(), "Unexpected operation issues: {:?}", operation_issues);
+    }
+
+    // Parameter rule tests
+
+    #[test]
+    fn test_parameter_missing_name() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "parameters": [
+                            {
+                                "in": "query",
+                                "description": "A filter parameter",
+                                "schema": {"type": "string"}
+                            }
+                        ],
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.PARAMETER.MISSING_NAME"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.PARAMETER.MISSING_NAME").unwrap();
+        assert_eq!(issue.json_pointer, "#/paths/~1users/get/parameters/0");
+    }
+
+    #[test]
+    fn test_parameter_missing_in() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "parameters": [
+                            {
+                                "name": "filter",
+                                "description": "A filter parameter",
+                                "schema": {"type": "string"}
+                            }
+                        ],
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.PARAMETER.MISSING_IN"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.PARAMETER.MISSING_IN").unwrap();
+        assert_eq!(issue.json_pointer, "#/paths/~1users/get/parameters/0");
+    }
+
+    #[test]
+    fn test_parameter_invalid_in() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "parameters": [
+                            {
+                                "name": "limit",
+                                "in": "invalid_location",
+                                "schema": {"type": "integer"}
+                            }
+                        ],
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.PARAMETER.INVALID_IN_VALUE"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.PARAMETER.INVALID_IN_VALUE").unwrap();
+        assert_eq!(issue.json_pointer, "#/paths/~1users/get/parameters/0/in");
+        assert!(issue.message.contains("invalid_location"));
+    }
+
+    #[test]
+    fn test_path_param_required_false() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users/{userId}": {
+                    "get": {
+                        "parameters": [
+                            {
+                                "name": "userId",
+                                "in": "path",
+                                "required": false,
+                                "schema": {"type": "string"}
+                            }
+                        ],
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.PARAMETER.PATH_REQUIRED_MUST_BE_TRUE"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.PARAMETER.PATH_REQUIRED_MUST_BE_TRUE").unwrap();
+        assert!(issue.json_pointer.contains("~1users~1"));
+        assert!(issue.json_pointer.contains("/parameters/0"));
+    }
+
+    #[test]
+    fn test_path_param_missing_required() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users/{userId}": {
+                    "get": {
+                        "parameters": [
+                            {
+                                "name": "userId",
+                                "in": "path",
+                                // Missing 'required' field - should default to false and fail
+                                "schema": {"type": "string"}
+                            }
+                        ],
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.PARAMETER.PATH_REQUIRED_MUST_BE_TRUE"));
+    }
+
+    #[test]
+    fn test_valid_parameter() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users/{userId}": {
+                    "get": {
+                        "parameters": [
+                            {
+                                "name": "userId",
+                                "in": "path",
+                                "required": true,
+                                "schema": {"type": "string"}
+                            },
+                            {
+                                "name": "filter",
+                                "in": "query",
+                                "schema": {"type": "string"}
+                            }
+                        ],
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        let param_issues: Vec<_> = issues.iter()
+            .filter(|i| i.rule_id.starts_with("OAS31.PARAMETER."))
+            .collect();
+        assert!(param_issues.is_empty(), "Unexpected parameter issues: {:?}", param_issues);
+    }
+
+    // Response rule tests
+
+    #[test]
+    fn test_response_missing_description() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "array",
+                                            "items": {"type": "string"}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.RESPONSE.MISSING_DESCRIPTION"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.RESPONSE.MISSING_DESCRIPTION").unwrap();
+        assert_eq!(issue.json_pointer, "#/paths/~1users/get/responses/200");
+    }
+
+    #[test]
+    fn test_valid_response_with_description() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "Success",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "array",
+                                            "items": {"type": "string"}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.RESPONSE.MISSING_DESCRIPTION"));
+    }
+
+    // RequestBody rule tests
+
+    #[test]
+    fn test_requestbody_missing_content() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "post": {
+                        "requestBody": {
+                            "description": "User data"
+                        },
+                        "responses": {"201": {"description": "Created"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.REQUESTBODY.CONTENT_REQUIRED"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.REQUESTBODY.CONTENT_REQUIRED").unwrap();
+        assert_eq!(issue.json_pointer, "#/paths/~1users/post/requestBody");
+    }
+
+    #[test]
+    fn test_valid_requestbody_with_content() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "post": {
+                        "requestBody": {
+                            "content": {
+                                "application/json": {
+                                    "schema": {"type": "object"}
+                                }
+                            }
+                        },
+                        "responses": {"201": {"description": "Created"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.REQUESTBODY.CONTENT_REQUIRED"));
+    }
+
+    // MediaType rule tests
+
+    #[test]
+    fn test_media_type_invalid_schema_string() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "post": {
+                        "requestBody": {
+                            "content": {
+                                "application/json": {
+                                    "schema": "not a schema object"
+                                }
+                            }
+                        },
+                        "responses": {"201": {"description": "Created"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE").unwrap();
+        assert!(issue.json_pointer.contains("/requestBody/content"));
+        assert!(issue.json_pointer.contains("/schema"));
+        assert!(issue.message.contains("string"));
+    }
+
+    #[test]
+    fn test_media_type_valid_schema_object() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "post": {
+                        "requestBody": {
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                            "name": {"type": "string"}
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "responses": {"201": {"description": "Created"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE"));
+    }
+
+    #[test]
+    fn test_media_type_valid_schema_boolean() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "post": {
+                        "requestBody": {
+                            "content": {
+                                "application/json": {
+                                    "schema": true
+                                }
+                            }
+                        },
+                        "responses": {"201": {"description": "Created"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE"));
+    }
+
+    #[test]
+    fn test_media_type_invalid_schema_number() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": 42
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE").unwrap();
+        assert!(issue.message.contains("number"));
     }
 }
