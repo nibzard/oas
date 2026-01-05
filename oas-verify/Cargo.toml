@@ -16,6 +16,8 @@ clap = { version = "4.4", features = ["derive"] }
 thiserror = "1.0"
 regex = "1.10"
 sha2 = "0.10"
+ureq = { version = "2.9", default-features = false, features = ["tls"] }
+url = "2.5"
 
 [dev-dependencies]
 criterion = "0.5"

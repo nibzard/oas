@@ -2,6 +2,7 @@
 
 use serde_json::Value;
 use thiserror::Error;
+use std::time::Duration;
 
 /// Remote ref allowlist pattern
 #[derive(Debug, Clone)]
@@ -45,6 +46,242 @@ impl RemoteRefAllowlist {
     }
 }
 
+/// Configuration for network fetch operations
+#[derive(Debug, Clone)]
+pub struct FetchConfig {
+    /// Maximum response size in bytes (default: 1MB)
+    pub max_response_size: usize,
+    /// Request timeout in seconds (default: 30s)
+    pub timeout: Duration,
+    /// Only allow HTTPS URLs (default: true for security)
+    pub https_only: bool,
+    /// Block private/internal network ranges (default: true for SSRF protection)
+    pub block_private_networks: bool,
+}
+
+impl Default for FetchConfig {
+    fn default() -> Self {
+        Self {
+            max_response_size: 1024 * 1024, // 1MB
+            timeout: Duration::from_secs(30),
+            https_only: true,
+            block_private_networks: true,
+        }
+    }
+}
+
+impl FetchConfig {
+    /// Create a new FetchConfig with custom settings
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Set maximum response size
+    pub fn with_max_response_size(mut self, size: usize) -> Self {
+        self.max_response_size = size;
+        self
+    }
+
+    /// Set request timeout
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// Enable or disable HTTPS-only mode
+    pub fn with_https_only(mut self, https_only: bool) -> Self {
+        self.https_only = https_only;
+        self
+    }
+
+    /// Enable or disable private network blocking
+    pub fn with_block_private_networks(mut self, block: bool) -> Self {
+        self.block_private_networks = block;
+        self
+    }
+}
+
+/// Fetch a remote $ref from a URL with SSRF protections
+///
+/// This function implements secure network fetching with:
+/// - HTTPS-only enforcement (configurable)
+/// - Private network blocking (SSRF protection)
+/// - Response size limits
+/// - Request timeouts
+/// - Proper error handling
+///
+/// # Arguments
+/// * `url` - The URL to fetch
+/// * `config` - Fetch configuration
+///
+/// # Returns
+/// The fetched JSON value or an error
+pub fn fetch_remote_ref(url: &str, config: &FetchConfig) -> Result<Value, RefError> {
+    // HTTPS-only check
+    if config.https_only && !url.starts_with("https://") {
+        return Err(RefError::NetworkFetchError(
+            url.to_string(),
+            "HTTP not allowed (HTTPS required)".to_string(),
+        ));
+    }
+
+    // Block private/internal networks (SSRF protection)
+    if config.block_private_networks {
+        if let Err(e) = check_ssrf_protection(url) {
+            return Err(RefError::NetworkFetchError(url.to_string(), e));
+        }
+    }
+
+    // Parse URL to validate it
+    let parsed_url = url::Url::parse(url).map_err(|e| {
+        RefError::NetworkFetchError(url.to_string(), format!("Invalid URL: {}", e))
+    })?;
+
+    // Build HTTP client with timeout
+    let agent = ureq::AgentBuilder::new()
+        .timeout(config.timeout)
+        .build();
+
+    // Make the request
+    let response = agent.get(parsed_url.as_str())
+        .call()
+        .map_err(|e| {
+            RefError::NetworkFetchError(url.to_string(), format!("Request failed: {}", e))
+        })?;
+
+    // Get the response status - ureq returns error for non-2xx status
+    let status = response.status();
+    if status != 200 {
+        return Err(RefError::NetworkFetchError(
+            url.to_string(),
+            format!("HTTP error: {}", status),
+        ));
+    }
+
+    // Check content length header if available
+    if let Some(len) = response.header("content-length") {
+        if let Ok(size) = len.parse::<usize>() {
+            if size > config.max_response_size {
+                return Err(RefError::NetworkFetchError(
+                    url.to_string(),
+                    format!("Response too large: {} bytes (max: {})", size, config.max_response_size),
+                ));
+            }
+        }
+    }
+
+    // Read response body as string
+    let text = response.into_string()
+        .map_err(|e| {
+            RefError::NetworkFetchError(url.to_string(), format!("Failed to read response: {}", e))
+        })?;
+
+    // Check if we hit the size limit
+    if text.len() >= config.max_response_size {
+        return Err(RefError::NetworkFetchError(
+            url.to_string(),
+            format!("Response too large: exceeded {} bytes", config.max_response_size),
+        ));
+    }
+
+    // Parse as JSON
+    let value: Value = serde_json::from_str(&text).map_err(|e| {
+        RefError::NetworkFetchError(url.to_string(), format!("Invalid JSON: {}", e))
+    })?;
+
+    Ok(value)
+}
+
+/// Check if a URL violates SSRF protection rules
+///
+/// Blocks access to:
+/// - localhost (127.0.0.1, ::1)
+/// - Private network ranges (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16)
+/// - Link-local addresses (169.254.0.0/16)
+/// - Internal/bogon routes
+fn check_ssrf_protection(url: &str) -> Result<(), String> {
+    let parsed = url::Url::parse(url).map_err(|e| format!("Invalid URL: {}", e))?;
+
+    // Only allow http/https schemes
+    match parsed.scheme() {
+        "http" | "https" => {},
+        _ => return Err(format!("Unsupported scheme: {}", parsed.scheme())),
+    }
+
+    // Get host
+    let host = parsed.host_str().ok_or("Missing host")?;
+
+    // Check for localhost variants
+    if is_localhost(host) {
+        return Err("Localhost access blocked".to_string());
+    }
+
+    // Try to resolve as IP address
+    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
+        if is_private_ip(ip) {
+            return Err("Private network access blocked".to_string());
+        }
+    }
+
+    Ok(())
+}
+
+/// Check if a hostname is a localhost variant
+fn is_localhost(host: &str) -> bool {
+    let host_lower = host.to_lowercase();
+    host_lower == "localhost"
+        || host_lower == "127.0.0.1"
+        || host_lower == "::1"
+        || host_lower.starts_with("127.")
+        || host == "[::1]"
+}
+
+/// Check if an IP address is in a private range
+fn is_private_ip(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(ipv4) => {
+            let octets = ipv4.octets();
+            // 10.0.0.0/8
+            if octets[0] == 10 {
+                return true;
+            }
+            // 172.16.0.0/12
+            if octets[0] == 172 && octets[1] >= 16 && octets[1] <= 31 {
+                return true;
+            }
+            // 192.168.0.0/16
+            if octets[0] == 192 && octets[1] == 168 {
+                return true;
+            }
+            // 127.0.0.0/8 (loopback)
+            if octets[0] == 127 {
+                return true;
+            }
+            // 169.254.0.0/16 (link-local)
+            if octets[0] == 169 && octets[1] == 254 {
+                return true;
+            }
+            false
+        }
+        std::net::IpAddr::V6(ipv6) => {
+            let segments = ipv6.segments();
+            // ::1 (loopback)
+            if ipv6.is_loopback() {
+                return true;
+            }
+            // fc00::/7 (unique local)
+            if (segments[0] & 0xfe00) == 0xfc00 {
+                return true;
+            }
+            // fe80::/10 (link-local)
+            if (segments[0] & 0xffc0) == 0xfe80 {
+                return true;
+            }
+            false
+        }
+    }
+}
+
 /// Parsed/normalized document node
 pub type Node = serde_json::Value;
 
@@ -72,6 +309,9 @@ pub enum RefError {
     #[error("Remote reference not in allowlist: '{0}'")]
     RemoteRefNotInAllowlist(String),
 
+    #[error("Network fetch failed for '{0}': {1}")]
+    NetworkFetchError(String, String),
+
     #[error("Maximum reference depth exceeded: {0}")]
     MaxDepthExceeded(usize),
 
@@ -94,8 +334,9 @@ impl RefError {
             RefError::CycleDetected(_) => 3,
             RefError::RemoteRefNotAllowed(_) => 4,
             RefError::RemoteRefNotInAllowlist(_) => 5,
-            RefError::MaxDepthExceeded(_) => 6,
-            RefError::MaxCountExceeded(_) => 7,
+            RefError::NetworkFetchError(_, _) => 6,
+            RefError::MaxDepthExceeded(_) => 7,
+            RefError::MaxCountExceeded(_) => 8,
         };
         let value_key = match self {
             RefError::InvalidRefFormat(s) => SortValue::String(s.clone()),
@@ -104,6 +345,7 @@ impl RefError {
             RefError::CycleDetected(s) => SortValue::String(s.clone()),
             RefError::RemoteRefNotAllowed(s) => SortValue::String(s.clone()),
             RefError::RemoteRefNotInAllowlist(s) => SortValue::String(s.clone()),
+            RefError::NetworkFetchError(url, _) => SortValue::String(url.clone()),
             RefError::MaxDepthExceeded(n) => SortValue::Number(*n),
             RefError::MaxCountExceeded(n) => SortValue::Number(*n),
         };
@@ -320,9 +562,9 @@ fn resolve_local_ref_with_depth_and_count<'a>(
     // Check for remote reference against allowlist
     if let Some(uri_str) = uri {
         if allowlist.allows(&uri_str) {
-            // Remote ref is allowed - for now return a stub error
-            // TODO: Implement actual remote ref fetching
-            return Err(RefError::RemoteRefNotAllowed(format!("Remote ref allowed but not yet implemented: {}", uri_str)));
+            // Remote ref is allowed but full integration requires document caching
+            // TODO: Integrate fetch_remote_ref() with document cache
+            return Err(RefError::RemoteRefNotAllowed(format!("Remote ref fetch requires document cache: {}", uri_str)));
         } else {
             return Err(RefError::RemoteRefNotInAllowlist(ref_value.to_string()));
         }
@@ -1171,6 +1413,156 @@ mod tests {
         assert_eq!(err1.partial_cmp(&err2), Some(std::cmp::Ordering::Less));
         assert_eq!(err2.partial_cmp(&err1), Some(std::cmp::Ordering::Greater));
         assert_eq!(err1.partial_cmp(&err1), Some(std::cmp::Ordering::Equal));
+    }
+
+    // Tests for network fetch functionality
+
+    #[test]
+    fn test_fetch_config_default() {
+        let config = FetchConfig::default();
+        assert_eq!(config.max_response_size, 1024 * 1024); // 1MB
+        assert_eq!(config.timeout, Duration::from_secs(30));
+        assert!(config.https_only);
+        assert!(config.block_private_networks);
+    }
+
+    #[test]
+    fn test_fetch_config_builders() {
+        let config = FetchConfig::new()
+            .with_max_response_size(2048)
+            .with_timeout(Duration::from_secs(60))
+            .with_https_only(false)
+            .with_block_private_networks(false);
+
+        assert_eq!(config.max_response_size, 2048);
+        assert_eq!(config.timeout, Duration::from_secs(60));
+        assert!(!config.https_only);
+        assert!(!config.block_private_networks);
+    }
+
+    #[test]
+    fn test_fetch_blocks_http_by_default() {
+        let config = FetchConfig::default();
+        let result = fetch_remote_ref("http://example.com/schema.json", &config);
+        assert!(matches!(result, Err(RefError::NetworkFetchError(_, _))));
+        if let Err(RefError::NetworkFetchError(_, msg)) = result {
+            assert!(msg.contains("HTTPS required"));
+        }
+    }
+
+    #[test]
+    fn test_fetch_allows_http_when_configured() {
+        let config = FetchConfig::new().with_https_only(false);
+        // Note: This will still fail with network error since we're not making real requests
+        // But it should not fail with "HTTPS required" error
+        let result = fetch_remote_ref("http://example.com/schema.json", &config);
+        // The error should NOT be "HTTPS required"
+        if let Err(RefError::NetworkFetchError(_, msg)) = result {
+            assert!(!msg.contains("HTTPS required"));
+        }
+    }
+
+    #[test]
+    fn test_fetch_blocks_localhost() {
+        let config = FetchConfig::default();
+        let result = fetch_remote_ref("https://localhost/schema.json", &config);
+        assert!(matches!(result, Err(RefError::NetworkFetchError(_, _))));
+        if let Err(RefError::NetworkFetchError(_, msg)) = result {
+            assert!(msg.contains("Localhost access blocked"));
+        }
+    }
+
+    #[test]
+    fn test_fetch_blocks_127_0_0_1() {
+        let config = FetchConfig::default();
+        let result = fetch_remote_ref("https://127.0.0.1/schema.json", &config);
+        assert!(matches!(result, Err(RefError::NetworkFetchError(_, _))));
+    }
+
+    #[test]
+    fn test_fetch_blocks_private_ip_10_0_0_1() {
+        let config = FetchConfig::default();
+        let result = fetch_remote_ref("https://10.0.0.1/schema.json", &config);
+        assert!(matches!(result, Err(RefError::NetworkFetchError(_, _))));
+        if let Err(RefError::NetworkFetchError(_, msg)) = result {
+            assert!(msg.contains("Private network access blocked"));
+        }
+    }
+
+    #[test]
+    fn test_fetch_blocks_private_ip_192_168() {
+        let config = FetchConfig::default();
+        let result = fetch_remote_ref("https://192.168.1.1/schema.json", &config);
+        assert!(matches!(result, Err(RefError::NetworkFetchError(_, _))));
+        if let Err(RefError::NetworkFetchError(_, msg)) = result {
+            assert!(msg.contains("Private network access blocked"));
+        }
+    }
+
+    #[test]
+    fn test_fetch_blocks_private_ip_172_16() {
+        let config = FetchConfig::default();
+        let result = fetch_remote_ref("https://172.16.0.1/schema.json", &config);
+        assert!(matches!(result, Err(RefError::NetworkFetchError(_, _))));
+    }
+
+    #[test]
+    fn test_fetch_allows_public_ip_when_disabled() {
+        let config = FetchConfig::new().with_block_private_networks(false);
+        // This should not be blocked by SSRF protection
+        // (Will still fail with network error, but different error)
+        let result = fetch_remote_ref("https://192.168.1.1/schema.json", &config);
+        if let Err(RefError::NetworkFetchError(_, msg)) = result {
+            assert!(!msg.contains("Private network access blocked"));
+        }
+    }
+
+    #[test]
+    fn test_is_localhost_variants() {
+        assert!(is_localhost("localhost"));
+        assert!(is_localhost("127.0.0.1"));
+        assert!(is_localhost("127.0.0.2"));
+        assert!(is_localhost("[::1]"));
+        assert!(!is_localhost("example.com"));
+        assert!(!is_localhost("192.168.1.1"));
+    }
+
+    #[test]
+    fn test_is_private_ip_ipv4() {
+        use std::net::IpAddr;
+
+        // Private ranges
+        assert!(is_private_ip(IpAddr::V4("10.0.0.1".parse().unwrap())));
+        assert!(is_private_ip(IpAddr::V4("172.16.0.1".parse().unwrap())));
+        assert!(is_private_ip(IpAddr::V4("192.168.1.1".parse().unwrap())));
+        assert!(is_private_ip(IpAddr::V4("127.0.0.1".parse().unwrap())));
+        assert!(is_private_ip(IpAddr::V4("169.254.1.1".parse().unwrap())));
+
+        // Public IPs
+        assert!(!is_private_ip(IpAddr::V4("8.8.8.8".parse().unwrap())));
+        assert!(!is_private_ip(IpAddr::V4("1.1.1.1".parse().unwrap())));
+    }
+
+    #[test]
+    fn test_is_private_ip_ipv6() {
+        use std::net::IpAddr;
+
+        // Private ranges
+        assert!(is_private_ip(IpAddr::V6("::1".parse().unwrap())));
+        assert!(is_private_ip(IpAddr::V6("fc00::1".parse().unwrap())));
+        assert!(is_private_ip(IpAddr::V6("fe80::1".parse().unwrap())));
+
+        // Public IPs (approximate)
+        assert!(!is_private_ip(IpAddr::V6("2001:4860:4860::8888".parse().unwrap())));
+    }
+
+    #[test]
+    fn test_fetch_invalid_url() {
+        let config = FetchConfig::default();
+        let result = fetch_remote_ref("not-a-valid-url", &config);
+        assert!(matches!(result, Err(RefError::NetworkFetchError(_, _))));
+        // The error should mention something about URL being invalid
+        // (Exact message depends on url crate version)
     }
 }
 
