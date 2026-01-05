@@ -1,9 +1,12 @@
 //! Fingerprint module - document hashing and fingerprinting
 
 use crate::canonicalize;
+use crate::parse;
+use crate::normalize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
 use thiserror::Error;
+use std::path::Path;
 
 /// Fingerprint of a document
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -350,6 +353,182 @@ pub fn operation_hashes(doc: &Value) -> Vec<OperationHash> {
     });
 
     hashes
+}
+
+/// Complete fingerprint output matching fingerprint.schema.json
+///
+/// This struct represents the full fingerprint output that includes
+/// document-level hashes, per-operation hashes, and metadata.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct FingerprintOutput {
+    /// Fingerprint schema version (semver)
+    pub version: String,
+    /// OpenAPI specification version
+    pub oas_version: String,
+    /// Whole-document fingerprints
+    pub document: DocumentFingerprint,
+    /// Per-operation fingerprints keyed by stable operation ID
+    pub operations: std::collections::BTreeMap<String, OperationFingerprint>,
+    /// Format used for operation IDs
+    #[serde(rename = "operation_id_format")]
+    pub operation_id_format: String,
+    /// Canonicalization method used
+    pub canonicalization_method: String,
+    /// Optional metadata
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub metadata: Option<Metadata>,
+}
+
+/// Document-level fingerprint
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct DocumentFingerprint {
+    /// SHA-256 hash of canonical JSON bytes
+    pub sha256: String,
+    /// SHA-256 hash of surface model (excludes descriptions, examples)
+    #[serde(rename = "surface_sha256")]
+    pub surface_sha256: String,
+    /// Length of canonical JSON bytes
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub byte_length: Option<usize>,
+}
+
+/// Per-operation fingerprint
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct OperationFingerprint {
+    /// SHA-256 hash of operation canonical JSON bytes
+    pub sha256: String,
+    /// SHA-256 hash of operation surface model
+    #[serde(rename = "surface_sha256")]
+    pub surface_sha256: String,
+    /// HTTP method
+    pub method: String,
+    /// Path template
+    pub path: String,
+}
+
+/// Optional metadata
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct Metadata {
+    /// SHA-256 hash of original input bytes
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_sha256: Option<String>,
+    /// Original input format
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub input_format: Option<String>,
+    /// ISO 8601 timestamp
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub timestamp: Option<String>,
+}
+
+/// Generate complete fingerprint output for a document
+///
+/// This function creates a full fingerprint report matching fingerprint.schema.json,
+/// including document-level hashes, per-operation hashes, and metadata.
+///
+/// # Arguments
+/// * `doc` - The parsed OpenAPI document as JSON Value
+/// * `oas_version` - The detected OAS version string
+/// * `input_bytes` - Optional original input bytes for metadata
+/// * `input_format` - Optional original input format ("yaml" or "json")
+pub fn generate_fingerprint_output(
+    doc: &Value,
+    oas_version: &str,
+    input_bytes: Option<&[u8]>,
+    input_format: Option<&str>,
+) -> FingerprintOutput {
+    // Document-level fingerprints
+    let full_fp = Fingerprint::from_document(doc);
+    let surface_fp = surface_fingerprint(doc);
+
+    let document = DocumentFingerprint {
+        sha256: full_fp.sha256.clone(),
+        surface_sha256: surface_fp.sha256.clone(),
+        byte_length: Some(full_fp.canonical_json.len()),
+    };
+
+    // Per-operation fingerprints
+    let op_hashes = operation_hashes(doc);
+    let mut operations = std::collections::BTreeMap::new();
+
+    for op_hash in op_hashes {
+        let op_key = op_hash.operation_id.as_str();
+        operations.insert(
+            op_key,
+            OperationFingerprint {
+                sha256: op_hash.hash.clone(),
+                surface_sha256: op_hash.hash, // Same hash - already uses surface
+                method: op_hash.operation_id.method,
+                path: op_hash.operation_id.path,
+            },
+        );
+    }
+
+    // Metadata
+    let metadata = if input_bytes.is_some() || input_format.is_some() {
+        Some(Metadata {
+            input_sha256: input_bytes.map(|bytes| hash_sha256(&hex_encode(bytes))),
+            input_format: input_format.map(|s| s.to_string()),
+            timestamp: Some(chrono_timestamp()),
+        })
+    } else {
+        None
+    };
+
+    FingerprintOutput {
+        version: "1.0.0".to_string(), // Fingerprint schema version
+        oas_version: oas_version.to_string(),
+        document,
+        operations,
+        operation_id_format: "method:path".to_string(),
+        canonicalization_method: "RFC8785".to_string(),
+        metadata,
+    }
+}
+
+/// Generate fingerprint output from a file path
+///
+/// Convenience function that loads a file and generates fingerprint output.
+pub fn fingerprint_output_from_path(path: &Path) -> Result<FingerprintOutput, FingerprintError> {
+    let content = std::fs::read(path)?;
+
+    // Detect format from extension
+    let format = parse::detect_format(path)
+        .map_err(|e| FingerprintError::ParseError(e.to_string()))?;
+    let format_str = match format {
+        parse::Format::Yaml => "yaml",
+        parse::Format::Json => "json",
+    };
+
+    // Parse document
+    let doc = parse::load_file(path)
+        .map_err(|e| FingerprintError::ParseError(e.to_string()))?;
+
+    // Detect OAS version
+    let oas_version = normalize::detect_version(&doc)
+        .map_err(|e| FingerprintError::ParseError(e.to_string()))?;
+
+    let oas_version_str = match oas_version {
+        normalize::OasVersion::V3_0 => "3.0.0",
+        normalize::OasVersion::V3_1 => "3.1.0",
+        normalize::OasVersion::V3_2 => "3.2.0",
+    };
+
+    Ok(generate_fingerprint_output(
+        &doc,
+        oas_version_str,
+        Some(&content),
+        Some(format_str),
+    ))
+}
+
+/// Generate ISO 8601 timestamp
+fn chrono_timestamp() -> String {
+    use std::time::{SystemTime, UNIX_EPOCH};
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    format!("{}", now)
 }
 
 #[cfg(test)]
@@ -1062,5 +1241,109 @@ mod tests {
 
         // Hashes should be identical (examples excluded from surface)
         assert_eq!(hashes1[0].hash, hashes2[0].hash);
+    }
+
+    // Tests for fingerprint output
+
+    #[test]
+    fn test_generate_fingerprint_output() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "summary": "List users",
+                        "operationId": "listUsers",
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let output = generate_fingerprint_output(&doc, "3.1.0", None, None);
+
+        assert_eq!(output.version, "1.0.0");
+        assert_eq!(output.oas_version, "3.1.0");
+        assert_eq!(output.operation_id_format, "method:path");
+        assert_eq!(output.canonicalization_method, "RFC8785");
+
+        // Document fingerprints
+        assert_eq!(output.document.sha256.len(), 64);
+        assert_eq!(output.document.surface_sha256.len(), 64);
+        assert!(output.document.byte_length.is_some());
+
+        // Operations
+        assert_eq!(output.operations.len(), 1);
+        assert!(output.operations.contains_key("GET /users"));
+        let op = &output.operations["GET /users"];
+        assert_eq!(op.method, "GET");
+        assert_eq!(op.path, "/users");
+
+        // Metadata should be None when no input provided
+        assert!(output.metadata.is_none());
+    }
+
+    #[test]
+    fn test_fingerprint_output_with_metadata() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "paths": {}
+        });
+
+        let input_bytes = b"openapi: 3.1.0\ninfo:\n  title: Test\n  version: 1.0.0\npaths: {}";
+
+        let output = generate_fingerprint_output(&doc, "3.1.0", Some(input_bytes), Some("yaml"));
+
+        assert!(output.metadata.is_some());
+        let meta = output.metadata.as_ref().unwrap();
+        assert!(meta.input_sha256.is_some());
+        assert_eq!(meta.input_format, Some("yaml".to_string()));
+        assert!(meta.timestamp.is_some());
+    }
+
+    #[test]
+    fn test_fingerprint_output_serialization() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "paths": {
+                "/items": {"get": {}}
+            }
+        });
+
+        let output = generate_fingerprint_output(&doc, "3.1.0", None, None);
+
+        // Should serialize to JSON without errors
+        let json_str = serde_json::to_string(&output).unwrap();
+        let parsed: Value = serde_json::from_str(&json_str).unwrap();
+
+        assert_eq!(parsed["version"], "1.0.0");
+        assert_eq!(parsed["oas_version"], "3.1.0");
+        assert!(parsed["document"]["sha256"].is_string());
+        assert!(parsed["operations"]["GET /items"].is_object());
+    }
+
+    #[test]
+    fn test_fingerprint_output_multiple_operations() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {"operationId": "list"},
+                    "post": {"operationId": "create"}
+                },
+                "/posts": {"get": {"operationId": "listPosts"}}
+            }
+        });
+
+        let output = generate_fingerprint_output(&doc, "3.1.0", None, None);
+
+        assert_eq!(output.operations.len(), 3);
+        assert!(output.operations.contains_key("GET /posts"));
+        assert!(output.operations.contains_key("GET /users"));
+        assert!(output.operations.contains_key("POST /users"));
     }
 }

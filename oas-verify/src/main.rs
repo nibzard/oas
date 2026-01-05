@@ -129,8 +129,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             Ok(())
         }
         Commands::Fingerprint { path } => {
-            println!("Fingerprinting: {}", path);
-            // TODO: Implement fingerprinting
+            let path = Path::new(&path);
+
+            // Generate fingerprint output
+            let output = oas_verify::fingerprint::fingerprint_output_from_path(path)?;
+
+            // Output as JSON
+            println!("{}", serde_json::to_string_pretty(&output)?);
+
             Ok(())
         }
         Commands::Suite { suite_path } => {
