@@ -105,6 +105,9 @@ impl RuleRegistry {
         // MediaType object rules
         self.register(Box::new(media_type_rules::InvalidSchemaType));
 
+        // Schema object rules
+        self.register(Box::new(schema_rules::DialectMismatch));
+
         // Components object rules
         self.register(Box::new(components_rules::InvalidKeyFormat));
 
@@ -956,6 +959,184 @@ mod media_type_rules {
 
     fn escape_json_pointer(segment: &str) -> String {
         segment.replace('~', "~0").replace('/', "~1")
+    }
+}
+
+// Schema object rules module
+mod schema_rules {
+    use super::{Rule, ValidationIssue, Severity};
+    use serde_json::Value;
+    use std::collections::HashSet;
+
+    pub struct DialectMismatch;
+
+    // JSON Schema dialect keyword sets
+    // Keywords that were introduced in specific drafts
+
+    // Draft 2020-12 exclusive keywords (not in Draft 7)
+    const DRAFT_2020_12_KEYWORDS: &[&str] = &[
+        "dependentSchemas",
+        "prefixItems",
+        "unevaluatedItems",
+        "unevaluatedProperties",
+        "minContains",
+        "maxContains",
+    ];
+
+    // Draft 7 keywords (not in Draft 6 or earlier)
+    const DRAFT_7_KEYWORDS: &[&str] = &[
+        "if",
+        "then",
+        "else",
+        "const",
+        "examples",
+    ];
+
+    fn get_dialect_keywords(dialect_uri: &str) -> Option<HashSet<String>> {
+        let dialect = dialect_uri.to_lowercase();
+
+        // Draft 2020-12 (default for OAS 3.1)
+        if dialect.contains("2020-12") {
+            let mut keywords = HashSet::new();
+            keywords.extend(DRAFT_2020_12_KEYWORDS.iter().map(|s| s.to_string()));
+            keywords.extend(DRAFT_7_KEYWORDS.iter().map(|s| s.to_string()));
+            // Add common keywords from earlier drafts
+            for kw in &["type", "properties", "required", "items", "additionalProperties",
+                         "allOf", "anyOf", "oneOf", "not", "enum", "format", "pattern",
+                         "minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum",
+                         "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems",
+                         "minProperties", "maxProperties", "title", "description", "default",
+                         "$ref", "$schema", "$id", "$defs", "definitions"] {
+                keywords.insert(kw.to_string());
+            }
+            return Some(keywords);
+        }
+
+        // Draft 7
+        if dialect.contains("draft-07") || dialect.contains("draft/7") {
+            let mut keywords = HashSet::new();
+            keywords.extend(DRAFT_7_KEYWORDS.iter().map(|s| s.to_string()));
+            // Add common keywords from earlier drafts
+            for kw in &["type", "properties", "required", "items", "additionalProperties",
+                         "allOf", "anyOf", "oneOf", "not", "enum", "format", "pattern",
+                         "minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum",
+                         "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems",
+                         "minProperties", "maxProperties", "title", "description", "default",
+                         "$ref", "$schema", "$id", "definitions", "dependencies"] {
+                keywords.insert(kw.to_string());
+            }
+            return Some(keywords);
+        }
+
+        // Draft 6
+        if dialect.contains("draft-06") || dialect.contains("draft/6") {
+            let mut keywords = HashSet::new();
+            for kw in &["type", "properties", "required", "items", "additionalProperties",
+                         "allOf", "anyOf", "oneOf", "not", "enum", "format", "pattern",
+                         "minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum",
+                         "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems",
+                         "minProperties", "maxProperties", "title", "description", "default",
+                         "$ref", "$schema", "$id", "definitions"] {
+                keywords.insert(kw.to_string());
+            }
+            return Some(keywords);
+        }
+
+        // Draft 4
+        if dialect.contains("draft-04") || dialect.contains("draft/4") {
+            let mut keywords = HashSet::new();
+            for kw in &["type", "properties", "required", "items", "additionalProperties",
+                         "allOf", "anyOf", "oneOf", "not", "enum", "format", "pattern",
+                         "minLength", "maxLength", "minimum", "maximum", "exclusiveMinimum",
+                         "exclusiveMaximum", "multipleOf", "minItems", "maxItems", "uniqueItems",
+                         "minProperties", "maxProperties", "title", "description", "default",
+                         "$ref", "$schema", "$id", "definitions"] {
+                keywords.insert(kw.to_string());
+            }
+            return Some(keywords);
+        }
+
+        // Unknown dialect
+        None
+    }
+
+    impl Rule for DialectMismatch {
+        fn id(&self) -> &'static str {
+            "OAS31.SCHEMA.DIALECT_MISMATCH"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            fn check_schema_dialect(
+                value: &Value,
+                pointer: &str,
+                issues: &mut Vec<ValidationIssue>,
+            ) {
+                match value {
+                    Value::Object(obj) => {
+                        // Check if this is a schema object (has $schema or looks like one)
+                        if let Some(Value::String(dialect)) = obj.get("$schema") {
+                            // Get allowed keywords for this dialect
+                            if let Some(allowed_keywords) = get_dialect_keywords(dialect) {
+                                // Find all keywords in the schema that aren't in the allowed set
+                                for key in obj.keys() {
+                                    // Skip meta keywords
+                                    if key == "$schema" || key == "$id" || key == "$ref" {
+                                        continue;
+                                    }
+
+                                    if !allowed_keywords.contains(key.as_str()) {
+                                        // Determine which dialect this keyword is from
+                                        let dialect_name = if DRAFT_2020_12_KEYWORDS.contains(&key.as_str()) {
+                                            "Draft 2020-12"
+                                        } else if DRAFT_7_KEYWORDS.contains(&key.as_str()) {
+                                            "Draft 7"
+                                        } else {
+                                            "a later draft"
+                                        };
+
+                                        issues.push(ValidationIssue::new(
+                                            "OAS31.SCHEMA.DIALECT_MISMATCH",
+                                            Severity::Warn,
+                                            pointer,
+                                            &format!("Schema declares {} but uses {} keyword '{}'",
+                                                    dialect.split('/').last().unwrap_or("unknown dialect"),
+                                                    dialect_name,
+                                                    key)
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+
+                        // Recurse into all values
+                        for (key, val) in obj {
+                            let new_pointer = if pointer == "#" {
+                                format!("#/{}", escape_json_pointer(key))
+                            } else {
+                                format!("{}/{}", pointer, escape_json_pointer(key))
+                            };
+                            check_schema_dialect(val, &new_pointer, issues);
+                        }
+                    }
+                    Value::Array(arr) => {
+                        for (idx, val) in arr.iter().enumerate() {
+                            let new_pointer = format!("{}/{}", pointer, idx);
+                            check_schema_dialect(val, &new_pointer, issues);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            fn escape_json_pointer(segment: &str) -> String {
+                segment.replace('~', "~0").replace('/', "~1")
+            }
+
+            check_schema_dialect(doc, "#", &mut issues);
+            issues
+        }
     }
 }
 
@@ -2379,6 +2560,152 @@ mod tests {
         assert!(issues.iter().any(|i| i.rule_id == "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE"));
         let issue = issues.iter().find(|i| i.rule_id == "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE").unwrap();
         assert!(issue.message.contains("number"));
+    }
+
+    // Schema rule tests
+
+    #[test]
+    fn test_schema_dialect_mismatch_draft7_with_2020_12_keyword() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "type": "object",
+                                            "properties": {"name": {"type": "string"}},
+                                            "dependentSchemas": {
+                                                "name": {"required": ["age"]}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should detect Draft 7 schema using Draft 2020-12 keyword
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.SCHEMA.DIALECT_MISMATCH"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.SCHEMA.DIALECT_MISMATCH").unwrap();
+        assert!(issue.message.contains("dependentSchemas"));
+    }
+
+    #[test]
+    fn test_schema_dialect_valid_draft7() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$schema": "http://json-schema.org/draft-07/schema#",
+                                            "type": "object",
+                                            "properties": {"name": {"type": "string"}},
+                                            "required": ["name"]
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should NOT flag - all keywords are valid for Draft 7
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.SCHEMA.DIALECT_MISMATCH"));
+    }
+
+    #[test]
+    fn test_schema_dialect_valid_default_2020_12() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$schema": "https://json-schema.org/draft/2020-12/schema",
+                                            "type": "object",
+                                            "properties": {"name": {"type": "string"}},
+                                            "dependentSchemas": {
+                                                "name": {"required": ["age"]}
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should NOT flag - dependentSchemas is valid in Draft 2020-12
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.SCHEMA.DIALECT_MISMATCH"));
+    }
+
+    #[test]
+    fn test_schema_dialect_no_explicit_declaration() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {"name": {"type": "string"}}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should NOT flag - no explicit $schema declaration, defaults to OAS 3.1 (Draft 2020-12)
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.SCHEMA.DIALECT_MISMATCH"));
     }
 
     // Components rule tests
