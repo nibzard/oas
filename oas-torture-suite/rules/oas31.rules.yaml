@@ -1,0 +1,73 @@
+# OAS 3.1 Rule Catalog
+# Rule ID format: OAS{MAJOR}{MINOR}.{AREA}.{RULE_NAME}
+# See RULE_ID_FORMAT.md for specification
+
+version: "3.1"
+last_updated: 2026-01-05
+
+rules:
+  # Structure rules
+  - id: OAS31.STRUCT.MISSING_OPENAPI
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#oas-object"
+    description: The root `openapi` field is required and must be a valid version string
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.STRUCT.MISSING_INFO
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#info-object"
+    description: The root `info` field is required
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.STRUCT.MISSING_PATHS
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#oas-object"
+    description: The root `paths` field is required
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # $ref rules
+  - id: OAS31.REF.MISSING_REF_FIELD
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#reference-object"
+    description: Reference Object must contain a $ref field
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.REF.CYCLE_DETECTED
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#ref-schema"
+    description: $ref cycles must be detected and reported
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.REF.LOCAL_NOT_FOUND
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#ref-schema"
+    description: Local $ref JSON Pointer must resolve to an existing node
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # Schema rules
+  - id: OAS31.SCHEMA.DIALECT_MISMATCH
+    oas_version: "3.1"
+    level: SHOULD
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#schema-object"
+    description: Schema dialect mismatch should be detectable and reported
+    status: active
+    tests_pass: 0
+    tests_fail: 0

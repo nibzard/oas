@@ -1,0 +1,85 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://oas-torture-suite.dev/schemas/expect.schema.json",
+  "title": "Torture Suite Test Case Expectation",
+  "description": "Expected validation outcome for a single test case",
+  "type": "object",
+  "required": ["outcome"],
+  "properties": {
+    "outcome": {
+      "type": "string",
+      "description": "Expected validation outcome",
+      "enum": ["PASS", "FAIL"]
+    },
+    "errors": {
+      "type": "array",
+      "description": "Expected errors for FAIL cases (empty for PASS)",
+      "items": {
+        "type": "object",
+        "required": ["rule_id"],
+        "properties": {
+          "rule_id": {
+            "type": "string",
+            "description": "Rule identifier per RULE_ID_FORMAT.md",
+            "pattern": "^OAS\\d+\\.[A-Z]+\\.[A-Z_]+$"
+          },
+          "json_pointer": {
+            "type": "string",
+            "description": "Expected error location (RFC 6901 JSON Pointer)",
+            "examples": ["#/info/title", "#/paths/~1users/get/parameters/0"]
+          },
+          "message_contains": {
+            "type": "string",
+            "description": "Substring that should appear in error message (optional, for loose matching)"
+          },
+          "level": {
+            "type": "string",
+            "description": "Expected severity level",
+            "enum": ["ERROR", "WARN", "INFO"],
+            "default": "ERROR"
+          }
+        }
+      }
+    },
+    "errors_exact": {
+      "type": "boolean",
+      "description": "If true, validator must emit exactly these errors (no more, no less). Default: false (at least these errors).",
+      "default": false
+    },
+    "skip_reason": {
+      "type": "string",
+      "description": "If present, test is skipped with this reason (for temporary disabling)"
+    },
+    "tags": {
+      "type": "array",
+      "description": "Additional tags for test organization (overrides/adds to tags.json)",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "if": {
+    "properties": {
+      "outcome": {
+        "const": "PASS"
+      }
+    },
+    "required": ["outcome"]
+  },
+  "then": {
+    "properties": {
+      "errors": {
+        "type": "array",
+        "maxItems": 0
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "errors": {
+        "type": "array",
+        "minItems": 1
+      }
+    }
+  }
+}

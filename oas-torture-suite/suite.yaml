@@ -1,0 +1,16 @@
+name: oas-torture-suite
+version: 0.1.0
+description: Public conformance test battery for OpenAPI documents
+
+supported_oas_versions:
+  - "3.1"
+  - "3.0"  # Future
+
+default_filters:
+  oas_version: "3.1"
+  categories: ["structure", "refs", "schema", "security", "operations"]
+
+rule_catalog:
+  - rules/oas31.rules.yaml
+
+harness_version: 0.1.0
