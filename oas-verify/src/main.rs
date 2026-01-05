@@ -4,6 +4,7 @@ use oas_verify::{
     canonicalize,
     normalize::{detect_version, OasVersion, ParseVersionError},
     parse::load_file,
+    ref_resolve::RemoteRefAllowlist,
     rules::RuleRegistry,
 };
 use std::path::Path;
@@ -35,6 +36,9 @@ enum Commands {
         /// Maximum $ref resolution count (default: unlimited)
         #[arg(long, default_value = "0")]
         max_ref_count: usize,
+        /// Allow remote $ref matching pattern (e.g., "https://example.com/**")
+        #[arg(long)]
+        allow_remote_ref: Option<String>,
     },
     /// Output canonical JSON (RFC 8785)
     Canon {
@@ -58,7 +62,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Verify { path, oas_version, format, max_ref_depth: _, max_ref_count: _ } => {
+        Commands::Verify { path, oas_version, format, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _ } => {
             let path = Path::new(&path);
 
             // Load the document

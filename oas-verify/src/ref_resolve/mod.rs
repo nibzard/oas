@@ -3,6 +3,48 @@
 use serde_json::Value;
 use thiserror::Error;
 
+/// Remote ref allowlist pattern
+#[derive(Debug, Clone)]
+pub enum RemoteRefAllowlist {
+    /// No remote refs allowed
+    None,
+    /// Allow all remote refs
+    All,
+    /// Allow refs matching a glob pattern (e.g., "https://example.com/**")
+    Pattern(String),
+}
+
+impl RemoteRefAllowlist {
+    /// Check if a remote URI is allowed by this allowlist
+    pub fn allows(&self, uri: &str) -> bool {
+        match self {
+            RemoteRefAllowlist::None => false,
+            RemoteRefAllowlist::All => true,
+            RemoteRefAllowlist::Pattern(pattern) => {
+                // Simple glob matching: ** matches any sequence, * matches any segment
+                // For now, implement basic prefix matching for common patterns
+                if pattern.ends_with("/**") {
+                    let prefix = &pattern[..pattern.len() - 3];
+                    uri.starts_with(prefix)
+                } else if pattern.contains('*') {
+                    // For patterns with * in the middle, do basic matching
+                    // Split by * and check parts
+                    let parts: Vec<&str> = pattern.split('*').collect();
+                    if parts.len() == 2 {
+                        uri.starts_with(parts[0]) && uri.ends_with(parts[1])
+                    } else {
+                        // Fallback to exact match for complex patterns
+                        uri == pattern
+                    }
+                } else {
+                    // Exact match
+                    uri == pattern
+                }
+            }
+        }
+    }
+}
+
 /// Parsed/normalized document node
 pub type Node = serde_json::Value;
 
@@ -26,6 +68,9 @@ pub enum RefError {
 
     #[error("Remote references are not allowed: '{0}'")]
     RemoteRefNotAllowed(String),
+
+    #[error("Remote reference not in allowlist: '{0}'")]
+    RemoteRefNotInAllowlist(String),
 
     #[error("Maximum reference depth exceeded: {0}")]
     MaxDepthExceeded(usize),
@@ -162,12 +207,12 @@ pub fn escape_json_pointer(s: &str) -> String {
 /// # Returns
 /// A reference to the resolved value, or an error if the reference is invalid
 pub fn resolve_local_ref<'a>(doc: &'a Value, ref_value: &str) -> Result<&'a Value, RefError> {
-    resolve_local_ref_with_bounds(doc, ref_value, &mut Vec::new(), usize::MAX, usize::MAX)
+    resolve_local_ref_with_bounds(doc, ref_value, &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::None)
 }
 
 /// Resolve a local $ref with bounds checking
 ///
-/// This function resolves a $ref with cycle detection, depth limits, and count limits.
+/// This function resolves a $ref with cycle detection, depth limits, count limits, and allowlist checking.
 ///
 /// # Arguments
 /// * `doc` - The root document to resolve against
@@ -175,14 +220,16 @@ pub fn resolve_local_ref<'a>(doc: &'a Value, ref_value: &str) -> Result<&'a Valu
 /// * `path` - The current resolution path (for cycle detection)
 /// * `max_depth` - Maximum resolution depth (to prevent deep chains)
 /// * `max_count` - Maximum total number of $ref resolutions (to prevent excessive traversal)
+/// * `allowlist` - Remote ref allowlist (for allowing specific remote refs)
 pub fn resolve_local_ref_with_bounds<'a>(
     doc: &'a Value,
     ref_value: &str,
     path: &mut Vec<String>,
     max_depth: usize,
     max_count: usize,
+    allowlist: &RemoteRefAllowlist,
 ) -> Result<&'a Value, RefError> {
-    resolve_local_ref_with_depth_and_count(doc, ref_value, path, 0, max_depth, 0, max_count)
+    resolve_local_ref_with_depth_and_count(doc, ref_value, path, 0, max_depth, 0, max_count, allowlist)
 }
 
 /// Internal resolution function with depth and count tracking
@@ -195,6 +242,7 @@ pub fn resolve_local_ref_with_bounds<'a>(
 /// * `max_depth` - Maximum allowed depth (0 means no nested refs allowed)
 /// * `current_count` - Current number of $ref resolutions performed
 /// * `max_count` - Maximum total number of $ref resolutions allowed
+/// * `allowlist` - Remote ref allowlist
 fn resolve_local_ref_with_depth_and_count<'a>(
     doc: &'a Value,
     ref_value: &str,
@@ -203,13 +251,20 @@ fn resolve_local_ref_with_depth_and_count<'a>(
     max_depth: usize,
     current_count: usize,
     max_count: usize,
+    allowlist: &RemoteRefAllowlist,
 ) -> Result<&'a Value, RefError> {
     // Parse the $ref value
-    let (_uri, fragment) = parse_ref(ref_value)?;
+    let (uri, fragment) = parse_ref(ref_value)?;
 
-    // Check for remote reference (not supported)
-    if _uri.is_some() {
-        return Err(RefError::RemoteRefNotAllowed(ref_value.to_string()));
+    // Check for remote reference against allowlist
+    if let Some(uri_str) = uri {
+        if allowlist.allows(&uri_str) {
+            // Remote ref is allowed - for now return a stub error
+            // TODO: Implement actual remote ref fetching
+            return Err(RefError::RemoteRefNotAllowed(format!("Remote ref allowed but not yet implemented: {}", uri_str)));
+        } else {
+            return Err(RefError::RemoteRefNotInAllowlist(ref_value.to_string()));
+        }
     }
 
     // Get the JSON Pointer fragment
@@ -260,6 +315,7 @@ fn resolve_local_ref_with_depth_and_count<'a>(
                 max_depth,
                 next_count,
                 max_count,
+                allowlist,
             )?;
             // Pop the current path after successful nested resolution
             path.pop();
@@ -444,7 +500,8 @@ mod tests {
     fn test_resolve_local_ref_remote_rejected() {
         let doc = json!({});
         let result = resolve_local_ref(&doc, "https://example.com/schema.yaml");
-        assert!(matches!(result, Err(RefError::RemoteRefNotAllowed(_))));
+        // Remote refs are not in allowlist by default
+        assert!(matches!(result, Err(RefError::RemoteRefNotInAllowlist(_))));
     }
 
     #[test]
@@ -653,7 +710,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0, usize::MAX);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0, usize::MAX, &RemoteRefAllowlist::None);
         // Depth 0 means we can lookup A, but can't follow nested $ref to B
         assert!(matches!(result, Err(RefError::MaxDepthExceeded(0))));
     }
@@ -669,7 +726,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 1, usize::MAX);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 1, usize::MAX, &RemoteRefAllowlist::None);
         // Depth 1 allows A -> B (depth 1), but not B -> C (would be depth 2)
         assert!(matches!(result, Err(RefError::MaxDepthExceeded(1))));
     }
@@ -686,7 +743,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 3, usize::MAX).unwrap();
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 3, usize::MAX, &RemoteRefAllowlist::None).unwrap();
         assert_eq!(result["type"], "string");
     }
 
@@ -719,7 +776,7 @@ mod tests {
         });
 
         // With depth limit 2, we should hit depth limit before cycle
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 2, usize::MAX);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 2, usize::MAX, &RemoteRefAllowlist::None);
         assert!(matches!(result, Err(RefError::MaxDepthExceeded(2))));
     }
 
@@ -732,7 +789,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0, usize::MAX).unwrap();
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0, usize::MAX, &RemoteRefAllowlist::None).unwrap();
         assert_eq!(result["type"], "string");
     }
 
@@ -745,7 +802,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0, usize::MAX);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 0, usize::MAX, &RemoteRefAllowlist::None);
         if let Err(RefError::MaxDepthExceeded(depth)) = result {
             assert_eq!(depth, 0);
         } else {
@@ -765,7 +822,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 0);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 0, &RemoteRefAllowlist::None);
         // Count 0 means we can't resolve any $refs at all
         assert!(matches!(result, Err(RefError::MaxCountExceeded(0))));
     }
@@ -781,7 +838,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 1);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 1, &RemoteRefAllowlist::None);
         // Count 1 allows A -> B (1 resolution), but not B -> C (would be 2)
         assert!(matches!(result, Err(RefError::MaxCountExceeded(1))));
     }
@@ -798,7 +855,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 3).unwrap();
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 3, &RemoteRefAllowlist::None).unwrap();
         assert_eq!(result["type"], "string");
     }
 
@@ -831,7 +888,7 @@ mod tests {
         });
 
         // With count limit 2, we should hit count limit before cycle
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 2);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 2, &RemoteRefAllowlist::None);
         assert!(matches!(result, Err(RefError::MaxCountExceeded(2))));
     }
 
@@ -844,7 +901,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 0).unwrap();
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 0, &RemoteRefAllowlist::None).unwrap();
         assert_eq!(result["type"], "string");
     }
 
@@ -857,7 +914,7 @@ mod tests {
             }
         });
 
-        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 0);
+        let result = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 0, &RemoteRefAllowlist::None);
         if let Err(RefError::MaxCountExceeded(count)) = result {
             assert_eq!(count, 0);
         } else {
@@ -877,15 +934,114 @@ mod tests {
         });
 
         // Depth limit should trigger first
-        let result1 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 1, usize::MAX);
+        let result1 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 1, usize::MAX, &RemoteRefAllowlist::None);
         assert!(matches!(result1, Err(RefError::MaxDepthExceeded(1))));
 
         // Count limit should trigger first
-        let result2 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 1);
+        let result2 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, 1, &RemoteRefAllowlist::None);
         assert!(matches!(result2, Err(RefError::MaxCountExceeded(1))));
 
         // Both limits should be sufficient
-        let result3 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 5, 5).unwrap();
+        let result3 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), 5, 5, &RemoteRefAllowlist::None).unwrap();
+        assert_eq!(result3["type"], "string");
+    }
+
+    // Tests for remote ref allowlist
+
+    #[test]
+    fn test_allowlist_none_blocks_all_remotes() {
+        // Default allowlist (None) should block all remote refs
+        let doc = json!({
+            "$defs": {
+                "A": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "https://example.com/schema.json", &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::None);
+        assert!(matches!(result, Err(RefError::RemoteRefNotInAllowlist(_))));
+    }
+
+    #[test]
+    fn test_allowlist_all_allows_any_remote() {
+        // All allowlist should allow any remote ref (but return not implemented error)
+        let doc = json!({
+            "$defs": {
+                "A": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "https://example.com/schema.json", &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::All);
+        assert!(matches!(result, Err(RefError::RemoteRefNotAllowed(_))));
+    }
+
+    #[test]
+    fn test_allowlist_pattern_prefix_match() {
+        // Pattern allowlist with ** should match prefix
+        let doc = json!({
+            "$defs": {
+                "A": {"type": "string"}
+            }
+        });
+
+        // Should allow
+        let result1 = resolve_local_ref_with_bounds(&doc, "https://example.com/schema.json", &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::Pattern("https://example.com/**".to_string()));
+        assert!(matches!(result1, Err(RefError::RemoteRefNotAllowed(_))));
+
+        // Should not allow different domain
+        let result2 = resolve_local_ref_with_bounds(&doc, "https://other.com/schema.json", &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::Pattern("https://example.com/**".to_string()));
+        assert!(matches!(result2, Err(RefError::RemoteRefNotInAllowlist(_))));
+    }
+
+    #[test]
+    fn test_allowlist_pattern_exact_match() {
+        // Pattern allowlist without wildcards should require exact match
+        let doc = json!({
+            "$defs": {
+                "A": {"type": "string"}
+            }
+        });
+
+        // Exact match should be allowed
+        let result1 = resolve_local_ref_with_bounds(&doc, "https://example.com/schema.json", &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::Pattern("https://example.com/schema.json".to_string()));
+        assert!(matches!(result1, Err(RefError::RemoteRefNotAllowed(_))));
+
+        // Different path should not be allowed
+        let result2 = resolve_local_ref_with_bounds(&doc, "https://example.com/other.json", &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::Pattern("https://example.com/schema.json".to_string()));
+        assert!(matches!(result2, Err(RefError::RemoteRefNotInAllowlist(_))));
+    }
+
+    #[test]
+    fn test_allowlist_pattern_wildcard_middle() {
+        // Pattern with * in the middle should match prefix and suffix
+        let doc = json!({
+            "$defs": {
+                "A": {"type": "string"}
+            }
+        });
+
+        let result = resolve_local_ref_with_bounds(&doc, "https://example.com/v1/schema.json", &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::Pattern("https://example.com/*.json".to_string()));
+        assert!(matches!(result, Err(RefError::RemoteRefNotAllowed(_))));
+    }
+
+    #[test]
+    fn test_local_refs_work_with_any_allowlist() {
+        // Local refs should work regardless of allowlist setting
+        let doc = json!({
+            "$defs": {
+                "A": {"type": "string"}
+            }
+        });
+
+        // Local refs should work with None allowlist
+        let result1 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::None).unwrap();
+        assert_eq!(result1["type"], "string");
+
+        // Local refs should work with All allowlist
+        let result2 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::All).unwrap();
+        assert_eq!(result2["type"], "string");
+
+        // Local refs should work with Pattern allowlist
+        let result3 = resolve_local_ref_with_bounds(&doc, "#/$defs/A", &mut Vec::new(), usize::MAX, usize::MAX, &RemoteRefAllowlist::Pattern("https://example.com/**".to_string())).unwrap();
         assert_eq!(result3["type"], "string");
     }
 }
