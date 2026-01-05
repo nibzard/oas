@@ -320,8 +320,8 @@ Milestone: 65/100 test cases created (40 baseline + 25 new 2026-01-05). 35 remai
 9C) Nightly leaderboards
 	•	[E6] ~~Add nightly workflow that runs Torture Suite full set and commits reports/nightly/summary.json.~~ [ci-ops, suite-harness] [COMPLETED 2026-01-06]
 	•	[E6] Add nightly workflow that runs performance benchmark (suite + pinned sample) and writes reports/nightly/perf.json. [ci-ops, validator-core] [COMPLETED 2026-01-06]
-	•	[E6] [IN_PROGRESS] Add nightly workflow that runs corpus benchmark on pinned APIs.guru snapshot sample and writes reports/nightly/corpus.json. [ci-ops, suite-harness]
-	•	[E6] Update README badges/graphs from nightly outputs (static markdown table or shields). [ci-ops]
+	•	[E6] Add nightly workflow that runs corpus benchmark on pinned APIs.guru snapshot sample and writes reports/nightly/corpus.json. [ci-ops, suite-harness] [COMPLETED 2026-01-06: Created scripts/fetch-corpus-samples.sh, normalize-corpus.sh, corpus-benchmark.sh. Added corpus job to .github/workflows/nightly.yml. Corpus downloads 100 specs from APIs.guru, normalizes/deduplicates, runs oas-verify, generates reports/nightly/corpus.json with error frequencies. Documentation in corpus/README.md and scripts/README.md. Commit: 262eb18]
+	•	[E6] [IN_PROGRESS] Update README badges/graphs from nightly outputs (static markdown table or shields). [ci-ops]
 
 9D) GitHub Action (user-facing)
 	•	[E6] Create oas-verify-action repo (or folder) that wraps oas-verify verify. [ci-ops]
