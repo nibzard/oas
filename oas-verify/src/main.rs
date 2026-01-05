@@ -7,6 +7,7 @@ use oas_verify::{
     ref_resolve::RemoteRefAllowlist,
     rules::{RuleRegistry, Severity, ValidationIssue},
 };
+use serde::{Deserialize, Serialize};
 use std::path::Path;
 use std::process::Command;
 
@@ -60,6 +61,23 @@ enum Commands {
         #[arg(long)]
         suite_path: String,
     },
+}
+
+/// Suite JSON output format (matches harness ValidationResult)
+#[derive(Debug, Serialize, Deserialize)]
+struct SuiteResult {
+    /// Whether validation passed (no ERROR level issues)
+    passed: bool,
+    /// List of validation errors
+    errors: Vec<SuiteError>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct SuiteError {
+    rule_id: String,
+    level: String,
+    json_pointer: String,
+    message: String,
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -123,6 +141,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             // Output results
             if format == "json" {
                 println!("{}", serde_json::to_string_pretty(&issues)?);
+            } else if format == "suite-json" {
+                // Suite format: {passed: bool, errors: [...]}
+                let passed = !issues.iter().any(|i| i.level == Severity::Error);
+                let errors: Vec<SuiteError> = issues.iter().map(|i| SuiteError {
+                    rule_id: i.rule_id.clone(),
+                    level: format!("{}", i.level),
+                    json_pointer: i.json_pointer.clone(),
+                    message: i.message.clone(),
+                }).collect();
+                let result = SuiteResult { passed, errors };
+                println!("{}", serde_json::to_string(&result)?);
             } else {
                 // Text format
                 if issues.is_empty() {

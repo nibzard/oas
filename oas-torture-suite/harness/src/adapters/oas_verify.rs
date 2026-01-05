@@ -34,12 +34,12 @@ impl OasVerifyAdapter {
 
 impl ValidatorAdapter for OasVerifyAdapter {
     fn validate(&self, openapi_path: &Path) -> Result<ValidationResult, AdapterError> {
-        // Build command: oas-verify verify openapi.yaml --format json
+        // Build command: oas-verify verify openapi.yaml --format suite-json
         let mut cmd = Command::new(&self.binary_path);
         cmd.arg("verify")
             .arg(openapi_path)
             .arg("--format")
-            .arg("json");
+            .arg("suite-json");
 
         for arg in &self.extra_args {
             cmd.arg(arg);
@@ -50,47 +50,17 @@ impl ValidatorAdapter for OasVerifyAdapter {
                 format!("Failed to run {}: {}", self.binary_path, e)
             ))?;
 
-        // Parse JSON from stdout
+        // Parse JSON from stdout - now directly in harness ValidationResult format
         let stdout = String::from_utf8_lossy(&output.stdout);
-        let report: OasVerifyReport = serde_json::from_str(&stdout)
+        let result: ValidationResult = serde_json::from_str(&stdout)
             .map_err(|e| AdapterError::ParseError(
                 format!("Failed to parse report JSON: {}", e)
             ))?;
 
-        Ok(report_to_validation_result(report))
+        Ok(result)
     }
 
     fn name(&self) -> &str {
         "oas-verify"
-    }
-}
-
-/// oas-verify report JSON structure (array of ValidationIssue)
-#[derive(Debug, serde::Deserialize)]
-struct OasVerifyReport {
-    #[serde(default)]
-    issues: Vec<OasVerifyError>,
-}
-
-#[derive(Debug, serde::Deserialize)]
-struct OasVerifyError {
-    rule_id: String,
-    level: String,
-    json_pointer: String,
-    message: String,
-}
-
-fn report_to_validation_result(report: OasVerifyReport) -> ValidationResult {
-    // Determine if validation passed (no ERROR level issues)
-    let passed = !report.issues.iter().any(|e| e.level == "ERROR");
-
-    ValidationResult {
-        passed,
-        errors: report.issues.into_iter().map(|err| ValidationError {
-            rule_id: err.rule_id,
-            level: err.level,
-            json_pointer: err.json_pointer,
-            message: err.message,
-        }).collect(),
     }
 }
