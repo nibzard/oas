@@ -1,0 +1,21 @@
+[package]
+name = "oas-torture-harness"
+version = "0.1.0"
+edition = "2021"
+authors = ["OAS Torture Suite Contributors"]
+description = "Test harness for OpenAPI Torture Suite"
+license = "Apache-2.0"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "1.0"
+clap = { version = "4.4", features = ["derive"] }
+walkdir = "2.4"
+
+[dev-dependencies]
+tempfile = "3.8"
+
+[[bin]]
+name = "harness"
+path = "src/main.rs"

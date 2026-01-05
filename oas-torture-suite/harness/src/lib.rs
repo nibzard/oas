@@ -1,0 +1,158 @@
+//! Torture Suite Harness Library
+//!
+//! Discovers test cases and runs validators against them.
+
+use std::path::{Path, PathBuf};
+use std::fs;
+use serde::{Deserialize, Serialize};
+
+/// A test case directory containing openapi.yaml, expect.json, rationale.md, tags.json
+#[derive(Debug, Clone)]
+pub struct TestCase {
+    pub path: PathBuf,
+    pub id: String,
+}
+
+/// Test case expectation from expect.json
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct Expectation {
+    pub outcome: String,
+    pub errors: Vec<ExpectedError>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct ExpectedError {
+    pub rule_id: String,
+    pub level: String,
+    pub json_pointer: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message_contains: Option<String>,
+}
+
+/// Discover all test cases under a directory
+pub fn discover_test_cases(root: &Path) -> Result<Vec<TestCase>, DiscoveryError> {
+    let mut cases = Vec::new();
+
+    fn visit_dir(dir: &Path, cases: &mut Vec<TestCase>) -> Result<(), DiscoveryError> {
+        let entries = fs::read_dir(dir)
+            .map_err(|e| DiscoveryError::IoError(dir.to_path_buf(), e))?;
+
+        for entry in entries {
+            let entry = entry.map_err(|e| DiscoveryError::IoError(dir.to_path_buf(), e))?;
+            let path = entry.path();
+
+            if path.is_dir() {
+                // Check if this is a test case directory
+                if is_test_case_dir(&path) {
+                    let id = path
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("unknown")
+                        .to_string();
+
+                    cases.push(TestCase {
+                        path: path.clone(),
+                        id,
+                    });
+                } else {
+                    // Recurse into subdirectories
+                    visit_dir(&path, cases)?;
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    visit_dir(root, &mut cases)?;
+
+    // Sort for determinism
+    cases.sort_by(|a, b| a.path.cmp(&b.path));
+
+    Ok(cases)
+}
+
+/// Check if a directory contains all required test case files
+fn is_test_case_dir(path: &Path) -> bool {
+    let required = ["openapi.yaml", "openapi.json", "expect.json", "rationale.md", "tags.json"];
+
+    // Must have at least one of openapi.yaml or openapi.json
+    let has_openapi = path.join("openapi.yaml").exists()
+        || path.join("openapi.json").exists();
+
+    if !has_openapi {
+        return false;
+    }
+
+    // Must have all other required files
+    for file in &required[2..] {
+        if !path.join(file).exists() {
+            return false;
+        }
+    }
+
+    true
+}
+
+/// Load expect.json from a test case directory
+pub fn load_expectation(test_case: &TestCase) -> Result<Expectation, LoadError> {
+    let expect_path = test_case.path.join("expect.json");
+
+    let content = fs::read_to_string(&expect_path)
+        .map_err(|e| LoadError::ReadError(expect_path.clone(), e))?;
+
+    let expect: Expectation = serde_json::from_str(&content)
+        .map_err(|e| LoadError::ParseError(expect_path.clone(), e))?;
+
+    Ok(expect)
+}
+
+/// Load tags.json from a test case directory
+pub fn load_tags(test_case: &TestCase) -> Result<Tags, LoadError> {
+    let tags_path = test_case.path.join("tags.json");
+
+    let content = fs::read_to_string(&tags_path)
+        .map_err(|e| LoadError::ReadError(tags_path.clone(), e))?;
+
+    let tags: Tags = serde_json::from_str(&content)
+        .map_err(|e| LoadError::ParseError(tags_path.clone(), e))?;
+
+    Ok(tags)
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct Tags {
+    pub rules: Vec<String>,
+    pub oas_version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    #[serde(default)]
+    pub tags: Vec<String>,
+}
+
+/// Errors during test case discovery
+#[derive(Debug, thiserror::Error)]
+pub enum DiscoveryError {
+    #[error("IO error accessing {0:?}: {1}")]
+    IoError(PathBuf, #[source] std::io::Error),
+}
+
+/// Errors during file loading
+#[derive(Debug, thiserror::Error)]
+pub enum LoadError {
+    #[error("Read error from {0:?}: {1}")]
+    ReadError(PathBuf, #[source] std::io::Error),
+
+    #[error("Parse error in {0:?}: {1}")]
+    ParseError(PathBuf, #[source] serde_json::Error),
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_is_test_case_dir() {
+        // This would require test fixtures
+    }
+}
