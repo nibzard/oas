@@ -1,0 +1,65 @@
+name: 'Validate OpenAPI Specification'
+description: 'Validates an OpenAPI specification using oas-verify'
+inputs:
+  spec-path:
+    description: 'Path to the OpenAPI specification file (YAML or JSON)'
+    required: true
+    default: 'openapi.yaml'
+  oas-version:
+    description: 'OAS version to validate against (auto, 3.0, 3.1, 3.2)'
+    required: false
+    default: 'auto'
+  format:
+    description: 'Output format (text, json, suite-json)'
+    required: false
+    default: 'text'
+  strict:
+    description: 'Treat warnings as errors'
+    required: false
+    default: 'false'
+  fail-on-error:
+    description: 'Fail the action if validation errors are found'
+    required: false
+    default: 'true'
+
+runs:
+  using: 'composite'
+  steps:
+    - name: Setup Rust
+      shell: bash
+      run: |
+        if ! command -v cargo &> /dev/null; then
+          echo "Installing Rust toolchain..."
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable --profile minimal
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+        fi
+
+    - name: Build oas-verify
+      shell: bash
+      run: |
+        cd "${{ github.action_path }}"
+        if [ ! -f "target/release/oas-verify" ]; then
+          echo "Building oas-verify..."
+          cargo build --release
+        fi
+
+    - name: Run validation
+      shell: bash
+      run: |
+        cd "${{ github.action_path }}"
+
+        ARGS="verify ${{ inputs.spec-path }} \
+               --oas-version ${{ inputs.oas-version }} \
+               --format ${{ inputs.format }}"
+
+        if [ "${{ inputs.strict }}" = "true" ]; then
+          ARGS="$ARGS --strict"
+        fi
+
+        ./target/release/oas-verify $ARGS
+        EXIT_CODE=$?
+
+        if [ $EXIT_CODE -ne 0 ] && [ "${{ inputs.fail-on-error }}" = "true" ]; then
+          echo "::error::Validation failed with exit code $EXIT_CODE"
+          exit $EXIT_CODE
+        fi
