@@ -117,7 +117,6 @@ Suggested owners (rename to your team):
 
 
 
-
 4) Torture Suite test cases (E2 and E3, split by category)
 
 Rule of work: For every "active" rule, create one PASS and one FAIL test case directory.
@@ -166,21 +165,22 @@ This is how we hit 100+ tests quickly without overlap.
 	•	[E3] Create PASS case where $ref is the only field in Reference Object. [test-case-gen]
 	•	[E3] Create FAIL case that attempts remote $ref fetch (expected tool-policy failure code). [test-case-gen]
 	•	[E3] Create PASS case with all $ref local-only (no network needed). [test-case-gen]
-	•	[E3] Create PASS case for Components subsections being objects. [test-case-gen]
+	•	[E3] ~~Create PASS case for Components subsections being objects.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/08-components/valid-components-objects/ with openapi.yaml (all 9 standard subsections properly defined as objects), expect.json (PASS), tags.json (category: components, rules: OAS31.COMPONENTS.INVALID_KEY_FORMAT), and rationale.md documenting spec reference to OAS 3.1 §4.8.16.]
 	•	[E3] Create FAIL case where components.schemas is not an object (if active rule). [test-case-gen]
 	•	[E3] ~~Create FAIL case for components with invalid key format.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/08-components/components-invalid-key/ with openapi.yaml (schema key "Invalid Schema" containing space character), expect.json (FAIL with OAS31.COMPONENTS.INVALID_KEY_FORMAT), tags.json (category: components, tags: components-object, key-format, validation), and rationale.md documenting spec reference to OAS 3.1 §4.8.16.]
 	•	[E3] Create FAIL case for Schema dialect mismatch signal (tool rule) using a representative snippet. [test-case-gen]
 	•	[E3] Create PASS case for Schema dialect "default" path (tool rule). [test-case-gen]
 
 4D) Security scheme cases (E3)
-	•	[E3] Create PASS case for apiKey security scheme with required fields. [test-case-gen]
-	•	[E3] Create FAIL case for apiKey security scheme missing required field. [test-case-gen]
-	•	[E3] Create PASS case for http security scheme with required fields. [test-case-gen]
+	•	[E3] ~~Create PASS case for apiKey security scheme with required fields.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/09-security-schemes/valid-apikey/ with openapi.yaml (apiKey scheme with type: apiKey, name: X-API-Key, in: header), expect.json (PASS), tags.json (category: security-schemes, rules: OAS31.SEC.APIKEY_MISSING_NAME, OAS31.SEC.APIKEY_MISSING_IN), and rationale.md documenting spec reference to OAS 3.1 §4.8.18.]
+	•	[E3] ~~Create FAIL case for apiKey security scheme missing required field.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/09-security-schemes/apikey-missing-name/ with openapi.yaml (apiKey scheme with type: apiKey and in: header but missing required name field), expect.json (FAIL with OAS31.SEC.APIKEY_MISSING_NAME), tags.json (category: security-schemes), and rationale.md documenting spec reference to OAS 3.1 §4.8.18.]
+	•	[E3] ~~Create PASS case for http security scheme with required fields.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/09-security-schemes/valid-http/ with openapi.yaml (HTTP schemes with bearer and basic auth, both with scheme field), expect.json (PASS), tags.json (category: security-schemes, rules: OAS31.SEC.HTTP_SCHEME_REQUIRED), and rationale.md documenting spec reference to OAS 3.1 §4.8.18.]
 	•	[E3] ~~Create FAIL case for http security scheme missing required field.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/09-security-schemes/http-bearer-no-scheme/ and http-no-scheme/ with openapi.yaml (HTTP and HTTP bearer security schemes missing required 'scheme' field), expect.json (FAIL with OAS31.SEC.HTTP_SCHEME_REQUIRED), tags.json (category: security-schemes, tags: security-scheme-object, http, required-fields, scheme), and rationale.md documenting spec reference to OAS 3.1 §4.8.18.]
-	•	[E3] Create PASS case for oauth2 security scheme with required fields. [test-case-gen]
+	•	[E3] ~~Create PASS case for oauth2 security scheme with required fields.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/09-security-schemes/valid-oauth2/ with openapi.yaml (OAuth2 security scheme with type: oauth2 and all required fields including flows with implicit and authorizationCode flows), expect.json (PASS with no errors), tags.json (category: security-schemes, rules: OAS31.SEC.OAUTH_FLOWS_REQUIRED, tags: security-scheme-object, oauth2, required-fields, flows, positive), and rationale.md documenting spec reference to OAS 3.1 §4.8.18 (Security Scheme Object) and §4.8.19 (OAuth Flows Object).]
 	•	[E3] ~~Create FAIL case for oauth2 security scheme missing required field.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/09-security-schemes/oauth2-no-flows/ with openapi.yaml (OAuth2 security scheme missing required 'flows' field), expect.json (FAIL with OAS31.SEC.OAUTH_FLOWS_REQUIRED), tags.json (category: security-schemes, tags: security-scheme-object, oauth2, required-fields, flows), and rationale.md documenting spec reference to OAS 3.1 §4.8.18.]
-	•	[E3] Create PASS case for openIdConnect security scheme with required fields. [test-case-gen]
-	•	[E3] Create FAIL case for openIdConnect security scheme missing required field. [test-case-gen]
+	•	[E3] ~~Create PASS case for openIdConnect security scheme with required fields.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/09-security-schemes/valid-openid-connect/ with openapi.yaml (OpenID Connect security scheme with type: openIdConnect and required openIdConnectUrl field), expect.json (PASS with no errors), tags.json (category: security-schemes, rules: OAS31.SEC.OPENID_CONNECT_URL_REQUIRED, tags: security-scheme-object, openid-connect, required-fields, openIdConnectUrl, positive), and rationale.md documenting spec reference to OAS 3.1 §4.8.18.]
+	•	[E3] ~~Create FAIL case for openIdConnect security scheme missing required field.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/09-security-schemes/openid-connect-missing-url/ with openapi.yaml (OpenID Connect security scheme with type: openIdConnect but missing required openIdConnectUrl field), expect.json (FAIL with OAS31.SEC.OPENID_URL_REQUIRED), tags.json (category: security-schemes, rules: OAS31.SEC.OPENID_URL_REQUIRED, tags: security-scheme-object, openid-connect, required-fields, openIdConnectUrl, negative), and rationale.md documenting spec reference to OAS 3.1 §4.8.18.]
+
 
 
 
