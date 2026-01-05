@@ -43,6 +43,25 @@ rules:
     tests_pass: 0
     tests_fail: 0
 
+  # Info Object rules
+  - id: OAS31.INFO.MISSING_TITLE
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#info-object"
+    description: The Info Object `title` field is REQUIRED and MUST be a non-empty string
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.INFO.MISSING_VERSION
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#info-object"
+    description: The Info Object `version` field is REQUIRED and MUST be a non-empty string
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
   # $ref rules
   - id: OAS31.REF.MISSING_REF_FIELD
     oas_version: "3.1"
