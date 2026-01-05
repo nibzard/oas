@@ -6,6 +6,8 @@ use std::path::{Path, PathBuf};
 use std::fs;
 use serde::{Deserialize, Serialize};
 
+pub mod adapters;
+
 /// A test case directory containing openapi.yaml, expect.json, rationale.md, tags.json
 #[derive(Debug, Clone)]
 pub struct TestCase {
@@ -180,6 +182,53 @@ pub struct SummaryReport {
     pub summary: Summary,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub results: Vec<TestResult>,
+}
+
+/// Failure details for a single test case
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TestFailure {
+    pub case_id: String,
+    pub path: PathBuf,
+    pub expected_outcome: String,
+    pub observed_outcome: String,
+    pub mismatch_type: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expected_errors: Option<Vec<ExpectedError>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub observed_errors: Option<Vec<ObservedError>>,
+}
+
+/// Observed error from validator
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ObservedError {
+    pub rule_id: String,
+    pub level: String,
+    pub json_pointer: String,
+    pub message: String,
+}
+
+/// Failures report for all failing test cases
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FailuresReport {
+    pub suite_version: String,
+    pub suite_name: String,
+    pub validator_name: String,
+    pub total_failures: usize,
+    pub failures: Vec<TestFailure>,
+}
+
+/// Write failures.json report
+pub fn write_failures_report(
+    output_path: &Path,
+    report: &FailuresReport,
+) -> Result<(), WriteError> {
+    let content = serde_json::to_string_pretty(report)
+        .map_err(|e| WriteError::SerializeError(output_path.to_path_buf(), e))?;
+
+    fs::write(output_path, content)
+        .map_err(|e| WriteError::WriteError(output_path.to_path_buf(), e))?;
+
+    Ok(())
 }
 
 /// Write summary.json report

@@ -1,5 +1,7 @@
 use clap::{Parser, Subcommand};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use oas_torture_harness::adapters::OasVerifyAdapter;
+use oas_torture_harness::adapters::validator::ValidatorAdapter;
 
 #[derive(Parser)]
 #[command(name = "harness")]
@@ -33,6 +35,14 @@ enum Commands {
         /// Output file for summary.json (default: reports/summary.json)
         #[arg(long, default_value = "reports/summary.json")]
         output: PathBuf,
+
+        /// Output file for failures.json (default: reports/failures.json)
+        #[arg(long, default_value = "reports/failures.json")]
+        failures: PathBuf,
+
+        /// Path to oas-verify binary (default: oas-verify)
+        #[arg(long, default_value = "oas-verify")]
+        validator: String,
     },
     /// Discover test cases without running
     Discover {
@@ -59,7 +69,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             Ok(())
         }
-        Commands::Run { root, oas, category, rule: _, output } => {
+        Commands::Run { root, oas, category, rule: _, output, failures, validator: _ } => {
             let mut cases = oas_torture_harness::discover_test_cases(&root)?;
 
             // Apply filters
@@ -73,7 +83,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             println!("Running {} test cases...", cases.len());
 
+            // Create validator adapter
+            let validator_adapter = OasVerifyAdapter::default_path();
+
             let mut results = Vec::new();
+            let mut test_failures = Vec::new();
             let mut pass_count = 0;
             let mut fail_count = 0;
             let mut skipped_count = 0;
@@ -91,25 +105,69 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                     }
                 };
 
-                // TODO: Run validator and compare
-                // For now, assume all pass
-                let passed = true;
+                // Find OpenAPI file
+                let openapi_path = case.path.join("openapi.yaml");
+                let openapi_path = if openapi_path.exists() {
+                    openapi_path
+                } else {
+                    case.path.join("openapi.json")
+                };
+
+                // Run validator
+                let result = validator_adapter.validate(&openapi_path);
+                let (passed, validator_errors) = match result {
+                    Ok(r) => (r.passed, Some(r.errors)),
+                    Err(e) => {
+                        eprintln!("    Validation error: {}", e);
+                        skipped_count += 1;
+                        continue;
+                    }
+                };
+
+                // Convert validator errors to observed errors
+                let observed_errors: Option<Vec<oas_torture_harness::ObservedError>> =
+                    validator_errors.map(|errs| errs.into_iter().map(|e| oas_torture_harness::ObservedError {
+                        rule_id: e.rule_id,
+                        level: e.level,
+                        json_pointer: e.json_pointer,
+                        message: e.message,
+                    }).collect());
+
+                // Determine expected outcome
+                let expected_passed = expectation.outcome == "pass";
+                let test_passed = passed == expected_passed;
                 let skipped = false;
 
                 println!("    Expected: {}", expectation.outcome);
-                if passed {
+                println!("    Observed: {}", if passed { "pass" } else { "fail" });
+                if test_passed {
                     println!("    Result: PASS ✓");
                     pass_count += 1;
                 } else {
                     println!("    Result: FAIL ✗");
                     fail_count += 1;
+
+                    // Add to failures report
+                    test_failures.push(oas_torture_harness::TestFailure {
+                        case_id: case.id.clone(),
+                        path: case.path.clone(),
+                        expected_outcome: expectation.outcome.clone(),
+                        observed_outcome: if passed { "pass".to_string() } else { "fail".to_string() },
+                        mismatch_type: "outcome_mismatch".to_string(),
+                        expected_errors: if !expectation.errors.is_empty() {
+                            Some(expectation.errors.clone())
+                        } else {
+                            None
+                        },
+                        observed_errors: observed_errors.clone(),
+                    });
                 }
 
                 results.push(oas_torture_harness::TestResult {
                     case_id: case.id.clone(),
                     path: case.path.clone(),
                     outcome: expectation.outcome,
-                    passed,
+                    passed: test_passed,
                     skipped,
                 });
             }
@@ -143,6 +201,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             println!("\nSummary written to: {}", output.display());
             println!("  Total: {}, Pass: {}, Fail: {}, Skipped: {}",
                 total, pass_count, fail_count, skipped_count);
+
+            // Write failures report if any failures
+            if !test_failures.is_empty() {
+                // Ensure failures output directory exists
+                if let Some(parent) = failures.parent() {
+                    std::fs::create_dir_all(parent)?;
+                }
+
+                let failures_report = oas_torture_harness::FailuresReport {
+                    suite_version: SUITE_VERSION.to_string(),
+                    suite_name: SUITE_NAME.to_string(),
+                    validator_name: validator_adapter.name().to_string(),
+                    total_failures: test_failures.len(),
+                    failures: test_failures,
+                };
+
+                oas_torture_harness::write_failures_report(&failures, &failures_report)?;
+                println!("Failures written to: {}", failures.display());
+            }
 
             Ok(())
         }
