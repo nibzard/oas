@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.STRUCT.MISSING_OPENAPI"],
+  "oas_version": "3.1",
+  "category": "structure",
+  "tags": ["openapi-object", "required-fields", "root-field"]
+}
