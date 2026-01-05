@@ -119,6 +119,7 @@ impl RuleRegistry {
         self.register(Box::new(ref_rules::MissingRefField));
         self.register(Box::new(ref_rules::LocalNotFound));
         self.register(Box::new(ref_rules::CycleDetected));
+        self.register(Box::new(ref_rules::SiblingNotAllowed));
     }
 
     /// Register a rule
@@ -1201,6 +1202,7 @@ mod ref_rules {
     pub struct MissingRefField;
     pub struct LocalNotFound;
     pub struct CycleDetected;
+    pub struct SiblingNotAllowed;
 
     impl Rule for MissingRefField {
         fn id(&self) -> &'static str {
@@ -1430,6 +1432,67 @@ mod ref_rules {
             let mut visited = HashSet::new();
             detect_cycles(doc, "#", doc, &mut path, &mut visited, &mut issues);
 
+            issues
+        }
+    }
+
+    impl Rule for SiblingNotAllowed {
+        fn id(&self) -> &'static str {
+            "OAS31.REF.SIBLING_NOT_ALLOWED"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            // Reference Objects can only have $ref, summary, and description
+            // Any other fields are illegal siblings
+            fn find_illegal_siblings(
+                value: &Value,
+                pointer: &str,
+                issues: &mut Vec<ValidationIssue>,
+            ) {
+                match value {
+                    Value::Object(obj) => {
+                        // Check if this is a Reference Object (has $ref)
+                        if obj.contains_key("$ref") {
+                            // Find all keys except the allowed ones
+                            let allowed = ["$ref", "summary", "description"];
+                            let illegal: Vec<&str> = obj.keys()
+                                .map(|k| k.as_str())
+                                .filter(|k| !allowed.contains(k))
+                                .collect();
+
+                            if !illegal.is_empty() {
+                                let names_str = illegal.join(", ");
+                                issues.push(ValidationIssue::error(
+                                    "OAS31.REF.SIBLING_NOT_ALLOWED",
+                                    pointer,
+                                    &format!("Reference Object has illegal sibling field(s): '{}'. Only 'summary' and 'description' are allowed alongside $ref", names_str)
+                                ));
+                            }
+                        }
+
+                        // Recurse into all values
+                        for (key, val) in obj {
+                            let new_pointer = if pointer == "#" {
+                                format!("#/{}", escape_json_pointer(key))
+                            } else {
+                                format!("{}/{}", pointer, escape_json_pointer(key))
+                            };
+                            find_illegal_siblings(val, &new_pointer, issues);
+                        }
+                    }
+                    Value::Array(arr) => {
+                        for (idx, val) in arr.iter().enumerate() {
+                            let new_pointer = format!("{}/{}", pointer, idx);
+                            find_illegal_siblings(val, &new_pointer, issues);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            find_illegal_siblings(doc, "#", &mut issues);
             issues
         }
     }
@@ -2992,5 +3055,237 @@ mod tests {
         // All refs should resolve successfully
         assert!(!issues.iter().any(|i| i.rule_id == "OAS31.REF.LOCAL_NOT_FOUND"));
         assert!(!issues.iter().any(|i| i.rule_id == "OAS31.REF.CYCLE_DETECTED"));
+    }
+
+    #[test]
+    fn test_ref_sibling_not_allowed_type() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$ref": "#/components/schemas/User",
+                                            "type": "object"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "components": {
+                "schemas": {
+                    "User": {"type": "object"}
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should detect illegal sibling field 'type'
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.REF.SIBLING_NOT_ALLOWED"));
+        let sibling_issue = issues.iter().find(|i| i.rule_id == "OAS31.REF.SIBLING_NOT_ALLOWED").unwrap();
+        assert!(sibling_issue.message.contains("type"));
+    }
+
+    #[test]
+    fn test_ref_sibling_not_allowed_multiple() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$ref": "#/components/schemas/User",
+                                            "type": "object",
+                                            "properties": {"name": {"type": "string"}}
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "components": {
+                "schemas": {
+                    "User": {"type": "object"}
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should detect illegal sibling fields 'type' and 'properties'
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.REF.SIBLING_NOT_ALLOWED"));
+        let sibling_issue = issues.iter().find(|i| i.rule_id == "OAS31.REF.SIBLING_NOT_ALLOWED").unwrap();
+        assert!(sibling_issue.message.contains("type"));
+        assert!(sibling_issue.message.contains("properties"));
+    }
+
+    #[test]
+    fn test_ref_sibling_allowed_summary() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$ref": "#/components/schemas/User",
+                                            "summary": "User object"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "components": {
+                "schemas": {
+                    "User": {"type": "object"}
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should NOT detect illegal sibling - 'summary' is allowed
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.REF.SIBLING_NOT_ALLOWED"));
+    }
+
+    #[test]
+    fn test_ref_sibling_allowed_description() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$ref": "#/components/schemas/User",
+                                            "description": "A user object"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "components": {
+                "schemas": {
+                    "User": {"type": "object"}
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should NOT detect illegal sibling - 'description' is allowed
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.REF.SIBLING_NOT_ALLOWED"));
+    }
+
+    #[test]
+    fn test_ref_sibling_allowed_both() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "$ref": "#/components/schemas/User",
+                                            "summary": "User object",
+                                            "description": "A user object"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "components": {
+                "schemas": {
+                    "User": {"type": "object"}
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should NOT detect illegal sibling - both 'summary' and 'description' are allowed
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.REF.SIBLING_NOT_ALLOWED"));
+    }
+
+    #[test]
+    fn test_ref_only_dollar_ref() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "responses": {
+                            "200": {
+                                "description": "OK",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {"$ref": "#/components/schemas/User"}
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "components": {
+                "schemas": {
+                    "User": {"type": "object"}
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        // Should NOT detect illegal sibling - only $ref is present
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.REF.SIBLING_NOT_ALLOWED"));
     }
 }

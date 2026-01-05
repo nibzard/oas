@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "violations": [
+    {
+      "rule_id": "OAS31.REF.SIBLING_NOT_ALLOWED",
+      "pointer": "#/paths/~1users/get/responses/200/content/application~1json/schema",
+      "message": "Reference Object has illegal sibling field(s): 'type'. Only 'summary' and 'description' are allowed alongside $ref"
+    }
+  ]
+}

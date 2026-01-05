@@ -90,6 +90,15 @@ rules:
     tests_pass: 0
     tests_fail: 0
 
+  - id: OAS31.REF.SIBLING_NOT_ALLOWED
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#reference-object"
+    description: Reference Object MUST NOT contain sibling fields besides $ref, summary, and description
+    status: active
+    tests_pass: 1
+    tests_fail: 1
+
   # Schema rules
   - id: OAS31.SCHEMA.DIALECT_MISMATCH
     oas_version: "3.1"
