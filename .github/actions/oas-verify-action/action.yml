@@ -17,6 +17,10 @@ inputs:
     description: 'Treat warnings as errors'
     required: false
     default: 'false'
+  allow-remote-ref:
+    description: 'Allow remote $ref matching pattern (e.g., "https://example.com/**")'
+    required: false
+    default: ''
   fail-on-error:
     description: 'Fail the action if validation errors are found'
     required: false
@@ -54,6 +58,10 @@ runs:
 
         if [ "${{ inputs.strict }}" = "true" ]; then
           ARGS="$ARGS --strict"
+        fi
+
+        if [ -n "${{ inputs.allow-remote-ref }}" ]; then
+          ARGS="$ARGS --allow-remote-ref ${{ inputs.allow-remote-ref }}"
         fi
 
         ./target/release/oas-verify $ARGS

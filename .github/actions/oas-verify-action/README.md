@@ -33,6 +33,7 @@ jobs:
 | `oas-version` | No | `auto` | OAS version to validate against (`auto`, `3.0`, `3.1`, `3.2`) |
 | `format` | No | `text` | Output format (`text`, `json`, `suite-json`) |
 | `strict` | No | `false` | Treat warnings as errors |
+| `allow-remote-ref` | No | `''` | Allow remote `$ref` matching pattern (e.g., `https://example.com/**`) |
 | `fail-on-error` | No | `true` | Fail the action if validation errors are found |
 
 ### Advanced Examples
@@ -62,6 +63,15 @@ jobs:
   with:
     spec-path: openapi.yaml
     fail-on-error: false
+```
+
+#### Allow Remote References
+
+```yaml
+- uses: your-org/oas/.github/actions/oas-verify-action@v1
+  with:
+    spec-path: openapi.yaml
+    allow-remote-ref: 'https://example.com/**'
 ```
 
 #### Multiple Specs
