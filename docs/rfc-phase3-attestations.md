@@ -102,131 +102,81 @@ The attestation payload contains:
 4. Timestamp (Unix epoch)
 5. Optional policy metadata
 
-### 3.1 Complete Attestation Payload Schema
+### 3.1 JSON Schema
 
-```json
-{
-  "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "OAS Verify Attestation Payload",
-  "type": "object",
-  "required": [
-    "version",
-    "tool",
-    "tool_version",
-    "timestamp",
-    "validation_report",
-    "fingerprint"
-  ],
-  "properties": {
-    "version": {
-      "type": "string",
-      "description": "Attestation schema version (semver)"
-    },
-    "tool": {
-      "type": "string",
-      "const": "oas-verify"
-    },
-    "tool_version": {
-      "type": "string",
-      "description": "oas-verify release version"
-    },
-    "suite_version": {
-      "type": "string",
-      "description": "Torture Suite version (if available)"
-    },
-    "timestamp": {
-      "type": "integer",
-      "description": "Unix epoch seconds"
-    },
-    "validation_report": {
-      "$ref": "#/$defs/validation_report"
-    },
-    "fingerprint": {
-      "$ref": "#/$defs/fingerprint"
-    },
-    "policy": {
-      "$ref": "#/$defs/policy_metadata",
-      "description": "Optional policy evaluation results"
-    },
-    "subject": {
-      "type": "string",
-      "description": "Subject identifier (e.g., document URI or filename)"
-    }
-  },
-  "$defs": {
-    "validation_report": {
-      "type": "object",
-      "required": ["outcome", "oas_version"],
-      "properties": {
-        "outcome": {
-          "type": "string",
-          "enum": ["PASS", "FAIL"]
-        },
-        "oas_version": {
-          "type": "string",
-          "enum": ["3.0", "3.1", "3.2"]
-        },
-        "summary": {
-          "type": "object",
-          "properties": {
-            "total": {"type": "integer"},
-            "error": {"type": "integer"},
-            "warn": {"type": "integer"},
-            "info": {"type": "integer"}
-          }
-        },
-        "issues": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "code": {"type": "string"},
-              "severity": {"type": "string", "enum": ["ERROR", "WARN", "INFO"]},
-              "json_pointer": {"type": "string"},
-              "message": {"type": "string"}
-            }
-          }
-        }
-      }
-    },
-    "fingerprint": {
-      "type": "object",
-      "required": ["sha256", "surface_sha256"],
-      "properties": {
-        "sha256": {
-          "type": "string",
-          "description": "SHA-256 of canonical document"
-        },
-        "surface_sha256": {
-          "type": "string",
-          "description": "SHA-256 of surface (excludes descriptions/examples)"
-        },
-        "operations": {
-          "type": "object",
-          "description": "Per-operation hashes",
-          "additionalProperties": {
-            "type": "object",
-            "properties": {
-              "sha256": {"type": "string"},
-              "method": {"type": "string"},
-              "path": {"type": "string"}
-            }
-          }
-        }
-      }
-    },
-    "policy_metadata": {
-      "type": "object",
-      "properties": {
-        "policy_version": {"type": "string"},
-        "policy_id": {"type": "string"},
-        "decision": {"type": "string", "enum": ["allow", "deny"]},
-        "rules_evaluated": {"type": "integer"}
-      }
-    }
-  }
-}
-```
+**Schema file:** [`docs/attestation-schema.json`](attestation-schema.json)
+
+**Example:** [`docs/attestation-example.json`](attestation-example.json)
+
+The schema is defined as a standalone JSON Schema file following Draft 2020-12 specification:
+- `$id`: `https://oas-verify.org/schemas/attestation-v0.1.0.json`
+- Version: `0.1.0` (semver for schema evolution)
+- 6 required fields: `version`, `tool`, `tool_version`, `timestamp`, `validation_report`, `fingerprint`
+- 5 definitions: `validation_report`, `validation_issue`, `fingerprint`, `operation_fingerprint`, `policy_metadata`
+
+### 3.2 Schema Structure
+
+#### Top-level fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `version` | string | Yes | Attestation schema version (semver) |
+| `tool` | string | Yes | Must be `"oas-verify"` |
+| `tool_version` | string | Yes | oas-verify release version |
+| `suite_version` | string | No | Torture Suite version |
+| `timestamp` | integer | Yes | Unix epoch seconds |
+| `subject` | string | No | Document URI/filename |
+| `validation_report` | object | Yes | Validation results |
+| `fingerprint` | object | Yes | Document fingerprint |
+| `policy` | object | No | Policy evaluation results |
+
+#### Validation report
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `outcome` | PASS|FAIL | Overall validation outcome |
+| `oas_version` | 3.0\|3.1\|3.2 | OpenAPI version |
+| `summary` | object | Counts by severity (total, error, warn, info) |
+| `issues` | array | List of validation issues |
+
+#### Validation issue
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `code` | string | Rule ID (e.g., `OAS31.STRUCT.MISSING_INFO`) |
+| `severity` | ERROR\|WARN\|INFO | Severity level |
+| `json_pointer` | string | RFC 6901 JSON Pointer |
+| `message` | string | Human-readable description |
+| `spec_ref` | string (optional) | OpenAPI spec reference |
+
+#### Fingerprint
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `sha256` | string (64 hex chars) | SHA-256 of canonical document |
+| `surface_sha256` | string (64 hex chars) | SHA-256 excluding descriptions/examples |
+| `byte_length` | integer (optional) | Canonical JSON size in bytes |
+| `operations` | object | Per-operation hashes |
+
+#### Operation fingerprint
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `sha256` | string (64 hex chars) | Operation SHA-256 |
+| `method` | HTTP method | GET, POST, etc. |
+| `path` | string | Path template |
+
+#### Policy metadata (optional)
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `policy_version` | string | Policy version |
+| `policy_id` | string | Policy identifier |
+| `decision` | allow\|deny | Policy decision |
+| `rules_evaluated` | integer | Number of rules checked |
+| `rules_passed` | integer | Rules that passed |
+| `rules_failed` | integer | Rules that failed |
+| `violations` | array | Policy violations |
 
 ## 4. CLI Interface
 
@@ -324,8 +274,8 @@ oas-verify extract-attestation openapi.yaml.sigstore [--output <path>]
 
 ### 7.1 Phase 3A: Core Signing (OSS)
 
-- [ ] 14A-1: **COMPLETE** (This RFC)
-- [ ] 14A-2: Define attestation JSON schema
+- [x] 14A-1: **COMPLETE** - Attestation format and signing strategy decision (RFC)
+- [x] 14A-2: **COMPLETE** - Attestation JSON schema defined (standalone schema + example)
 - [ ] 14A-3: Implement `--sign` flag
 - [ ] 14A-4: Implement signing logic (Ed25519)
 - [ ] 14A-5: Implement `--verify-attestation` flag
