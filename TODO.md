@@ -1217,13 +1217,11 @@ Commit: d0eebcd "feat(cli): add file watcher mode (task 15D.1)"
 
 ---
 
-**Next Implementable Task (Phase 4):**
-
 **Task:** [E6] Add GitHub Action workflow: Runtime validation on PRs (proxy tests, drift detection). [phase4-ci]
 
 **Task ID:** 15D.3
 
-**Status:** 🔄 IN PROGRESS
+**Status:** ✅ COMPLETE
 
 **Acceptance Criteria:**
 - GitHub Action workflow file (.github/workflows/runtime-validation.yml)
@@ -1231,9 +1229,64 @@ Commit: d0eebcd "feat(cli): add file watcher mode (task 15D.1)"
 - Executes proxy tests and drift detection
 - Fails PR if validation violations detected
 
-**Why this task next:**
-- Task 15D.2 (pre-commit hook) completed ✅
-- OSS tier feature (not enterprise) - E6 tier
-- Completes local + remote CI validation story
-- Enables automated spec quality gates in PR workflow
-- Can be completed autonomously with clear requirements
+**Implementation:**
+- Copied runtime-validation.yml to .github/workflows/
+- Workflow triggers on push/PR to main branch
+- Validates OpenAPI specs using oas-verify
+- Runs runtime proxy tests with mock traffic
+- Detects schema drift between spec and traffic
+- Uploads validation reports as artifacts
+- Fails PR if critical validation violations detected
+
+**Commit:** [COMPLETED 2026-01-06]
+
+---
+
+**Task:** [E6] Implement deployment gate: Block deployments if drift detected (integration with CI/CD). [phase4-gate]
+
+**Task ID:** 15D.4
+
+**Status:** ✅ COMPLETED
+
+**Implementation:**
+- Added `oas-verify drift-detect` command for CI/CD deployment gates
+- `--drift-threshold <float>` flag (0 = fail on any drift, 1.0 = never fail)
+- Exit code 1 when drift exceeds threshold (blocks deployment)
+- Exit code 0 when drift within threshold (deployment proceeds)
+- Created `examples/ci-cd-deployment-gate.md` with CI/CD integration examples:
+  - GitHub Actions workflow with deployment gate
+  - GitLab CI example
+  - Jenkins pipeline example
+  - Bash script example
+- Updated `.github/workflows/runtime-validation.yml` to use drift detection
+- Updated README.md with "Drift Detection" section documenting deployment gate usage
+- Exit codes integrate with CI/CD failure handling
+- Threshold enforcement works with both absolute drift count and percentage
+
+**Commit:** [COMPLETED 2026-01-06]
+
+---
+
+**Phase 4 Complete!** ✅
+
+All Phase 4 deliverables (Runtime Conformance & Drift) are now complete:
+- 15D.1: File watcher mode ✅
+- 15D.2: Pre-commit hooks ✅
+- 15D.3: GitHub Action workflow ✅
+- 15D.4: Deployment gate ✅
+
+**Next Phase:** Phase 5 - Workflow/Tool Verification (Arazzo)
+- See ROADMAP.md for Phase 5 details
+- Focus on validating API workflows and sequences
+- Multi-spec validation and cross-spec references
+- Target: Q1 2027
+
+---
+
+**Next Implementable Task (Phase 5):**
+
+**Phase 5 tasks not yet defined in TODO.md**
+- Refer to ROADMAP.md Phase 5 for planning
+- Arazzo spec support
+- Multi-spec validation
+- Workflow execution testing
