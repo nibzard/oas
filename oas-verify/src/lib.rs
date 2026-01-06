@@ -16,6 +16,7 @@ pub mod diff;
 pub mod attestation;
 pub mod sbom;
 pub mod audit;
+pub mod rbac;
 
 /// Re-exports of common types
 pub use rules::{ValidationIssue, RuleRegistry};
@@ -39,6 +40,7 @@ pub use policy::opa::{
     SpecMetadata, ValidationSummary,
     EnvironmentInfo, UserInfo, DiffInfo,
 };
+pub use rbac::{RbacEngine, Role, Permission, RoleConfig, UserEntry, RbacError};
 
 /// oas-verify version
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

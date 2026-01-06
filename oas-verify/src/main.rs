@@ -11,6 +11,7 @@ use oas_verify::{
     attestation::{self, AttestationPayload, SigningKeyPair, DEFAULT_KEY_PATH, DEFAULT_TRUSTED_KEY_DIR},
     sbom::{Sbom, SbomFormat},
     audit::{AuditWriter, AuditEvent, SpecInfo, ValidationInfo, PolicyInfo, FingerprintInfo, AuditQuery, OutputFormat, format_result, default_audit_log_path},
+    rbac::{RbacEngine, Role, Permission},
 };
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
@@ -100,6 +101,15 @@ enum Commands {
         /// Enable audit logging (optional path, default: ~/.oas-verify/audit.log)
         #[arg(long)]
         audit_log: Option<String>,
+        /// Path to RBAC config file (JSON format with user roles)
+        #[arg(long)]
+        rbac_config: Option<String>,
+        /// Require specific role for this operation (admin, contributor, auditor)
+        #[arg(long)]
+        require_role: Option<String>,
+        /// User identity for RBAC checks (email or key fingerprint)
+        #[arg(long)]
+        user: Option<String>,
     },
     /// Output canonical JSON (RFC 8785)
     Canon {
@@ -199,7 +209,7 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output, require_signature, attestation, trusted_key, allowed_signers, opa_policy, opa_entry, opa_data, opa_continue_on_error, audit_log } => {
+        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output, require_signature, attestation, trusted_key, allowed_signers, opa_policy, opa_entry, opa_data, opa_continue_on_error, audit_log, rbac_config, require_role, user } => {
             let path = Path::new(&path);
 
             // Helper function to output error result in suite-json format
@@ -330,6 +340,103 @@ fn main() {
             } else {
                 None
             };
+
+            // Initialize RBAC engine if configured
+            let rbac_engine = if let Some(ref config_path) = rbac_config {
+                match RbacEngine::from_file(config_path) {
+                    Ok(engine) => Some(engine),
+                    Err(e) => {
+                        output_error_result("RBAC.CONFIG_ERROR", &format!("Error loading RBAC config: {}", e));
+                        return;
+                    }
+                }
+            } else {
+                // Try auto-load from default path
+                match RbacEngine::auto_load() {
+                    Ok(engine) => {
+                        if engine.config.users.is_empty() {
+                            None // No config exists
+                        } else {
+                            Some(engine)
+                        }
+                    }
+                    Err(e) => {
+                        eprintln!("Warning: Failed to auto-load RBAC config: {}", e);
+                        None
+                    }
+                }
+            };
+
+            // Perform RBAC check if role requirement is specified
+            if let (Some(ref engine), Some(ref required_role_str)) = (&rbac_engine, &require_role) {
+                let required_role = match Role::from_str(required_role_str) {
+                    Ok(r) => r,
+                    Err(_) => {
+                        output_error_result("RBAC.INVALID_ROLE", &format!("Invalid role '{}'. Use: admin, contributor, auditor", required_role_str));
+                        return;
+                    }
+                };
+
+                // Determine user identity
+                let user_id_owned = user.clone().unwrap_or_else(|| {
+                    // Default to current user if not specified
+                    std::env::var("USER").unwrap_or_else(|_| std::env::var("USERNAME").unwrap_or_else(|_| "unknown".to_string()))
+                });
+                let user_id = user_id_owned.as_str();
+
+                // Check if user has required role
+                match engine.get_role(user_id) {
+                    Ok(user_role) => {
+                        // Check if user role meets requirement (role hierarchy: admin > contributor > auditor)
+                        let role_ok = match (required_role, user_role) {
+                            (Role::Auditor, _) => true, // Any role can meet auditor requirement
+                            (Role::Contributor, Role::Admin | Role::Contributor) => true,
+                            (Role::Contributor, Role::Auditor) => false,
+                            (Role::Admin, Role::Admin) => true,
+                            (Role::Admin, _) => false,
+                        };
+
+                        if !role_ok {
+                            output_error_result("RBAC.ACCESS_DENIED", &format!(
+                                "Access denied: user '{}' has role '{}' but operation requires role '{}'",
+                                user_id, user_role, required_role
+                            ));
+                            return;
+                        }
+                    }
+                    Err(_) => {
+                        output_error_result("RBAC.USER_NOT_FOUND", &format!(
+                            "Access denied: user '{}' not found in RBAC database",
+                            user_id
+                        ));
+                        return;
+                    }
+                }
+            }
+
+            // Enforce permission-based RBAC for specific operations
+            if let Some(ref engine) = rbac_engine {
+                let user_id_owned = user.clone().unwrap_or_else(|| {
+                    std::env::var("USER").unwrap_or_else(|_| std::env::var("USERNAME").unwrap_or_else(|_| "unknown".to_string()))
+                });
+                let user_id = user_id_owned.as_str();
+
+                // Check sign permission
+                if sign {
+                    if let Err(e) = engine.require_permission(user_id, Permission::Sign) {
+                        output_error_result("RBAC.PERMISSION_DENIED", &format!("Sign operation denied: {}", e));
+                        return;
+                    }
+                }
+
+                // Check configure_policy permission
+                if !allow_rule.is_empty() || !block_rule.is_empty() {
+                    if let Err(e) = engine.require_permission(user_id, Permission::ConfigurePolicy) {
+                        output_error_result("RBAC.PERMISSION_DENIED", &format!("Policy configuration denied: {}", e));
+                        return;
+                    }
+                }
+            }
 
             let start_time = std::time::Instant::now();
             let issues = registry.validate_with_policy(&doc, &policy);
