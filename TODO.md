@@ -973,8 +973,12 @@ Core proxy that captures traffic and validates against specs.
 
 Match captured traffic against OpenAPI spec and report violations.
 
-	•	[E5] Implement operation matching: method + path + parameters → operationId. [phase4-validation]
+	•	[E5] Implement operation matching: method + path + parameters → operationId. [phase4-validation] [COMPLETED 2026-01-06]
 		→ Acceptance: Matches /users/{id} GET to spec operation, handles path params, query params
+		→ Implementation: Created OperationMatcher in oas-verify/src/proxy/matcher.rs
+		→ Supports path template matching (/users/{id}), parameter extraction, query param disambiguation
+		→ 10 comprehensive tests covering exact match, path params, multi-segment params, method matching, errors
+		→ Commit: b26e8b6 "feat(proxy): implement operation matching (task 15B)"
 	•	[E5] Implement request validation: method, path, parameters, request body schema. [phase4-validation]
 		→ Acceptance: Validates request against spec, reports schema violations, type mismatches, required fields
 	•	[E5] Implement response validation: status code, headers, response body schema. [phase4-validation]
