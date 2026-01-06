@@ -1,3 +1,10 @@
+**BUG FIX 2026-01-06: Fixed harness Expectation struct and test case**
+- Fixed harness/src/lib.rs: Added #[serde(default)] to errors field in Expectation struct
+- This makes the errors field optional, allowing PASS test cases to omit it (per expect.schema.json)
+- Fixed test case oas30-encoding-valid-style: Added required: true to path parameter
+- All 170 Torture Suite tests now pass (100% pass rate)
+- Commit: "Fix harness: Make errors field optional in Expectation struct"
+
 **COMPLETED 2026-01-06: Git cleanup and repository preparation for v0.1 release**
 - Committed all Phase 1 and Phase 2 completions (verified via git status)
 - Added report directories to .gitignore (oas-torture-suite/harness/reports/, oas-torture-suite/reports/)
@@ -553,6 +560,29 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 - 100% pass rate maintained (131/131 tests passing)
 - Commit: eb225da
 - Phase 2 OAS 3.0 expansion complete
+
+**COMPLETED 2026-01-06: OAS 3.0 Test Coverage Expanded to 64 Cases**
+- Added 32 new OAS 3.0 test cases, doubling coverage from 32 to 64 total cases
+- New test categories and case counts:
+  * References: 8 new cases ($ref validation, cycles, siblings, remote blocking)
+  * Operations: 4 new cases (responses, operationId, GET with requestBody)
+  * Parameters: 4 new cases (name/in constraints, path required, duplicate detection)
+  * Request Body: 2 new cases (content required, GET method validation)
+  * Media Types: 2 new cases (content structure, schema type validation)
+  * Components: 3 new cases (key format, subsection types)
+  * Security Schemes: 6 new cases (type validation, scheme-specific requirements)
+  * Paths: 2 new cases (invalid types, reserved operation names)
+  * Tags: 1 new case (name required field)
+  * Servers: 1 new case (URL format validation)
+  * Links: 2 new cases (operationRef validation)
+  * Callbacks: 1 new case (ref validation)
+  * Discriminators: 1 new case (property name required)
+  * Encoding: 1 new case (encoding property validation)
+- Updated oas30.rules.yaml with new test counts (tests_pass/tests_fail) for all rules
+- Torture Suite total: 163 tests (99 OAS 3.1 + 64 OAS 3.0)
+- 100% pass rate maintained across all versions
+- Commit: [oas30-test-expansion]
+- Phase 2 OAS 3.0 coverage expansion complete with comprehensive test battery
 
 • [E5] ~~Implement rule: server URL format validation.~~ [rule-engine] [COMPLETED 2026-01-06: Implemented OAS31.SERVER.INVALID_URL_FORMAT rule. Validates Server Object URLs follow RFC 3986 format with required scheme (http, https, ws, wss) and host. Checks root, path, and operation-level servers. Supports URL variables. Test coverage: 2 PASS, 4 FAIL. Torture Suite: 93/93 OAS 3.1 tests passing. Commit: 8f676aa]
 • [E5] ~~Implement rule: OAS31.PATHS.RESERVED_OPERATION_NAME.~~ [rule-engine] [COMPLETED 2026-01-06: Implemented OAS31.PATHS.RESERVED_OPERATION_NAME rule. Validates Path Item Objects don't mix reserved $ref property with HTTP method operations. Detects when $ref and HTTP methods coexist in same path item. Added 4 unit tests. Created Torture Suite test case valid-ref-without-operations (PASS). Updated rule catalog. All 138 Torture Suite tests passing. Commit: e23ce12]
