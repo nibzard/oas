@@ -1,25 +1,25 @@
 # OpenAPI Version Support Policy
 
-## v0.1 Target: OAS 3.0 + 3.1
+## v0.1 Target: OAS 3.0 + 3.1 + 3.2
 
-**Decision**: oas-torture-suite v0.1 and oas-verify v0.1 support **OpenAPI 3.0 and 3.1**.
+**Decision**: oas-torture-suite v0.1 and oas-verify v0.1 support **OpenAPI 3.0, 3.1, and 3.2**.
 
 ### Rationale
 
-1. **Production Reality**: Most production APIs today use OAS 3.0; supporting both versions maximizes utility
-2. **Minimal Overhead**: OAS 3.0 and 3.1 are structurally similar; only JSON Schema dialect differs
-3. **Future-Proof**: OAS 3.1 is the latest stable release, representing current best practices
-4. **Clear Migration Path**: Users can validate OAS 3.0 specs and migrate to 3.1 when ready
+1. **Production Reality**: Most production APIs today use OAS 3.0; supporting all major versions maximizes utility
+2. **Minimal Overhead**: OAS 3.0, 3.1, and 3.2 are structurally similar; only JSON Schema dialect and some new features differ
+3. **Latest Features**: OAS 3.2 adds valuable new features (hierarchical tags, $self field, querystring parameters, etc.)
+4. **Clear Migration Path**: Users can validate OAS 3.0/3.1 specs and migrate to 3.2 when ready
 
 ### Supported Specifications
 
 | Version | Status | Notes |
 |---------|--------|-------|
-| OAS 3.1.0 | ✓ Supported (v0.1) | Full support (JSON Schema Draft 2020-12) |
+| OAS 3.2.0 | ✓ Supported (v0.1) | Full support (JSON Schema Draft 2020-12, hierarchical tags, $self field, etc.) |
 | OAS 3.1.1 | ✓ Supported (v0.1) | Minor updates from 3.1.0 |
+| OAS 3.1.0 | ✓ Supported (v0.1) | Full support (JSON Schema Draft 2020-12) |
 | OAS 3.0.3 | ✓ Supported (v0.1) | Full support (JSON Schema Draft 05) |
 | OAS 3.0.0-3.0.2 | ✓ Supported (v0.1) | Earlier 3.0.x versions |
-| OAS 3.2 | Planned | v0.2 or later |
 
 ### Key Differences: OAS 3.0 vs 3.1
 

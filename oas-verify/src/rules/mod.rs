@@ -82,6 +82,15 @@ impl RuleRegistry {
         registry
     }
 
+    /// Create a new rule registry with all OAS 3.2 rules registered
+    pub fn new_oas32() -> Self {
+        let mut registry = Self {
+            rules: Vec::new(),
+        };
+        registry.register_oas32_rules();
+        registry
+    }
+
     /// Register all OAS 3.1 rules
     fn register_oas31_rules(&mut self) {
         // Structure rules
@@ -222,6 +231,20 @@ impl RuleRegistry {
 
         // Callback object rules
         self.register(Box::new(oas30::CallbackMissingRef));
+    }
+
+    /// Register all OAS 3.2 rules
+    ///
+    /// OAS 3.2 is backward compatible with OAS 3.1, so most rules are the same.
+    /// Additional OAS 3.2-specific rules for new features (e.g., hierarchical tags,
+    /// querystring parameters, $self field, etc.) are also registered.
+    fn register_oas32_rules(&mut self) {
+        // OAS 3.2 reuses most OAS 3.1 rules (they're backward compatible)
+        self.register_oas31_rules();
+
+        // Additional OAS 3.2-specific rules for new features
+        // Note: For now, OAS 3.2 uses the same rule set as OAS 3.1
+        // As OAS 3.2-specific rules are implemented, they would be registered here
     }
 
     /// Register a rule

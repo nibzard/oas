@@ -1,0 +1,10 @@
+openapi: 3.2.0
+info:
+  title: Test API
+  version: 1.0.0
+tags:
+  - name: tag1
+    parent: tag2
+  - name: tag2
+    parent: tag1
+paths: {}

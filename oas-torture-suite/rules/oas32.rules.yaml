@@ -1,0 +1,578 @@
+# OpenAPI 3.2 Rule Catalog
+#
+# This file contains the rule catalog for OpenAPI 3.2.0 validation.
+# Rules are identified by the pattern: OAS32.{AREA}.{RULE_NAME}
+#
+# Schema version: 1.0
+# Last updated: 2026-01-06
+
+version: "1.0"
+oas_version: "3.2.0"
+
+rules:
+  # ========================================================================
+  # STRUCTURE RULES - OpenAPI Object and Root Fields
+  # ========================================================================
+
+  - id: OAS32.STRUCT.MISSING_OPENAPI
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#openapi-object
+    description: |
+      The OpenAPI document MUST contain the `openapi` field with the version string.
+      For OAS 3.2, this should be "3.2.0" or compatible with the minor version.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.STRUCT.MISSING_INFO
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#openapi-object
+    description: |
+      The OpenAPI document MUST contain the `info` field providing metadata about the API.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.STRUCT.MISSING_PATHS_AND_WEBHOOKS
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#openapi-object
+    description: |
+      At least one of `paths` or `webhooks` MUST be present in the OpenAPI document.
+      The `components` field alone is insufficient.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.STRUCT.INVALID_SELF_URI
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#openapi-object
+    description: |
+      If present, the `$self` field MUST be a valid URI reference as defined by RFC 3986.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # INFO RULES - Info Object Validation
+  # ========================================================================
+
+  - id: OAS32.INFO.MISSING_TITLE
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#info-object
+    description: |
+      The Info Object MUST contain a `title` field with the title of the API.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.INFO.MISSING_VERSION
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#info-object
+    description: |
+      The Info Object MUST contain a `version` field describing the OpenAPI document version.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.INFO.TERMS_OF_SERVICE_INVALID_URI
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#info-object
+    description: |
+      If provided, the `termsOfService` field MUST be a valid URI as defined by RFC 3986.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.INFO.CONTACT_INVALID_EMAIL
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#contact-object
+    description: |
+      If provided, the `email` field in Contact Object MUST be a valid email address.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.INFO.CONTACT_INVALID_URI
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#contact-object
+    description: |
+      If provided, the `url` field in Contact Object MUST be a valid URI as defined by RFC 3986.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.INFO.LICENSE_MISSING_NAME
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#license-object
+    description: |
+      The License Object MUST contain a `name` field with the license name.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.INFO.LICENSE_MUTUALLY_EXCLUSIVE
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#license-object
+    description: |
+      The `identifier` and `url` fields in License Object are mutually exclusive.
+      Only one should be provided.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # PATHS RULES - Paths Object and Path Item Validation
+  # ========================================================================
+
+  - id: OAS32.PATHS.INVALID_TYPE
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#paths-object
+    description: |
+      The `paths` field MUST be an object if present.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.PATHS.INVALID_PATH_PREFIX
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#paths-object
+    description: |
+      Each path field name MUST begin with a forward slash (`/`).
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.PATHS.DUPLICATE_PATH
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#paths-object
+    description: |
+      Path field names MUST be unique. Templated paths with different variable
+      names but identical hierarchy MUST NOT exist.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # OPERATION RULES - Operation Object Validation
+  # ========================================================================
+
+  - id: OAS32.OPERATION.MISSING_RESPONSES
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#operation-object
+    description: |
+      The Operation Object MUST contain a `responses` field defining possible responses.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.OPERATION.DUPLICATE_OPERATION_ID
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#operation-object
+    description: |
+      The `operationId` MUST be unique across all operations in the API.
+      Operation ID values are case-sensitive.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.OPERATION.DUPLICATE_PARAMETERS
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#operation-object
+    description: |
+      Parameters list MUST NOT contain duplicated parameters.
+      A unique parameter is defined by a combination of name and location.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.OPERATION.REQUEST_BODY_WITH_GET_METHOD
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#operation-object
+    description: |
+      Using `requestBody` with GET, HEAD, or DELETE methods has no well-defined
+      semantics and SHOULD be avoided if possible.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # PARAMETER RULES - Parameter Object Validation
+  # ========================================================================
+
+  - id: OAS32.PARAMETER.MISSING_NAME
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#parameter-object
+    description: |
+      A Parameter Object MUST contain a `name` field.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.PARAMETER.MISSING_IN
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#parameter-object
+    description: |
+      A Parameter Object MUST contain an `in` field with value "query", "header",
+      "path", "cookie", or "querystring".
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.PARAMETER.INVALID_IN_VALUE
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#parameter-object
+    description: |
+      The `in` field MUST be one of: "query", "querystring", "header", "path", or "cookie".
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.PARAMETER.PATH_REQUIRED_MUST_BE_TRUE
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#parameter-object
+    description: |
+      If `in` is "path", the `required` field MUST be true and its value MUST be true.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.PARAMETER.QUERYSTRING_DUPLICATE
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#parameter-object
+    description: |
+      An `in: "querystring"` parameter MUST NOT appear more than once,
+      and MUST NOT appear in the same operation (or path-item) as any
+      `in: "query"` parameter.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # RESPONSE RULES - Response Object Validation
+  # ========================================================================
+
+  - id: OAS32.RESPONSE.MISSING_DESCRIPTION
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#response-object
+    description: |
+      A Response Object MUST contain a `description` field.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # REQUEST BODY RULES - Request Body Object Validation
+  # ========================================================================
+
+  - id: OAS32.REQUESTBODY.CONTENT_REQUIRED
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#request-body-object
+    description: |
+      A Request Body Object MUST contain a `content` field defining the media types.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # MEDIA TYPE RULES - Media Type Object Validation
+  # ========================================================================
+
+  - id: OAS32.MEDIA_TYPE.CONTENT_INVALID_TYPE
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#media-type-object
+    description: |
+      In Request Body or Response Objects, the `content` field MUST be an object
+      mapping media type strings to Media Type Objects.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.MEDIA_TYPE.INVALID_SCHEMA_TYPE
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#media-type-object
+    description: |
+      The `schema` field in Media Type Object should be a valid Schema Object.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # COMPONENTS RULES - Components Object Validation
+  # ========================================================================
+
+  - id: OAS32.COMPONENTS.INVALID_KEY_FORMAT
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#components-object
+    description: |
+      All Components Object field names (schemas, parameters, responses, etc.)
+      MUST use keys that match the regex: `^[a-zA-Z0-9\\.\\-_]+$`.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.COMPONENTS.INVALID_TYPE
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#components-object
+    description: |
+      Components subsections (schemas, parameters, responses, etc.) MUST be objects
+      if present, not arrays or primitives.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # SECURITY SCHEME RULES - Security Scheme Object Validation
+  # ========================================================================
+
+  - id: OAS32.SEC.MISSING_TYPE
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#security-scheme-object
+    description: |
+      A Security Scheme Object MUST contain a `type` field.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.SEC.INVALID_TYPE
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#security-scheme-object
+    description: |
+      The `type` field MUST be one of: "apiKey", "http", "mutualTLS", "oauth2",
+      or "openIdConnect".
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.SEC.APIKEY_MISSING_NAME
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#security-scheme-object
+    description: |
+      For `type: "apiKey"`, the Security Scheme MUST contain a `name` field.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.SEC.APIKEY_MISSING_IN
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#security-scheme-object
+    description: |
+      For `type: "apiKey"`, the Security Scheme MUST contain an `in` field
+      with value "query", "header", or "cookie".
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.SEC.HTTP_MISSING_SCHEME
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#security-scheme-object
+    description: |
+      For `type: "http"`, the Security Scheme MUST contain a `scheme` field.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.SEC.OAUTH_FLOWS_REQUIRED
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#security-scheme-object
+    description: |
+      For `type: "oauth2"`, the Security Scheme MUST contain a `flows` field.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.SEC.OPENID_URL_REQUIRED
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#security-scheme-object
+    description: |
+      For `type: "openIdConnect"`, the Security Scheme MUST contain an
+      `openIdConnectUrl` field with a valid URI.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # REFERENCE RULES - $ref Validation
+  # ========================================================================
+
+  - id: OAS32.REF.MISSING_REF_FIELD
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#reference-object
+    description: |
+      A Reference Object MUST contain a `$ref` field with a URI string value.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.REF.LOCAL_NOT_FOUND
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#reference-object
+    description: |
+      Local $ref values using JSON Pointer fragments MUST resolve to an existing
+      node in the document.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.REF.CYCLE_DETECTED
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#reference-object
+    description: |
+      Circular $ref chains MUST be detected and reported as errors.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.REF.REMOTE_BLOCKED
+    level: tool
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#reference-object
+    description: |
+      Remote $ref URIs (http://, https://) are blocked by default per security policy.
+      Use --allow-remote-ref to enable.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # SCHEMA RULES - Schema Object Validation
+  # ========================================================================
+
+  - id: OAS32.SCHEMA.DIALECT_MISMATCH
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#schema-object
+    description: |
+      If a Schema Object declares a `$schema` dialect, keywords from later
+      drafts SHOULD not be used (e.g., dependentSchemas in Draft 7).
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # TAG RULES - Tag Object Validation (OAS 3.2 hierarchical tags)
+  # ========================================================================
+
+  - id: OAS32.TAG.MISSING_NAME
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#tag-object
+    description: |
+      A Tag Object MUST contain a `name` field.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.TAG.CIRCULAR_PARENT_REFERENCE
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#tag-object
+    description: |
+      Tag `parent` references MUST NOT create circular reference chains.
+      A tag cannot be its own ancestor.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.TAG.PARENT_NOT_FOUND
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#tag-object
+    description: |
+      If a Tag Object specifies a `parent` field, the named tag MUST exist
+      in the API description.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # SERVER RULES - Server Object Validation
+  # ========================================================================
+
+  - id: OAS32.SERVER.MISSING_URL
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#server-object
+    description: |
+      A Server Object MUST contain a `url` field.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.SERVER.INVALID_URL_FORMAT
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#server-object
+    description: |
+      Server URL should follow RFC 3986 format and include a scheme
+      (http, https, ws, wss) and host when absolute.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # LINK RULES - Link Object Validation
+  # ========================================================================
+
+  - id: OAS32.LINK.MISSING_OPERATION_REF
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#link-object
+    description: |
+      A Link Object MUST identify a linked operation using either `operationRef`
+      or `operationId`, but not both.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # CALLBACK RULES - Callback Object Validation
+  # ========================================================================
+
+  - id: OAS32.CALLBACK.MISSING_REF
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#callback-object
+    description: |
+      Callback Object path items that are Reference Objects MUST contain a
+      `$ref` field.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # ENCODING RULES - Encoding Object Validation
+  # ========================================================================
+
+  - id: OAS32.ENCODING.STYLE_WITHOUT_CONTENT_TYPE
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#encoding-object
+    description: |
+      When using `style` field in Encoding Object, the media type should be
+      `application/x-www-form-urlencoded` or `multipart/form-data`.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.ENCODING.PREFIX_ENCODING_WITHOUT_ARRAY
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#encoding-object
+    description: |
+      When using `prefixEncoding`, the parent schema should have `itemSchema`
+      or an array `schema` to indicate positional encoding.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # ========================================================================
+  # DISCRIMINATOR RULES - Discriminator Object Validation
+  # ========================================================================
+
+  - id: OAS32.DISCRIMINATOR.MISSING_PROPERTY_NAME
+    level: must
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#discriminator-object
+    description: |
+      A Discriminator Object MUST contain a `propertyName` field.
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS32.DISCRIMINATOR.DEFAULT_MAPPING_REQUIRED
+    level: should
+    spec_ref: https://spec.openapis.org/oas/v3.2.0.html#discriminator-object
+    description: |
+      If the discriminating property is optional, the Discriminator Object MUST
+      include a `defaultMapping` field specifying the schema when the property is absent.
+    status: active
+    tests_pass: 0
+    tests_fail: 0

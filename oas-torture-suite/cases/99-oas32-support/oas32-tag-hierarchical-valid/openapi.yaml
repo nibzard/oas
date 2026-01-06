@@ -1,0 +1,17 @@
+openapi: 3.2.0
+info:
+  title: Test API
+  version: 1.0.0
+tags:
+  - name: account
+    summary: Account operations
+    kind: nav
+  - name: account-updates
+    parent: account
+    summary: Account update operations
+    kind: nav
+  - name: partner
+    parent: account
+    summary: Partner operations
+    kind: audience
+paths: {}

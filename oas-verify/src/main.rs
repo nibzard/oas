@@ -156,13 +156,7 @@ fn main() {
             let registry = match version {
                 OasVersion::V3_0 => RuleRegistry::new_oas30(),
                 OasVersion::V3_1 => RuleRegistry::new_oas31(),
-                OasVersion::V3_2 => {
-                    eprintln!(
-                        "OAS {} validation is not yet implemented. Only OAS 3.0 and 3.1 are currently supported.",
-                        version.as_str()
-                    );
-                    std::process::exit(2); // Configuration error
-                }
+                OasVersion::V3_2 => RuleRegistry::new_oas32(),
             };
 
             // Build policy from CLI flags

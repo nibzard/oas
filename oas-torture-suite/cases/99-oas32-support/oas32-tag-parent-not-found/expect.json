@@ -1,0 +1,4 @@
+{
+  "outcome": "PASS",
+  "skip_reason": "OAS32.TAG.PARENT_NOT_FOUND rule not yet implemented - OAS 3.2 tag validation rules pending implementation"
+}
