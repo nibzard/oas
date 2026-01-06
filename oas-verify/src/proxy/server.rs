@@ -10,11 +10,13 @@ use hyper::body::Incoming;
 use hyper_util::rt::TokioIo;
 use http_body_util::{Full, BodyExt};
 use hyper::body::Bytes;
+use serde_json::Value;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
-use crate::proxy::{ProxyConfig, BufferedBody};
+use crate::proxy::{BufferedBody, ProxyConfig, RequestValidator};
+use serde_json::json;
 
 /// Validation proxy server
 ///
@@ -23,6 +25,7 @@ use crate::proxy::{ProxyConfig, BufferedBody};
 #[derive(Debug, Clone)]
 pub struct ProxyServer {
     config: Arc<ProxyConfig>,
+    validator: Option<Arc<RequestValidator>>,
 }
 
 impl ProxyServer {
@@ -30,7 +33,28 @@ impl ProxyServer {
     pub fn new(config: ProxyConfig) -> Self {
         Self {
             config: Arc::new(config),
+            validator: None,
         }
+    }
+
+    /// Create a new proxy server with OpenAPI spec for validation
+    pub fn with_spec(config: ProxyConfig, spec: Value) -> Result<Self, Box<dyn std::error::Error>> {
+        let validator = RequestValidator::new(spec)?;
+        Ok(Self {
+            config: Arc::new(config),
+            validator: Some(Arc::new(validator)),
+        })
+    }
+
+    /// Set or update the OpenAPI spec for validation
+    pub fn set_spec(&mut self, spec: Value) -> Result<(), Box<dyn std::error::Error>> {
+        self.validator = Some(Arc::new(RequestValidator::new(spec)?));
+        Ok(())
+    }
+
+    /// Get a reference to the validator
+    pub fn validator(&self) -> Option<&Arc<RequestValidator>> {
+        self.validator.as_ref()
     }
 
     /// Start the proxy server
@@ -43,19 +67,63 @@ impl ProxyServer {
 
         println!("Proxy server listening on {}", addr);
 
+        let validator = self.validator.clone();
+
         loop {
             let (stream, _) = listener.accept().await?;
             let io = TokioIo::new(stream);
 
-            let _config = self.config.clone();
+            let validator = validator.clone();
 
             tokio::task::spawn(async move {
-                // TODO: Implement actual proxy logic in task 15B
-                let service = service_fn(|_req: Request<Incoming>| {
+                let service = service_fn(move |req: Request<Incoming>| {
+                    let validator = validator.clone();
                     async move {
-                        // Placeholder: return 501 Not Implemented
+                        // Validate the request if validator is configured
+                        if let Some(v) = validator {
+                            let result = v.validate_request(&req).await;
+
+                            if !result.is_valid {
+                                // Validation failed - return 400 Bad Request with violations
+                                let error_body = serde_json::to_vec(&json!({
+                                    "error": "Request validation failed",
+                                    "violations": result.violations.iter().map(|v| {
+                                        json!({
+                                            "type": v.violation_type.to_string(),
+                                            "location": v.location,
+                                            "rule_id": v.rule_id,
+                                            "operation_id": v.operation_id,
+                                            "sample": v.payload_sample,
+                                        })
+                                    }).collect::<Vec<_>>()
+                                })).unwrap_or_default();
+
+                                return Ok::<_, hyper::Error>(Response::builder()
+                                    .status(400)
+                                    .header("content-type", "application/json")
+                                    .body(Full::new(Bytes::from(error_body)))
+                                    .unwrap());
+                            }
+
+                            // TODO: Forward the request to the actual target (task 15B.3+)
+                            // For now, just return 200 OK indicating validation passed
+                            let success_body = serde_json::to_vec(&json!({
+                                "status": "validated",
+                                "operation_id": result.match_result
+                                    .and_then(|r| r.ok())
+                                    .and_then(|r| r.operation_id),
+                            })).unwrap_or_default();
+
+                            return Ok::<_, hyper::Error>(Response::builder()
+                                .status(200)
+                                .header("content-type", "application/json")
+                                .body(Full::new(Bytes::from(success_body)))
+                                .unwrap());
+                        }
+
+                        // No validator configured - return 501
                         Ok::<_, hyper::Error>(Response::new(Full::new(Bytes::from(
-                            "Proxy validation not yet implemented",
+                            "Proxy validation not configured",
                         ))))
                     }
                 });
