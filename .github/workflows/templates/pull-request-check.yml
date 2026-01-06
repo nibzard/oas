@@ -1,0 +1,247 @@
+# Pull Request Check Workflow Template
+# Purpose: Allow unsigned specs on PRs, but warn about them
+# Usage: Copy to .github/workflows/pull-request-check.yml and customize
+
+name: Pull Request Signature Check
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  verify-signatures-pr:
+    name: Verify Signatures (PR Mode)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-pr-sig-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-pr-sig-
+
+      - name: Build oas-verify
+        run: |
+          cd oas-verify
+          cargo build --release
+
+      - name: Setup signature policy (optional)
+        id: policy
+        run: |
+          POLICY_FILE=".github/signature-policy.json"
+
+          if [ -f "$POLICY_FILE" ]; then
+            echo "Using signature policy from $POLICY_FILE"
+            echo "policy=$POLICY_FILE" >> $GITHUB_OUTPUT
+            echo "has_policy=true" >> $GITHUB_OUTPUT
+          elif [ -n "${{ secrets.SIGNATURE_POLICY }}" ]; then
+            echo "${{ secrets.SIGNATURE_POLICY }}" > /tmp/signature-policy.json
+            echo "Using signature policy from secrets"
+            echo "policy=/tmp/signature-policy.json" >> $GITHUB_OUTPUT
+            echo "has_policy=true" >> $GITHUB_OUTPUT
+          else
+            echo "No signature policy - PR mode allows unsigned"
+            echo "has_policy=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Setup trusted keys (optional)
+        run: |
+          mkdir -p ~/.oas-verify/trusted-keys
+
+          if [ -n "${{ secrets.OAS_VERIFY_TRUSTED_KEY }}" ]; then
+            echo "${{ secrets.OAS_VERIFY_TRUSTED_KEY }}" > ~/.oas-verify/trusted-keys/ci.pem
+            echo "Added trusted key"
+          else
+            echo "No trusted key configured - PR mode"
+          fi
+
+      - name: Find OpenAPI specs
+        id: find-specs
+        run: |
+          SPECS=$(find . -name "openapi.yaml" -o -name "openapi.yml" -o -name "openapi.json" | grep -v node_modules | grep -v target | sort)
+          SPEC_COUNT=$(echo "$SPECS" | grep -c '^' || echo "0")
+
+          if [ "$SPEC_COUNT" -eq 0 ]; then
+            echo "No OpenAPI specs found"
+            echo "specs=0" >> $GITHUB_OUTPUT
+          else
+            echo "$SPECS" > /tmp/specs.txt
+            echo "Found $SPEC_COUNT spec(s) in PR"
+            echo "specs=$SPEC_COUNT" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Verify specs (warn on unsigned)
+        id: verify
+        run: |
+          if [ ! -f /tmp/specs.txt ]; then
+            echo "No specs to verify"
+            exit 0
+          fi
+
+          VERIFY_BIN="./oas-verify/target/release/oas-verify"
+          FAILED=0
+          UNSIGNED=0
+          UNTRUSTED=0
+          VERIFIED=0
+
+          echo "## Pull Request Signature Check" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Spec | Status | Details |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|--------|---------|" >> $GITHUB_STEP_SUMMARY
+
+          POLICY_ARG=""
+          if [ "${{ steps.policy.outputs.has_policy }}" == "true" ]; then
+            POLICY_ARG="--allowed-signers ${{ steps.policy.outputs.policy }}"
+          fi
+
+          while IFS= read -r spec; do
+            ATTESTATION="${spec%.*}.sigstore"
+
+            if [ ! -f "$ATTESTATION" ]; then
+              echo "| \`$spec\` | ⚠️ UNSIGNED | No attestation (OK for PR) |" >> $GITHUB_STEP_SUMMARY
+              UNSIGNED=$((UNSIGNED + 1))
+              continue
+            fi
+
+            if VERIFY_OUTPUT=$($VERIFY_BIN verify-attestation "$ATTESTATION" $POLICY_ARG 2>&1); then
+              echo "| \`$spec\` | ✅ VERIFIED | Valid signature |" >> $GITHUB_STEP_SUMMARY
+              VERIFIED=$((VERIFIED + 1))
+            else
+              EXIT_CODE=$?
+              if echo "$VERIFY_OUTPUT" | grep -q "not in allowed_signers"; then
+                echo "| \`$spec\` | ⚠️ UNTRUSTED | Signer not in allowed_signers |" >> $GITHUB_STEP_SUMMARY
+                UNTRUSTED=$((UNTRUSTED + 1))
+              else
+                echo "| \`$spec\` | ❌ FAILED | Invalid signature |" >> $GITHUB_STEP_SUMMARY
+                FAILED=$((FAILED + 1))
+              fi
+            fi
+          done < /tmp/specs.txt
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**PR Summary:** $VERIFIED verified, $UNTRUSTED untrusted, $FAILED failed, $UNSIGNED unsigned" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "> **Note:** Unsigned specs are allowed on PRs but must be signed before merging to main." >> $GITHUB_STEP_SUMMARY
+
+          echo "verified=$VERIFIED" >> $GITHUB_OUTPUT
+          echo "failed=$FAILED" >> $GITHUB_OUTPUT
+          echo "unsigned=$UNSIGNED" >> $GITHUB_OUTPUT
+          echo "untrusted=$UNTRUSTED" >> $GITHUB_OUTPUT
+
+      - name: Check PR readiness
+        id: readiness
+        run: |
+          FAILED="${{ steps.verify.outputs.failed }}"
+          UNSIGNED="${{ steps.verify.outputs.unsigned }}"
+          UNTRUSTED="${{ steps.verify.outputs.untrusted }}"
+          VERIFIED="${{ steps.verify.outputs.verified }}"
+
+          echo "ready=true" >> $GITHUB_OUTPUT
+          MESSAGE=""
+
+          if [ "$FAILED" -gt 0 ]; then
+            echo "ready=false" >> $GITHUB_OUTPUT
+            MESSAGE="❌ $FAILED spec(s) with invalid signatures must be fixed"
+          fi
+
+          if [ "$UNTRUSTED" -gt 0 ]; then
+            echo "ready=false" >> $GITHUB_OUTPUT
+            MESSAGE="${MESSAGE}⚠️ $UNTRUSTED spec(s) signed by untrusted identities\n"
+          fi
+
+          if [ "$UNSIGNED" -gt 0 ]; then
+            if [ -z "$MESSAGE" ]; then
+              MESSAGE="⚠️ $UNSIGNED unsigned spec(s) - add attestations before merging to main"
+            fi
+          fi
+
+          echo "message=$MESSAGE" >> $GITHUB_OUTPUT
+
+      - name: Comment on PR
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const verified = '${{ steps.verify.outputs.verified }}';
+            const failed = '${{ steps.verify.outputs.failed }}';
+            const unsigned = '${{ steps.verify.outputs.unsigned }}';
+            const untrusted = '${{ steps.verify.outputs.untrusted }}';
+            const ready = '${{ steps.readiness.outputs.ready }}';
+            const message = `${{ steps.readiness.outputs.message }}`;
+
+            const emoji = ready === 'true' ? '✅' : '⚠️';
+            const status = ready === 'true' ? 'Ready' : 'Action Needed';
+
+            const body = `
+            ## ${emoji} Signature Check Results
+
+            **Status:** ${status}
+
+            | Metric | Count |
+            |--------|-------|
+            | ✅ Verified | ${verified} |
+            | ⚠️ Unsigned | ${unsigned} |
+            | ❌ Failed | ${failed} |
+            | ⚠️ Untrusted | ${untrusted} |
+
+            ${message}
+
+            ---
+
+            *This is an automated check. Unsigned specs are allowed on PRs but must be signed before merging to main.*
+            `;
+
+            // Find existing comment
+            const { data: comments } = await github.rest.issues.listComments({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              issue_number: context.issue.number,
+            });
+
+            const botComment = comments.find(comment =>
+              comment.user.type === 'Bot' &&
+              comment.body.includes('Signature Check Results')
+            );
+
+            if (botComment) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: botComment.id,
+                body: body
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body: body
+              });
+            }
+
+      - name: PR check status
+        run: |
+          FAILED="${{ steps.verify.outputs.failed }}"
+
+          if [ "$FAILED" -gt 0 ]; then
+            echo "PR check failed: invalid signatures must be fixed"
+            exit 1
+          fi
+
+          echo "PR check passed"

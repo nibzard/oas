@@ -739,7 +739,7 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 		→ Completed: 2026-01-06
 		→ Commit: 63073b1 "feat: add --allowed-signers flag for signature verification policy"
 		→ Unblocks: E5 task for --attestation-policy flag and E5 task for integration tests
-	•	[E5] Implement --attestation-policy flag that loads policy file with signature trust rules. [phase3-policy]
+	•	[E5] ~~Implement --attestation-policy flag that loads policy file with signature trust rules.~~ [phase3-policy] [COMPLETED 2026-01-06 (dea7d48): Added --attestation-policy CLI flag to both 'verify' and 'verify-attestation' subcommands. Flag loads SignaturePolicy JSON files with trust rules. Integrated with attestation verification logic. Policy takes precedence over --allowed-signers when both provided. Policy validation enforces schema compliance (version, trust_level, allowed_signers structure).]
 	•	[E5] ✅ DONE Add signature verification to GitHub Action: fail PR if spec is unsigned or signed by untrusted identity. [phase3-policy]
 		→ Updated verify-attestation.yml workflow with policy enforcement
 		→ Added signature policy setup step (file or secrets)
@@ -819,7 +819,12 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	→ Clear error messages for unauthorized access attempts
 	→ Unit tests covering all permission scenarios
 	•	[x] [E6] Implement audit log query CLI: oas-verify audit-log --query "spec-hash:<hash>" or "signer:<email>". [phase3-enterprise] [2026-01-06] COMPLETED: Audit log query CLI with filters
-	•	[E6] Add enterprise CI workflow templates: RBAC enforcement, audit log archiving, policy as code testing. [phase3-ci]
+	•	[x] [E6] Add enterprise CI workflow templates: RBAC enforcement, audit log archiving, policy as code testing. [phase3-ci] [COMPLETED 2026-01-06]
+		→ Created .github/workflows/enterprise-rbac.yml - RBAC enforcement workflow with permission checks, validation, and audit reporting
+		→ Created .github/workflows/enterprise-audit-archive.yml - Audit log archiving with scheduled runs, statistics, and integrity checks
+		→ Created .github/workflows/enterprise-policy-testing.yml - OPA policy testing with compliance checks and bundle building
+		→ Created docs/enterprise-ci-workflows.md - Complete documentation for using the workflows
+		→ Commit: 7312ab9
 	•	[E5] Add integration tests for Rego policy evaluation, RBAC enforcement, audit log integrity. [phase3-enterprise]
 
 14E) Documentation & release preparation (Phase 3)
