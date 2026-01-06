@@ -5,6 +5,8 @@
 
 use crate::fingerprint::FingerprintOutput;
 use crate::report::ValidationReport;
+use ed25519::signature::Verifier;
+use ed25519::Signature;
 use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -382,6 +384,9 @@ pub fn generate_key(output_path: &Path) -> Result<SigningKeyPair, AttestationErr
     Ok(key_pair)
 }
 
+/// Default trusted public key path
+pub const DEFAULT_TRUSTED_KEY_DIR: &str = "~/.oas-verify/trusted-keys";
+
 /// Expand tilde in path
 pub fn expand_tilde(path: &str) -> String {
     if path.starts_with("~/") {
@@ -390,6 +395,154 @@ pub fn expand_tilde(path: &str) -> String {
         }
     }
     path.to_string()
+}
+
+/// Load public key from PEM file
+pub fn load_public_key(path: &Path) -> Result<VerifyingKey, AttestationError> {
+    let pem_str = std::fs::read_to_string(path)?;
+
+    // Parse PEM
+    let pem = pem::parse(&pem_str).map_err(|e| AttestationError::Key(e.to_string()))?;
+
+    // Accept both public and private key PEMs (extract public from private)
+    let key_bytes = if pem.tag() == "OAS VERIFY PUBLIC KEY" {
+        // Public key PEM
+        pem.contents()
+    } else if pem.tag() == "OAS VERIFY PRIVATE KEY" {
+        // Private key PEM - derive public key from it
+        let private_bytes = pem.contents();
+        if private_bytes.len() != 32 {
+            return Err(AttestationError::InvalidKeyFormat(format!(
+                "Expected 32 bytes for private key, got {}", private_bytes.len()
+            )));
+        }
+        let mut seed = [0u8; 32];
+        seed.copy_from_slice(private_bytes);
+        let signing_key = SigningKey::from_bytes(&seed);
+        return Ok(signing_key.verifying_key());
+    } else {
+        return Err(AttestationError::InvalidKeyFormat(format!(
+            "Expected 'OAS VERIFY PUBLIC KEY' or 'OAS VERIFY PRIVATE KEY', got '{}'",
+            pem.tag()
+        )));
+    };
+
+    // Ed25519 public key is 32 bytes
+    if key_bytes.len() != 32 {
+        return Err(AttestationError::InvalidKeyFormat(format!(
+            "Expected 32 bytes for public key, got {}",
+            key_bytes.len()
+        )));
+    }
+
+    let mut bytes = [0u8; 32];
+    bytes.copy_from_slice(key_bytes);
+
+    VerifyingKey::from_bytes(&bytes)
+        .map_err(|e| AttestationError::Key(format!("Invalid public key: {}", e)))
+}
+
+impl SigningKeyPair {
+    /// Export public key as PEM
+    pub fn export_public_key_pem(&self) -> String {
+        let pem = pem::Pem::new(
+            "OAS VERIFY PUBLIC KEY".to_string(),
+            self.verifying_key.to_bytes().to_vec(),
+        );
+        pem::encode(&pem)
+    }
+
+    /// Save public key to file
+    pub fn save_public_key_file(&self, path: &Path) -> Result<(), AttestationError> {
+        let pem_str = self.export_public_key_pem();
+
+        // Create parent directory if needed
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+
+        std::fs::write(path, pem_str)?;
+
+        Ok(())
+    }
+}
+
+/// Verify an attestation envelope and return the payload
+pub fn verify_attestation(
+    envelope: &DsseEnvelope,
+    verifying_key: &VerifyingKey,
+) -> Result<AttestationPayload, AttestationError> {
+    // Decode base64 payload
+    let engine = base64::engine::general_purpose::STANDARD;
+    let payload_bytes = engine.decode(&envelope.payload)?;
+
+    // Verify signature
+    if envelope.signatures.is_empty() {
+        return Err(AttestationError::Signature(
+            "No signatures found in envelope".to_string(),
+        ));
+    }
+
+    // Check all signatures - at least one must verify
+    let mut last_error = None;
+    for sig in &envelope.signatures {
+        let sig_bytes = engine.decode(&sig.sig)?;
+        let signature = Signature::from_slice(&sig_bytes)
+            .map_err(|e| AttestationError::Signature(format!("Invalid signature format: {}", e)))?;
+
+        match verifying_key.verify(&payload_bytes, &signature) {
+            Ok(()) => {
+                // Signature verified - parse payload
+                let payload: AttestationPayload = serde_json::from_slice(&payload_bytes)?;
+                return Ok(payload);
+            }
+            Err(e) => {
+                last_error = Some(AttestationError::Signature(format!("Signature verification failed: {}", e)));
+            }
+        }
+    }
+
+    // No signature verified
+    Err(last_error.unwrap_or_else(|| {
+        AttestationError::Signature("No valid signatures found".to_string())
+    }))
+}
+
+/// Load attestation from file
+pub fn load_attestation(path: &Path) -> Result<DsseEnvelope, AttestationError> {
+    let content = std::fs::read_to_string(path)?;
+    let envelope: DsseEnvelope = serde_json::from_str(&content)?;
+    Ok(envelope)
+}
+
+/// Find trusted keys from directory
+pub fn find_trusted_keys(dir: &Path) -> Result<Vec<VerifyingKey>, AttestationError> {
+    let mut keys = Vec::new();
+
+    if !dir.exists() {
+        return Ok(keys);
+    }
+
+    let entries = std::fs::read_dir(dir)
+        .map_err(|e| AttestationError::Io(std::io::Error::new(std::io::ErrorKind::NotFound, e)))?;
+
+    for entry in entries {
+        let entry = entry?;
+        let path = entry.path();
+
+        // Only try .pem files
+        if path.extension().and_then(|s| s.to_str()) == Some("pem") {
+            match load_public_key(&path) {
+                Ok(key) => keys.push(key),
+                Err(_) => {
+                    // Skip invalid keys, don't fail
+                    continue;
+                }
+            }
+        }
+    }
+
+    Ok(keys)
 }
 
 #[cfg(test)]
@@ -477,7 +630,7 @@ mod tests {
         let sig_bytes = base64::engine::general_purpose::STANDARD
             .decode(&envelope.signatures[0].sig)
             .unwrap();
-        let signature = ed25519::Signature::from_slice(&sig_bytes).unwrap();
+        let signature = Signature::from_slice(&sig_bytes).unwrap();
         key_pair.verifying_key.verify(&payload_bytes, &signature).unwrap();
     }
 

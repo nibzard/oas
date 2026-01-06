@@ -8,7 +8,7 @@ use oas_verify::{
     policy::{MinSeverity, Policy},
     report::ValidationReport,
     rules::{RuleRegistry, Severity},
-    attestation::{self, AttestationPayload, SigningKeyPair, DEFAULT_KEY_PATH},
+    attestation::{self, AttestationPayload, SigningKeyPair, DEFAULT_KEY_PATH, DEFAULT_TRUSTED_KEY_DIR},
 };
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -95,6 +95,17 @@ enum Commands {
         /// Output format (text, json)
         #[arg(short, long, default_value = "text")]
         format: String,
+    },
+    /// Verify an attestation signature
+    VerifyAttestation {
+        /// Path to attestation file (.sigstore)
+        attestation: String,
+        /// Path to trusted public key (PEM format)
+        #[arg(long)]
+        key: Option<String>,
+        /// Show attestation payload details
+        #[arg(long)]
+        show_payload: bool,
     },
 }
 
@@ -585,6 +596,140 @@ fn main() {
                     println!("\n✓ No breaking changes ({} additive change(s))", additive_count);
                 } else if result.operations_added.is_empty() && result.operations_removed.is_empty() && result.operations_changed.is_empty() {
                     println!("\n✓ No changes detected");
+                }
+            }
+        }
+        Commands::VerifyAttestation { attestation, key, show_payload } => {
+            let attestation_path = Path::new(&attestation);
+
+            // Load attestation
+            let envelope = match attestation::load_attestation(attestation_path) {
+                Ok(e) => e,
+                Err(e) => {
+                    eprintln!("Error loading attestation: {}", e);
+                    std::process::exit(1);
+                }
+            };
+
+            // Determine which key(s) to use for verification
+            let verifying_keys = if let Some(key_path) = key {
+                // Load specific key
+                let expanded = attestation::expand_tilde(&key_path);
+                let path = PathBuf::from(expanded);
+                match attestation::load_public_key(&path) {
+                    Ok(k) => vec![k],
+                    Err(e) => {
+                        eprintln!("Error loading public key from {}: {}", key_path, e);
+                        std::process::exit(2);
+                    }
+                }
+            } else {
+                // Try trusted keys directory
+                let trusted_dir_expanded = attestation::expand_tilde(DEFAULT_TRUSTED_KEY_DIR);
+                let trusted_dir = PathBuf::from(trusted_dir_expanded);
+                match attestation::find_trusted_keys(&trusted_dir) {
+                    Ok(keys) => {
+                        if keys.is_empty() {
+                            eprintln!("No trusted keys found in {}", trusted_dir.display());
+                            eprintln!("Please specify a public key with --key or place keys in {}", DEFAULT_TRUSTED_KEY_DIR);
+                            std::process::exit(2);
+                        }
+                        keys
+                    }
+                    Err(e) => {
+                        eprintln!("Error reading trusted keys directory: {}", e);
+                        std::process::exit(2);
+                    }
+                }
+            };
+
+            // Try to verify with each key
+            let mut verified_payload = None;
+            for verifying_key in &verifying_keys {
+                match attestation::verify_attestation(&envelope, verifying_key) {
+                    Ok(payload) => {
+                        verified_payload = Some(payload);
+                        break;
+                    }
+                    Err(_) => {
+                        // Try next key
+                        continue;
+                    }
+                }
+            }
+
+            let payload = match verified_payload {
+                Some(p) => p,
+                None => {
+                    eprintln!("✗ Signature verification failed");
+                    eprintln!("Tried {} key(s)", verifying_keys.len());
+                    std::process::exit(1);
+                }
+            };
+
+            // Success!
+            println!("✓ Valid signature");
+
+            // Show attestation details
+            println!("\nAttestation Details:");
+            println!("  Tool: {} v{}", payload.tool, payload.tool_version);
+            if let Some(sv) = &payload.suite_version {
+                println!("  Suite Version: {}", sv);
+            }
+
+            // Convert timestamp to readable format
+            let datetime = std::time::UNIX_EPOCH + std::time::Duration::from_secs(payload.timestamp);
+            if let Ok(datetime) = datetime.elapsed() {
+                let secs = datetime.as_secs();
+                if secs < 60 {
+                    println!("  Timestamp: {} seconds ago", secs);
+                } else if secs < 3600 {
+                    println!("  Timestamp: {} minutes ago", secs / 60);
+                } else if secs < 86400 {
+                    println!("  Timestamp: {} hours ago", secs / 3600);
+                } else {
+                    println!("  Timestamp: {} days ago", secs / 86400);
+                }
+            }
+
+            if let Some(subject) = &payload.subject {
+                println!("  Subject: {}", subject);
+            }
+
+            println!("\nValidation Report:");
+            println!("  Outcome: {}", payload.validation_report.outcome);
+            println!("  OAS Version: {}", payload.validation_report.oas_version);
+
+            if let Some(summary) = &payload.validation_report.summary {
+                println!("  Issues: {} total, {} error, {} warn, {} info",
+                    summary.total, summary.error, summary.warn, summary.info);
+            }
+
+            if !payload.validation_report.issues.is_empty() {
+                println!("\n  Issues:");
+                for issue in &payload.validation_report.issues {
+                    println!("    - [{}] {} at {}: {}",
+                        issue.severity, issue.code, issue.json_pointer, issue.message);
+                }
+            }
+
+            println!("\nFingerprint:");
+            println!("  SHA-256: {}", &payload.fingerprint.sha256[..16]);
+            println!("  Surface SHA-256: {}", &payload.fingerprint.surface_sha256[..16]);
+            if let Some(len) = payload.fingerprint.byte_length {
+                println!("  Size: {} bytes", len);
+            }
+            if !payload.fingerprint.operations.is_empty() {
+                println!("  Operations: {}", payload.fingerprint.operations.len());
+            }
+
+            if show_payload {
+                println!("\nFull Payload:");
+                match serde_json::to_string_pretty(&payload) {
+                    Ok(json) => println!("{}", json),
+                    Err(e) => {
+                        eprintln!("Error serializing payload: {}", e);
+                    }
                 }
             }
         }
