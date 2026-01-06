@@ -340,7 +340,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#path-item-object"
     description: Path Item Object property names MUST NOT be $ref or any HTTP method name (get, put, post, delete, options, head, patch, trace)
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   # Tag Object rules

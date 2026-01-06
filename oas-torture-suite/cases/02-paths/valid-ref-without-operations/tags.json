@@ -1,0 +1,5 @@
+{
+  "category": "paths",
+  "rules": ["OAS31.PATHS.RESERVED_OPERATION_NAME"],
+  "tags": ["path-item", "ref", "operations", "validation"]
+}

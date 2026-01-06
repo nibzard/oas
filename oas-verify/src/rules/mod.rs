@@ -89,6 +89,7 @@ impl RuleRegistry {
         self.register(Box::new(struct_rules::MissingInfo));
         self.register(Box::new(struct_rules::MissingPaths));
         self.register(Box::new(struct_rules::PathsInvalidType));
+        self.register(Box::new(struct_rules::ReservedOperationNames));
 
         // Info object rules
         self.register(Box::new(info_rules::MissingTitle));
@@ -279,6 +280,7 @@ mod struct_rules {
     pub struct MissingInfo;
     pub struct MissingPaths;
     pub struct PathsInvalidType;
+    pub struct ReservedOperationNames;
 
     impl Rule for MissingOpenApi {
         fn id(&self) -> &'static str {
@@ -365,6 +367,46 @@ mod struct_rules {
             }
             issues
         }
+    }
+
+    impl Rule for ReservedOperationNames {
+        fn id(&self) -> &'static str {
+            "OAS31.PATHS.RESERVED_OPERATION_NAME"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path_key, path_item) in paths_obj {
+                            // Check if this path item has reserved property names used incorrectly
+                            if let Some(path_item_obj) = path_item.as_object() {
+                                // Specifically check for $ref being used alongside HTTP method operations
+                                // This is the most common violation
+                                if path_item_obj.contains_key("$ref") {
+                                    for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                        if path_item_obj.contains_key(*method) {
+                                            issues.push(ValidationIssue::error(
+                                                self.id(),
+                                                &format!("#/paths/{}", escape_json_pointer(path_key)),
+                                                &format!("Path Item Object MUST NOT mix reserved '$ref' property with HTTP method operations (found '$ref' and '{}')", method)
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    fn escape_json_pointer(segment: &str) -> String {
+        segment.replace('~', "~0").replace('/', "~1")
     }
 }
 
@@ -2373,6 +2415,93 @@ mod tests {
 
         assert!(!issues.is_empty());
         assert!(issues.iter().any(|i| i.rule_id == "OAS31.PATHS.INVALID_TYPE"));
+    }
+
+    #[test]
+    fn test_reserved_operation_name_ref_with_get() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "paths": {
+                "/api": {
+                    "$ref": "#/components/pathItems/Api",
+                    "get": {
+                        "responses": {"200": {"description": "OK"}}
+                    }
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.PATHS.RESERVED_OPERATION_NAME"));
+        let issue = issues.iter().find(|i| i.rule_id == "OAS31.PATHS.RESERVED_OPERATION_NAME").unwrap();
+        assert!(issue.json_pointer == "#/paths/~1api");
+        assert!(issue.message.contains("reserved"));
+        assert!(issue.message.contains("$ref"));
+        assert!(issue.message.contains("get"));
+    }
+
+    #[test]
+    fn test_reserved_operation_name_ref_with_multiple_methods() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "$ref": "#/components/pathItems/User",
+                    "get": {"responses": {"200": {"description": "OK"}}},
+                    "post": {"responses": {"201": {"description": "Created"}}},
+                    "put": {"responses": {"200": {"description": "Updated"}}}
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        let reserved_issues: Vec<_> = issues.iter().filter(|i| i.rule_id == "OAS31.PATHS.RESERVED_OPERATION_NAME").collect();
+        assert_eq!(reserved_issues.len(), 3); // get, post, put
+    }
+
+    #[test]
+    fn test_valid_path_with_ref_only() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "paths": {
+                "/api": {
+                    "$ref": "#/components/pathItems/Api"
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(issues.iter().all(|i| i.rule_id != "OAS31.PATHS.RESERVED_OPERATION_NAME"));
+    }
+
+    #[test]
+    fn test_valid_path_with_operations_only() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "paths": {
+                "/api": {
+                    "get": {"responses": {"200": {"description": "OK"}}},
+                    "post": {"responses": {"201": {"description": "Created"}}}
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(issues.iter().all(|i| i.rule_id != "OAS31.PATHS.RESERVED_OPERATION_NAME"));
     }
 
     #[test]
