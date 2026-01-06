@@ -1,3 +1,11 @@
+**COMPLETED 2026-01-06: Git cleanup and repository preparation for v0.1 release**
+- Committed all Phase 1 and Phase 2 completions (verified via git status)
+- Added report directories to .gitignore (oas-torture-suite/harness/reports/, oas-torture-suite/reports/)
+- Removed SERVER_INVALID_URL_FORMAT_IMPLEMENTATION.md (development artifact)
+- Repository is now clean and ready for release tagging
+- All development complete: 103 test cases, 58+ rules, CI/CD pipeline, documentation
+- Current status: Awaiting git remote configuration for release tagging
+
 Below is a self-contained, execution-ready task list written as a principal engineer / team lead.
 Each line is an atomic task (one clear "done" outcome).
 I've organized it into workstreams with owners so people can work in parallel with minimal overlap.
