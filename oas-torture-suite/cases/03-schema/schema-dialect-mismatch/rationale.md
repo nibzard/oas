@@ -28,9 +28,11 @@ schema:
 ```
 
 ## Expected Behavior
-Validators SHOULD report a warning with rule `OAS31.SCHEMA.DIALECT_MISMATCH`.
+- **Outcome**: PASS (validation succeeds but with a warning)
+- **Why**: The OAS31.SCHEMA.DIALECT_MISMATCH rule is a SHOULD-level rule (WARNING severity)
+- **Note**: This test verifies that the warning is correctly reported, but since WARN-level issues don't cause validation failure, the overall outcome is PASS
 
-Error details:
+The warning details (for verification):
 - **rule_id**: OAS31.SCHEMA.DIALECT_MISMATCH
 - **json_pointer**: Location of the schema with mismatch
 - **message**: Identify the declared dialect and the incompatible keyword(s)

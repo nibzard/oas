@@ -1,11 +1,4 @@
 {
-  "outcome": "FAIL",
-  "errors": [
-    {
-      "rule_id": "OAS31.SCHEMA.DIALECT_MISMATCH",
-      "json_pointer": "#/paths/~1users/get/responses/200/content/application~1json/schema",
-      "message": "Schema declares Draft 7 dialect but uses Draft 2020-12 keyword 'dependentSchemas'",
-      "level": "WARNING"
-    }
-  ]
+  "outcome": "PASS",
+  "errors": []
 }

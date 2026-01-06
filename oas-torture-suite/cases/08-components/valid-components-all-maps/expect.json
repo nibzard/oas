@@ -1,4 +1,11 @@
 {
-  "outcome": "PASS",
-  "errors": []
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.COMPONENTS.INVALID_KEY_FORMAT",
+      "json_pointer": "#/components/pathItems/~1users~1{id}",
+      "message": "Component key '/users/{id}' must match pattern ^[a-zA-Z0-9._-]+$",
+      "level": "ERROR"
+    }
+  ]
 }

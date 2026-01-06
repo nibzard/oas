@@ -110,6 +110,7 @@ impl RuleRegistry {
 
         // Components object rules
         self.register(Box::new(components_rules::InvalidKeyFormat));
+        self.register(Box::new(components_rules::InvalidType));
 
         // Security Scheme object rules
         self.register(Box::new(security_scheme_rules::ApiKeyMissingName));
@@ -509,7 +510,8 @@ mod parameter_rules {
                             if let Some(params) = path_obj.get("parameters").and_then(|v| v.as_array()) {
                                 for (idx, param) in params.iter().enumerate() {
                                     if let Some(param_obj) = param.as_object() {
-                                        if !param_obj.contains_key("name") {
+                                        // Skip Reference Objects - they get name from $ref target
+                                        if !param_obj.contains_key("$ref") && !param_obj.contains_key("name") {
                                             let json_pointer = format!("#/paths/{}/parameters/{}", escape_json_pointer(path), idx);
                                             issues.push(ValidationIssue::error(
                                                 self.id(),
@@ -528,7 +530,8 @@ mod parameter_rules {
                                         if let Some(params) = op_obj.get("parameters").and_then(|v| v.as_array()) {
                                             for (idx, param) in params.iter().enumerate() {
                                                 if let Some(param_obj) = param.as_object() {
-                                                    if !param_obj.contains_key("name") {
+                                                    // Skip Reference Objects - they get name from $ref target
+                                                    if !param_obj.contains_key("$ref") && !param_obj.contains_key("name") {
                                                         let json_pointer = format!("#/paths/{}/{}/parameters/{}", escape_json_pointer(path), method, idx);
                                                         issues.push(ValidationIssue::error(
                                                             self.id(),
@@ -565,7 +568,8 @@ mod parameter_rules {
                             if let Some(params) = path_obj.get("parameters").and_then(|v| v.as_array()) {
                                 for (idx, param) in params.iter().enumerate() {
                                     if let Some(param_obj) = param.as_object() {
-                                        if !param_obj.contains_key("in") {
+                                        // Skip Reference Objects - they get in from $ref target
+                                        if !param_obj.contains_key("$ref") && !param_obj.contains_key("in") {
                                             let json_pointer = format!("#/paths/{}/parameters/{}", escape_json_pointer(path), idx);
                                             issues.push(ValidationIssue::error(
                                                 self.id(),
@@ -584,7 +588,8 @@ mod parameter_rules {
                                         if let Some(params) = op_obj.get("parameters").and_then(|v| v.as_array()) {
                                             for (idx, param) in params.iter().enumerate() {
                                                 if let Some(param_obj) = param.as_object() {
-                                                    if !param_obj.contains_key("in") {
+                                                    // Skip Reference Objects - they get in from $ref target
+                                                    if !param_obj.contains_key("$ref") && !param_obj.contains_key("in") {
                                                         let json_pointer = format!("#/paths/{}/{}/parameters/{}", escape_json_pointer(path), method, idx);
                                                         issues.push(ValidationIssue::error(
                                                             self.id(),
@@ -760,7 +765,8 @@ mod response_rules {
                             if let Some(responses) = path_obj.get("responses").and_then(|v| v.as_object()) {
                                 for (status_code, response) in responses {
                                     if let Some(response_obj) = response.as_object() {
-                                        if !response_obj.contains_key("description") {
+                                        // Skip Reference Objects - they get description from $ref target
+                                        if !response_obj.contains_key("$ref") && !response_obj.contains_key("description") {
                                             let json_pointer = format!("#/paths/{}/responses/{}", escape_json_pointer(path), status_code);
                                             issues.push(ValidationIssue::error(
                                                 self.id(),
@@ -779,7 +785,8 @@ mod response_rules {
                                         if let Some(responses) = op_obj.get("responses").and_then(|v| v.as_object()) {
                                             for (status_code, response) in responses {
                                                 if let Some(response_obj) = response.as_object() {
-                                                    if !response_obj.contains_key("description") {
+                                                    // Skip Reference Objects - they get description from $ref target
+                                                    if !response_obj.contains_key("$ref") && !response_obj.contains_key("description") {
                                                         let json_pointer = format!("#/paths/{}/{}/responses/{}", escape_json_pointer(path), method, status_code);
                                                         issues.push(ValidationIssue::error(
                                                             self.id(),
@@ -1148,6 +1155,7 @@ mod components_rules {
     use std::sync::LazyLock;
 
     pub struct InvalidKeyFormat;
+    pub struct InvalidType;
 
     // Pattern for valid component keys: alphanumeric, dot, dash, underscore
     static VALID_KEY_PATTERN: LazyLock<Regex> = LazyLock::new(|| {
@@ -1183,6 +1191,49 @@ mod components_rules {
                                         &format!("Component key '{}' must match pattern ^[a-zA-Z0-9._-]+$", key)
                                     ));
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+
+    impl Rule for InvalidType {
+        fn id(&self) -> &'static str {
+            "OAS31.COMPONENTS.INVALID_TYPE"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components").and_then(|v| v.as_object()) {
+                    // Check all component subsections must be objects
+                    for subsection_name in &[
+                        "schemas", "responses", "parameters", "examples",
+                        "requestBodies", "headers", "securitySchemes", "links",
+                        "callbacks", "pathItems"
+                    ] {
+                        if let Some(subsection) = components.get(*subsection_name) {
+                            // Check if subsection is not an object
+                            if !subsection.is_object() {
+                                let json_pointer = format!("#/components/{}", subsection_name);
+                                let type_str = match subsection {
+                                    Value::String(_) => "string",
+                                    Value::Array(_) => "array",
+                                    Value::Number(_) => "number",
+                                    Value::Bool(_) => "boolean",
+                                    Value::Null => "null",
+                                    Value::Object(_) => "object", // unreachable
+                                };
+                                issues.push(ValidationIssue::error(
+                                    self.id(),
+                                    &json_pointer,
+                                    &format!("Components subsection '{}' must be an object, not {}", subsection_name, type_str)
+                                ));
                             }
                         }
                     }
@@ -1412,7 +1463,9 @@ mod ref_rules {
                     Value::Object(obj) => {
                         // Check if this is a schema location (has type or properties)
                         // but is NOT a Reference Object (no $ref)
+                        // Skip if schema has explicit $schema declaration (user wants inline)
                         if !obj.contains_key("$ref") &&
+                           !obj.contains_key("$schema") &&
                            (obj.contains_key("type") || obj.contains_key("properties")) {
                             // Check if this is a "simple" schema that should use $ref
                             // Simple: type:object with properties that are basic types
@@ -1434,7 +1487,8 @@ mod ref_rules {
                                             if all_simple {
                                                 // Check if we're in a media type schema position
                                                 // (response/request content schemas)
-                                                if pointer.contains("/content/") && pointer.ends_with("/schema") {
+                                                // But NOT in components (reusable components can have inline schemas)
+                                                if pointer.contains("/content/") && pointer.ends_with("/schema") && !pointer.starts_with("#/components/") {
                                                     issues.push(ValidationIssue::error(
                                                         "OAS31.REF.MISSING_REF_FIELD",
                                                         pointer,
