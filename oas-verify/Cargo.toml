@@ -27,10 +27,6 @@ tempfile = "3"
 name = "oas-verify"
 path = "src/main.rs"
 
-[[bin]]
-name = "test-rules"
-path = "../test_rules.rs"
-
 [lib]
 name = "oas_verify"
 path = "src/lib.rs"

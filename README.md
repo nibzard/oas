@@ -21,7 +21,7 @@ For AI agents, **tool reliability is a first-order constraint for agent reliabil
 
 ## Status
 
-> Draft v0.1 | Target: OAS 3.1 | [SPEC.md](SPEC.md) | [RFC.md](RFC.md) | [TODO.md](TODO.md)
+> v0.1 | Target: OAS 3.0 + 3.1 | [SPEC.md](SPEC.md) | [RFC.md](RFC.md) | [TODO.md](TODO.md) | [OAS_VERSION_TARGET.md](OAS_VERSION_TARGET.md)
 
 ## Hero Claim
 

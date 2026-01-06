@@ -72,6 +72,15 @@ impl RuleRegistry {
         registry
     }
 
+    /// Create a new rule registry with all OAS 3.0 rules registered
+    pub fn new_oas30() -> Self {
+        let mut registry = Self {
+            rules: Vec::new(),
+        };
+        registry.register_oas30_rules();
+        registry
+    }
+
     /// Register all OAS 3.1 rules
     fn register_oas31_rules(&mut self) {
         // Structure rules
@@ -106,8 +115,79 @@ impl RuleRegistry {
         // MediaType object rules
         self.register(Box::new(media_type_rules::InvalidSchemaType));
 
-        // Schema object rules
+        // Schema object rules (OAS 3.1 only - uses JSON Schema Draft 2020-12)
         self.register(Box::new(schema_rules::DialectMismatch));
+
+        // Components object rules
+        self.register(Box::new(components_rules::InvalidKeyFormat));
+        self.register(Box::new(components_rules::InvalidType));
+
+        // Security Scheme object rules
+        self.register(Box::new(security_scheme_rules::MissingType));
+        self.register(Box::new(security_scheme_rules::InvalidType));
+        self.register(Box::new(security_scheme_rules::ApiKeyMissingName));
+        self.register(Box::new(security_scheme_rules::ApiKeyMissingIn));
+        self.register(Box::new(security_scheme_rules::HttpSchemeRequired));
+        self.register(Box::new(security_scheme_rules::OAuthFlowsRequired));
+        self.register(Box::new(security_scheme_rules::OpenIdUrlRequired));
+
+        // Reference object rules
+        self.register(Box::new(ref_rules::MissingRefField));
+        self.register(Box::new(ref_rules::LocalNotFound));
+        self.register(Box::new(ref_rules::CycleDetected));
+        self.register(Box::new(ref_rules::SiblingNotAllowed));
+        self.register(Box::new(ref_rules::RemoteBlocked));
+
+        // Tag object rules
+        self.register(Box::new(tag_rules::MissingName));
+
+        // Link object rules
+        self.register(Box::new(link_rules::MissingOperationRef));
+
+        // Callback object rules
+        self.register(Box::new(callback_rules::MissingRef));
+    }
+
+    /// Register all OAS 3.0 rules
+    ///
+    /// OAS 3.0 uses JSON Schema Draft 05 (a subset), so the schema dialect
+    /// mismatch rule is not applicable. All other structural and validation
+    /// rules are identical between OAS 3.0 and 3.1.
+    fn register_oas30_rules(&mut self) {
+        // Structure rules
+        self.register(Box::new(struct_rules::MissingOpenApi));
+        self.register(Box::new(struct_rules::MissingInfo));
+        self.register(Box::new(struct_rules::MissingPaths));
+        self.register(Box::new(struct_rules::PathsInvalidType));
+
+        // Info object rules
+        self.register(Box::new(info_rules::MissingTitle));
+        self.register(Box::new(info_rules::MissingVersion));
+
+        // Operation object rules
+        self.register(Box::new(operation_rules::ResponsesRequired));
+        self.register(Box::new(operation_rules::DuplicateOperationId));
+        self.register(Box::new(operation_rules::DuplicateParameters));
+        self.register(Box::new(operation_rules::RequestBodyWithGetMethod));
+
+        // Parameter object rules
+        self.register(Box::new(parameter_rules::MissingName));
+        self.register(Box::new(parameter_rules::MissingIn));
+        self.register(Box::new(parameter_rules::InvalidInValue));
+        self.register(Box::new(parameter_rules::PathRequiredMustBeTrue));
+
+        // Response object rules
+        self.register(Box::new(response_rules::MissingDescription));
+
+        // RequestBody object rules
+        self.register(Box::new(requestbody_rules::ContentRequired));
+        self.register(Box::new(requestbody_rules::ContentNotObject));
+
+        // MediaType object rules
+        self.register(Box::new(media_type_rules::InvalidSchemaType));
+
+        // NOTE: Schema dialect mismatch rule NOT registered for OAS 3.0
+        // OAS 3.0 uses JSON Schema Draft 05 (subset), not Draft 2020-12
 
         // Components object rules
         self.register(Box::new(components_rules::InvalidKeyFormat));
