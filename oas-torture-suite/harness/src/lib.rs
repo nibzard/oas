@@ -19,6 +19,7 @@ pub struct TestCase {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Expectation {
     pub outcome: String,
+    #[serde(default)]
     pub errors: Vec<ExpectedError>,
 }
 

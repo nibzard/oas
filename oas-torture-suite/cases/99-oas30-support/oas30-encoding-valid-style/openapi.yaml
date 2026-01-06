@@ -24,6 +24,7 @@ paths:
       parameters:
         - name: id
           in: path
+          required: true
           style: simple
           schema:
             type: string
