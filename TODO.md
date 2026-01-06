@@ -824,7 +824,16 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 → Pre-launch checklist for enterprise go-live
 → 400+ lines of comparison documentation
 → Commit: eb5fe5e "feat: add enterprise feature comparison document"
-	•	[E6] Write "How to enforce signature policies in CI/CD" guide with GitHub Action examples. [phase3-docs]
+	•	[E6] Write "How to enforce signature policies in CI/CD" guide with GitHub Action examples. [phase3-docs] → **COMPLETED 2026-01-06: Wrote "How to enforce signature policies in CI/CD" guide**
+→ Created docs/cicd-signature-policies-guide.md with comprehensive CI/CD integration guide
+→ GitHub Actions examples: basic enforcement, environment-specific, multi-spec, matrix signing
+→ GitLab CI examples: basic pipeline, environment-specific, CI/CD variables
+→ Jenkins examples: declarative pipeline, environment-aware verification
+→ Advanced patterns: branch protection, signed commits, automatic signing, OPA integration, audit logs, compliance reporting
+→ Troubleshooting section covering common errors and solutions
+→ Best practices: separate policies by environment, key rotation, GitHub secrets, branch protection
+→ 8 detailed sections with code examples for all major CI/CD platforms
+→ Commit: bc52615
 	•	[✓] Draft Phase 3 success metrics: attestation adoption rate, enterprise customer count, policy gate usage. [phase3-planning] → **COMPLETED 2026-01-06: Drafted comprehensive Phase 3 success metrics**
 	→ Created docs/phase3-metrics.md with complete metrics framework
 	→ 9 metric categories: Adoption, Technical, Security, Community, Business, Compliance, Quality, Benchmark, Reporting
