@@ -1048,8 +1048,13 @@ Identify discrepancies between spec and runtime behavior over time.
 		→ Supports nested objects and arrays, thread-safe with Arc<RwLock>, JSON export functionality
 		→ 12 comprehensive unit tests, all passing
 		→ Commit: 3e9dcff "feat(proxy): add schema drift detection (task 15C.3)"
-	•	[E5] Implement deprecated field usage: track usage of fields marked as deprecated in spec. [phase4-drift]
+	•	[E5] Implement deprecated field usage: track usage of fields marked as deprecated in spec. [phase4-drift] [COMPLETED 2026-01-06]
 		→ Acceptance: Report shows deprecated field call frequency, timeline of usage trends
+		→ Implementation: DeprecatedTracker module tracks deprecated field usage with call frequency
+		→ Timeline tracking for usage trends, per-field and per-operation statistics
+		→ JSON export functionality, thread-safe with Arc<RwLock>
+		→ Integration with existing traffic profiling infrastructure, comprehensive unit tests
+		→ Commit: 118ca31 "feat(proxy): add deprecated field usage tracking (task 15C.4)"
 	•	[E2] Add drift detection rules to Torture Suite catalog (OAS31.RUNTIME.*). [phase4-rules]
 		→ Acceptance: New rules: UNDEFINED_OPERATION, SCHEMA_DRIFT, DEPRECATED_USAGE, STATUS_CODE_MISMATCH
 

@@ -467,3 +467,40 @@ rules:
     status: active
     tests_pass: 2
     tests_fail: 0
+
+  # Runtime detection rules (proxy/traffic analysis)
+  - id: OAS31.RUNTIME.UNDEFINED_OPERATION
+    oas_version: "3.1"
+    level: MAY
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#paths-object"
+    description: Runtime: Detect API calls to operations not defined in the OpenAPI specification (proxy traffic analysis)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.RUNTIME.SCHEMA_DRIFT
+    oas_version: "3.1"
+    level: MAY
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#schema-object"
+    description: Runtime: Detect schema drift between specification and actual API traffic (proxy traffic analysis)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.RUNTIME.DEPRECATED_USAGE
+    oas_version: "3.1"
+    level: MAY
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#operation-object"
+    description: Runtime: Track usage of fields/operations marked as deprecated in specification (proxy traffic analysis)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.RUNTIME.STATUS_CODE_MISMATCH
+    oas_version: "3.1"
+    level: MAY
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#response-object"
+    description: Runtime: Detect response status codes not defined in operation responses (proxy traffic analysis)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
