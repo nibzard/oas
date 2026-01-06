@@ -13,6 +13,7 @@ pub mod canonicalize;
 pub mod fingerprint;
 pub mod report;
 pub mod diff;
+pub mod attestation;
 
 /// Re-exports of common types
 pub use rules::{ValidationIssue, RuleRegistry};
@@ -21,6 +22,11 @@ pub use normalize::{OasVersion, ParseVersionError, detect_version};
 pub use parse::load_file;
 pub use node::{Node, Location};
 pub use ref_resolve::{RefCache, RefError, FetchConfig, RemoteRefAllowlist};
+pub use attestation::{
+    AttestationPayload, DsseEnvelope, SigningKeyPair,
+    AttestationError, sign_attestation, generate_key,
+    DEFAULT_KEY_PATH, ATTESTATION_VERSION,
+};
 
 /// oas-verify version
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

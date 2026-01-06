@@ -6,7 +6,9 @@ use oas_verify::{
     normalize::{detect_version, OasVersion, ParseVersionError},
     parse::load_file,
     policy::{MinSeverity, Policy},
+    report::ValidationReport,
     rules::{RuleRegistry, Severity},
+    attestation::{self, AttestationPayload, SigningKeyPair, DEFAULT_KEY_PATH},
 };
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -58,6 +60,15 @@ enum Commands {
         /// Minimum severity level to report (error, warn, info)
         #[arg(long)]
         severity_level: Option<String>,
+        /// Generate attestation signature
+        #[arg(long)]
+        sign: bool,
+        /// Path to signing key (PEM format)
+        #[arg(long)]
+        key: Option<String>,
+        /// Output path for attestation (.sigstore file)
+        #[arg(long)]
+        output: Option<String>,
     },
     /// Output canonical JSON (RFC 8785)
     Canon {
@@ -108,7 +119,7 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level } => {
+        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output } => {
             let path = Path::new(&path);
 
             // Helper function to output error result in suite-json format
@@ -260,6 +271,103 @@ fn main() {
                     println!("✗ Validation failed - {} issue(s) found:", issues.len());
                     for issue in &issues {
                         println!("  - [{}] {} at {}: {}", issue.level, issue.rule_id, issue.json_pointer, issue.message);
+                    }
+                }
+            }
+
+            // Handle signing if requested
+            if sign {
+                // Only sign if validation passed (no errors)
+                let has_errors = issues.iter().any(|i| i.level == Severity::Error);
+                if has_errors {
+                    eprintln!("Cannot sign: validation failed with errors");
+                    std::process::exit(1);
+                }
+
+                // Load or generate signing key
+                let key_path = key.clone().unwrap_or_else(|| DEFAULT_KEY_PATH.to_string());
+                let key_path_expanded = attestation::expand_tilde(&key_path);
+                let key_path_buf = PathBuf::from(&key_path_expanded);
+
+                let key_pair = if key_path_buf.exists() {
+                    match SigningKeyPair::from_pem_file(&key_path_buf) {
+                        Ok(k) => k,
+                        Err(e) => {
+                            eprintln!("Error loading signing key from {}: {}", key_path, e);
+                            std::process::exit(2);
+                        }
+                    }
+                } else {
+                    eprintln!("Generating new signing key at {}", key_path);
+                    match attestation::generate_key(&key_path_buf) {
+                        Ok(k) => k,
+                        Err(e) => {
+                            eprintln!("Error generating signing key: {}", e);
+                            std::process::exit(2);
+                        }
+                    }
+                };
+
+                // Generate ValidationReport
+                let mut validation_report = ValidationReport::new(version.as_str().to_string());
+                let validation_issues: Vec<oas_verify::rules::ValidationIssue> = issues.iter().map(|i| {
+                    oas_verify::rules::ValidationIssue::new(
+                        &i.rule_id,
+                        i.level,
+                        &i.json_pointer,
+                        &i.message,
+                    )
+                }).collect();
+                validation_report.add_issues(validation_issues);
+
+                // Generate FingerprintOutput
+                let fingerprint = match oas_verify::fingerprint::fingerprint_output_from_path(path) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        eprintln!("Error generating fingerprint: {}", e);
+                        std::process::exit(2);
+                    }
+                };
+
+                // Create attestation payload
+                let payload = AttestationPayload::new(
+                    VERSION.to_string(),
+                    Some(path.to_string_lossy().to_string()),
+                    &validation_report,
+                    &fingerprint,
+                );
+
+                // Sign the attestation
+                let envelope = match attestation::sign_attestation(&payload, &key_pair, None) {
+                    Ok(e) => e,
+                    Err(e) => {
+                        eprintln!("Error signing attestation: {}", e);
+                        std::process::exit(2);
+                    }
+                };
+
+                // Determine output path
+                let output_path = if let Some(out) = output {
+                    PathBuf::from(out)
+                } else {
+                    // Default to document name with .sigstore extension
+                    let mut out_path = path.to_path_buf();
+                    out_path.set_extension("sigstore");
+                    out_path
+                };
+
+                // Write envelope to file
+                match serde_json::to_string_pretty(&envelope) {
+                    Ok(json) => {
+                        if let Err(e) = std::fs::write(&output_path, json) {
+                            eprintln!("Error writing attestation to {}: {}", output_path.display(), e);
+                            std::process::exit(2);
+                        }
+                        eprintln!("Attestation written to {}", output_path.display());
+                    }
+                    Err(e) => {
+                        eprintln!("Error serializing attestation: {}", e);
+                        std::process::exit(2);
                     }
                 }
             }

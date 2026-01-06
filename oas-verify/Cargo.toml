@@ -18,6 +18,12 @@ regex = "1.10"
 sha2 = "0.10"
 ureq = { version = "2.9", default-features = false, features = ["tls"] }
 url = "2.5"
+ed25519 = "2.2"
+ed25519-dalek = { version = "2", features = ["rand_core"] }
+base64 = "0.21"
+pem = "3.0"
+rand = "0.8"
+hex = "0.4"
 
 [dev-dependencies]
 criterion = "0.5"

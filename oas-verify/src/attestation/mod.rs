@@ -1,0 +1,515 @@
+//! Attestation module for signing validation results
+//!
+//! Provides DSSE envelope-based signing with Ed25519 keys for
+//! cryptographic provenance of OpenAPI validation results.
+
+use crate::fingerprint::FingerprintOutput;
+use crate::report::ValidationReport;
+use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
+use serde::{Deserialize, Serialize};
+use std::path::Path;
+use thiserror::Error;
+
+// Import for base64 encoding
+use base64::Engine as _;
+
+/// Default signing key path
+pub const DEFAULT_KEY_PATH: &str = "~/.oas-verify/signing-key.pem";
+
+/// Attestation schema version
+pub const ATTESTATION_VERSION: &str = "0.1.0";
+
+/// Tool name
+pub const TOOL_NAME: &str = "oas-verify";
+
+/// DSSE payload type
+pub const DSSE_PAYLOAD_TYPE: &str = "application/vnd.oas-verify.validation-report+json";
+
+/// Errors that can occur during attestation
+#[derive(Debug, Error)]
+pub enum AttestationError {
+    #[error("IO error: {0}")]
+    Io(#[from] std::io::Error),
+
+    #[error("Key error: {0}")]
+    Key(String),
+
+    #[error("Serialization error: {0}")]
+    Serialization(#[from] serde_json::Error),
+
+    #[error("Base64 encoding error: {0}")]
+    Base64(#[from] base64::DecodeError),
+
+    #[error("Signature error: {0}")]
+    Signature(String),
+
+    #[error("Invalid key format: {0}")]
+    InvalidKeyFormat(String),
+}
+
+/// Attestation payload matching the schema in docs/attestation-schema.json
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AttestationPayload {
+    /// Attestation schema version (semver)
+    pub version: String,
+    /// Tool name
+    pub tool: String,
+    /// oas-verify release version
+    pub tool_version: String,
+    /// Torture Suite version (if available)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub suite_version: Option<String>,
+    /// Unix epoch seconds
+    pub timestamp: u64,
+    /// Subject identifier (document URI/filename)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+    /// Validation report
+    pub validation_report: ValidationReportAttestation,
+    /// Document fingerprint
+    pub fingerprint: FingerprintAttestation,
+    /// Optional policy evaluation results
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub policy: Option<PolicyMetadata>,
+}
+
+/// Validation report portion of attestation
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ValidationReportAttestation {
+    /// Overall outcome
+    pub outcome: String,
+    /// OpenAPI version
+    pub oas_version: String,
+    /// Summary counts
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<SummaryAttestation>,
+    /// List of issues
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub issues: Vec<IssueAttestation>,
+}
+
+/// Summary counts by severity
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SummaryAttestation {
+    pub total: usize,
+    pub error: usize,
+    pub warn: usize,
+    pub info: usize,
+}
+
+/// A single validation issue
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct IssueAttestation {
+    pub code: String,
+    pub severity: String,
+    pub json_pointer: String,
+    pub message: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub spec_ref: Option<String>,
+}
+
+/// Fingerprint portion of attestation
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FingerprintAttestation {
+    /// SHA-256 of canonical document
+    pub sha256: String,
+    /// SHA-256 of surface model
+    pub surface_sha256: String,
+    /// Length of canonical JSON
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub byte_length: Option<usize>,
+    /// Per-operation hashes
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub operations: std::collections::BTreeMap<String, OperationAttestation>,
+}
+
+/// Per-operation fingerprint
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct OperationAttestation {
+    pub sha256: String,
+    pub method: String,
+    pub path: String,
+}
+
+/// Policy metadata (optional)
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PolicyMetadata {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub policy_version: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub policy_id: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub decision: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules_evaluated: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules_passed: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules_failed: Option<usize>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub violations: Option<Vec<serde_json::Value>>,
+}
+
+/// DSSE envelope for signed attestations
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DsseEnvelope {
+    /// Payload type identifier (DSSE spec uses camelCase)
+    #[serde(alias = "payloadType")]
+    pub payload_type: String,
+    /// Base64-encoded payload
+    pub payload: String,
+    /// Signatures
+    pub signatures: Vec<DsseSignature>,
+}
+
+/// A single DSSE signature
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DsseSignature {
+    /// Optional key identifier
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub keyid: Option<String>,
+    /// Base64-encoded signature
+    pub sig: String,
+}
+
+impl AttestationPayload {
+    /// Create a new attestation payload from validation results
+    pub fn new(
+        tool_version: String,
+        subject: Option<String>,
+        validation_report: &ValidationReport,
+        fingerprint: &FingerprintOutput,
+    ) -> Self {
+        let outcome = if validation_report.summary.by_level.error > 0 {
+            "FAIL".to_string()
+        } else {
+            "PASS".to_string()
+        };
+
+        let summary = SummaryAttestation {
+            total: validation_report.summary.total,
+            error: validation_report.summary.by_level.error,
+            warn: validation_report.summary.by_level.warn,
+            info: validation_report.summary.by_level.info,
+        };
+
+        let issues: Vec<IssueAttestation> = validation_report
+            .issues
+            .iter()
+            .map(|issue| IssueAttestation {
+                code: issue.rule_id.clone(),
+                severity: issue.level.to_string(),
+                json_pointer: issue.json_pointer.clone(),
+                message: issue.message.clone(),
+                spec_ref: None,
+            })
+            .collect();
+
+        let operations = fingerprint
+            .operations
+            .iter()
+            .map(|(key, op)| {
+                (
+                    key.clone(),
+                    OperationAttestation {
+                        sha256: op.sha256.clone(),
+                        method: op.method.clone(),
+                        path: op.path.clone(),
+                    },
+                )
+            })
+            .collect();
+
+        let fingerprint_attestation = FingerprintAttestation {
+            sha256: fingerprint.document.sha256.clone(),
+            surface_sha256: fingerprint.document.surface_sha256.clone(),
+            byte_length: fingerprint.document.byte_length,
+            operations,
+        };
+
+        let validation_attestation = ValidationReportAttestation {
+            outcome,
+            oas_version: validation_report.oas_version.clone(),
+            summary: Some(summary),
+            issues,
+        };
+
+        // Get current timestamp
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+
+        Self {
+            version: ATTESTATION_VERSION.to_string(),
+            tool: TOOL_NAME.to_string(),
+            tool_version,
+            suite_version: None,
+            timestamp,
+            subject,
+            validation_report: validation_attestation,
+            fingerprint: fingerprint_attestation,
+            policy: None,
+        }
+    }
+
+    /// Convert to JSON bytes
+    pub fn to_json_bytes(&self) -> Result<Vec<u8>, AttestationError> {
+        Ok(serde_json::to_vec(self)?)
+    }
+}
+
+/// Signing key pair (Ed25519)
+#[derive(Clone)]
+pub struct SigningKeyPair {
+    /// Private signing key (32 bytes)
+    pub signing_key: SigningKey,
+    /// Public verifying key (32 bytes)
+    pub verifying_key: VerifyingKey,
+}
+
+impl SigningKeyPair {
+    /// Generate a new key pair
+    pub fn generate() -> Self {
+        let signing_key = SigningKey::generate(&mut rand::rngs::OsRng);
+        let verifying_key = signing_key.verifying_key();
+        Self {
+            signing_key,
+            verifying_key,
+        }
+    }
+
+    /// Load from PEM file
+    pub fn from_pem_file(path: &Path) -> Result<Self, AttestationError> {
+        let pem_str = std::fs::read_to_string(path)?;
+
+        // Parse PEM
+        let pem = pem::parse(&pem_str).map_err(|e| AttestationError::Key(e.to_string()))?;
+
+        // Verify it's the right type
+        if pem.tag() != "OAS VERIFY PRIVATE KEY" {
+            return Err(AttestationError::InvalidKeyFormat(format!(
+                "Expected 'OAS VERIFY PRIVATE KEY', got '{}'",
+                pem.tag()
+            )));
+        }
+
+        // Ed25519 private key is 32 bytes
+        let key_data = pem.contents();
+        if key_data.len() != 32 {
+            return Err(AttestationError::InvalidKeyFormat(format!(
+                "Expected 32 bytes for private key, got {}",
+                key_data.len()
+            )));
+        }
+
+        let mut bytes = [0u8; 32];
+        bytes.copy_from_slice(key_data);
+
+        let signing_key = SigningKey::from_bytes(&bytes);
+        let verifying_key = signing_key.verifying_key();
+
+        Ok(Self {
+            signing_key,
+            verifying_key,
+        })
+    }
+
+    /// Save to PEM file
+    pub fn to_pem_file(&self, path: &Path) -> Result<(), AttestationError> {
+        let pem = pem::Pem::new(
+            "OAS VERIFY PRIVATE KEY".to_string(),
+            self.signing_key.to_bytes().to_vec(),
+        );
+
+        let pem_str = pem::encode(&pem);
+
+        // Create parent directory if needed
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+
+        std::fs::write(path, pem_str)?;
+
+        Ok(())
+    }
+
+    /// Get public key as hex string
+    pub fn public_key_hex(&self) -> String {
+        hex::encode(self.verifying_key.to_bytes())
+    }
+}
+
+/// Sign an attestation payload and create a DSSE envelope
+pub fn sign_attestation(
+    payload: &AttestationPayload,
+    key_pair: &SigningKeyPair,
+    keyid: Option<String>,
+) -> Result<DsseEnvelope, AttestationError> {
+    // Serialize payload to JSON
+    let payload_bytes = payload.to_json_bytes()?;
+
+    // Sign the payload bytes
+    let signature = key_pair.signing_key.sign(&payload_bytes);
+
+    // Encode payload and signature as base64
+    let engine = base64::engine::general_purpose::STANDARD;
+    let payload_b64 = engine.encode(&payload_bytes);
+    let sig_b64 = engine.encode(signature.to_bytes());
+
+    Ok(DsseEnvelope {
+        payload_type: DSSE_PAYLOAD_TYPE.to_string(),
+        payload: payload_b64,
+        signatures: vec![DsseSignature { keyid, sig: sig_b64 }],
+    })
+}
+
+/// Generate a new signing key and save to file
+pub fn generate_key(output_path: &Path) -> Result<SigningKeyPair, AttestationError> {
+    let key_pair = SigningKeyPair::generate();
+    key_pair.to_pem_file(output_path)?;
+
+    // Set restrictive permissions
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mut perms = std::fs::metadata(output_path)?.permissions();
+        perms.set_mode(0o600);
+        std::fs::set_permissions(output_path, perms)?;
+    }
+
+    Ok(key_pair)
+}
+
+/// Expand tilde in path
+pub fn expand_tilde(path: &str) -> String {
+    if path.starts_with("~/") {
+        if let Some(home) = std::env::var("HOME").ok() {
+            return path.replacen("~", &home, 1);
+        }
+    }
+    path.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ed25519_dalek::Verifier;
+
+    #[test]
+    fn test_attestation_payload_serialization() {
+        let payload = AttestationPayload {
+            version: "0.1.0".to_string(),
+            tool: TOOL_NAME.to_string(),
+            tool_version: "0.3.0".to_string(),
+            suite_version: None,
+            timestamp: 1736123456,
+            subject: Some("test.yaml".to_string()),
+            validation_report: ValidationReportAttestation {
+                outcome: "PASS".to_string(),
+                oas_version: "3.1".to_string(),
+                summary: Some(SummaryAttestation {
+                    total: 0,
+                    error: 0,
+                    warn: 0,
+                    info: 0,
+                }),
+                issues: vec![],
+            },
+            fingerprint: FingerprintAttestation {
+                sha256: "a".repeat(64),
+                surface_sha256: "b".repeat(64),
+                byte_length: Some(1024),
+                operations: std::collections::BTreeMap::new(),
+            },
+            policy: None,
+        };
+
+        let json = serde_json::to_string(&payload).unwrap();
+        assert!(json.contains("\"version\":\"0.1.0\""));
+        assert!(json.contains("\"tool\":\"oas-verify\""));
+        assert!(json.contains("\"outcome\":\"PASS\""));
+    }
+
+    #[test]
+    fn test_key_generation() {
+        let key_pair = SigningKeyPair::generate();
+        let public_hex = key_pair.public_key_hex();
+        assert_eq!(public_hex.len(), 64); // 32 bytes = 64 hex chars
+    }
+
+    #[test]
+    fn test_sign_and_verify() {
+        let key_pair = SigningKeyPair::generate();
+
+        let payload = AttestationPayload {
+            version: "0.1.0".to_string(),
+            tool: TOOL_NAME.to_string(),
+            tool_version: "0.3.0".to_string(),
+            suite_version: None,
+            timestamp: 1736123456,
+            subject: None,
+            validation_report: ValidationReportAttestation {
+                outcome: "PASS".to_string(),
+                oas_version: "3.1".to_string(),
+                summary: None,
+                issues: vec![],
+            },
+            fingerprint: FingerprintAttestation {
+                sha256: "a".repeat(64),
+                surface_sha256: "b".repeat(64),
+                byte_length: None,
+                operations: std::collections::BTreeMap::new(),
+            },
+            policy: None,
+        };
+
+        let envelope = sign_attestation(&payload, &key_pair, None).unwrap();
+
+        assert_eq!(envelope.payload_type, DSSE_PAYLOAD_TYPE);
+        assert!(!envelope.payload.is_empty());
+        assert_eq!(envelope.signatures.len(), 1);
+        assert!(!envelope.signatures[0].sig.is_empty());
+
+        // Verify the signature
+        let payload_bytes = payload.to_json_bytes().unwrap();
+        let sig_bytes = base64::engine::general_purpose::STANDARD
+            .decode(&envelope.signatures[0].sig)
+            .unwrap();
+        let signature = ed25519::Signature::from_slice(&sig_bytes).unwrap();
+        key_pair.verifying_key.verify(&payload_bytes, &signature).unwrap();
+    }
+
+    #[test]
+    fn test_dsse_envelope_serialization() {
+        let envelope = DsseEnvelope {
+            payload_type: DSSE_PAYLOAD_TYPE.to_string(),
+            payload: "eyJ2ZXJzaW9uIjoiMC4xLjAifQ".to_string(),
+            signatures: vec![DsseSignature {
+                keyid: None,
+                sig: "c2lnbmF0dXJl".to_string(),
+            }],
+        };
+
+        let json = serde_json::to_string(&envelope).unwrap();
+        assert!(json.contains("\"payloadType\""));
+        assert!(json.contains("\"payload\""));
+        assert!(json.contains("\"signatures\""));
+    }
+
+    #[test]
+    fn test_expand_tilde() {
+        let home = std::env::var("HOME").unwrap();
+        let expanded = expand_tilde("~/test/key.pem");
+        assert!(expanded.starts_with(&home));
+        assert!(expanded.ends_with("/test/key.pem"));
+    }
+
+    #[test]
+    fn test_expand_tilde_no_tilde() {
+        let path = "/absolute/path/key.pem";
+        let expanded = expand_tilde(path);
+        assert_eq!(expanded, path);
+    }
+}
