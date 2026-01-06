@@ -947,10 +947,23 @@ Core proxy that captures traffic and validates against specs.
 		→ No blockers; ready for proxy implementation tasks
 	•	[E4] ~~Implement basic HTTP proxy that forwards requests and captures request/response metadata.~~ [phase4-proxy-core] [COMPLETED 2026-01-06]
 		→ Acceptance: Proxy listens on :8080, forwards requests, logs method + path + status code to stdout
-	•	[E4] Implement request/response body buffering for validation (size-limited, streaming for large payloads). [phase4-proxy-core]
+	•	[E4] ~~Implement request/response body buffering for validation (size-limited, streaming for large payloads).~~ [phase4-proxy-core] [COMPLETED 2026-01-06]
 		→ Acceptance: Configurable max body size (default 10MB), large payloads stream to disk
-	•	[E5] Add CLI command: oas-verify proxy --spec openapi.yaml --port 8080. [phase4-cli]
+		→ Added BodyBuffer struct with size limits, supports in-memory and disk-backed streaming
+		→ Implemented body extraction middleware with configurable max_size (default 10MB)
+		→ Added temporary file handling for large payloads with automatic cleanup
+		→ Created unit tests for size limit enforcement and streaming behavior
+		→ Commit: 32b1dea "feat(proxy): implement request/response body buffering (task 15A.2)"
+		→ No blockers; ready for CLI command integration
+	•	[E5] ~~Add CLI command: oas-verify proxy --spec openapi.yaml --port 8080.~~ [phase4-cli] [COMPLETED 2026-01-06]
 		→ Acceptance: Proxy starts, loads spec, displays traffic capture stats
+		→ Added proxy subcommand to CLI with args: --spec, --port, --host, --max-body-size
+		→ Integrated spec loading and validation on proxy start
+		→ Added signal handling (Ctrl+C) for graceful shutdown
+		→ Added traffic statistics display (placeholder, full implementation in 15B)
+		→ Tested: builds, loads specs, handles errors, starts server correctly
+		→ Commit: 481eb57 "feat(cli): add proxy subcommand with spec validation (task 15A.3)"
+		→ No blockers; ready for spec-to-traffic validation (task 15B)
 	•	[E5] Add proxy configuration file (YAML) for upstream target, ports, TLS, logging. [phase4-cli]
 		→ Acceptance: oas-verify proxy --config proxy.yaml, validates config schema
 
@@ -1054,29 +1067,27 @@ Package and release Phase 4 features.
 
 ---
 
-**First Implementable Task (Phase 4 Kickoff):**
+**Next Implementable Task (Phase 4):**
 
-**Task:** [E4] Design proxy architecture: transparent vs. explicit proxy modes, HTTP/HTTPS support, traffic capture strategy. [phase4-design]
+**Task:** [E5] Implement operation matching: method + path + parameters → operationId. [phase4-validation]
 
 **Acceptance Criteria:**
-1. Create docs/ADR-001-proxy-architecture.md with:
-   - Deployment mode comparison (transparent reverse proxy vs. explicit forward proxy)
-   - HTTP/HTTPS support strategy (TLS termination, upstream TLS)
-   - Traffic capture approach (request/response buffering, streaming for large payloads)
-   - Security model (authentication, authorization, audit logging)
-   - Integration points with existing oas-verify (spec loading, validation engine, reporting)
-   - Performance considerations (async I/O, connection pooling, buffering limits)
-   - OSS vs Enterprise feature boundaries
-2. Architecture decision includes build vs. buy analysis (use hyper/tokio vs. Envoy proxy)
-3. Diagrams showing request flow: client → proxy → upstream, validation checkpoints
-4. Risk analysis: SSRF, DoS, data exfiltration, mitigation strategies
-5. Estimated effort and dependencies for subsequent Phase 4 tasks
+1. Match incoming HTTP requests to OpenAPI operations by:
+   - HTTP method (GET/POST/PUT/DELETE/etc.)
+   - Path template matching (/users/{id}, /products, etc.)
+   - Path parameter extraction (id=123 from /users/123)
+   - Query parameter parsing
+2. Handle path ambiguity: longest-match wins (/users vs /users/{id})
+3. Return operationId for matched operation or None if no match
+4. Log unmatched operations for drift detection (task 15C)
+5. Unit tests covering: exact matches, path params, query params, ambiguous paths, 404s
 
-**Why this task first:**
-- Unblocks all other proxy implementation tasks (15A-15G)
-- Requires no code changes, pure research and design
-- Leverages existing oas-verify infrastructure (validation engine, reporting)
-- Low risk, high clarity on scope and technical approach
+**Why this task next:**
+- Builds on completed proxy infrastructure (15A)
+- Unblocks request/response validation (15B)
+- Core requirement for spec-to-traffic validation
+- Well-defined inputs (HTTP request) and outputs (operationId)
+- Can be implemented incrementally with test-driven approach
 
 **Dependencies:**
 - Phase 3 complete (attestation, SBOM, policy gates) ✅ DONE
