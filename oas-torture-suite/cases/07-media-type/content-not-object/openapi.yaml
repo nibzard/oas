@@ -1,0 +1,13 @@
+openapi: 3.1.0
+info:
+  title: Content Not Object Test
+  version: 1.0.0
+paths:
+  /users:
+    post:
+      summary: Create a user
+      requestBody:
+        content: "this should be an object, not a string"
+      responses:
+        '201':
+          description: User created
