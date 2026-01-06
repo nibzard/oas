@@ -8,13 +8,13 @@ use hyper::service::service_fn;
 use hyper::{Request, Response};
 use hyper::body::Incoming;
 use hyper_util::rt::TokioIo;
-use http_body_util::Full;
+use http_body_util::{Full, BodyExt};
 use hyper::body::Bytes;
 use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
-use crate::proxy::ProxyConfig;
+use crate::proxy::{ProxyConfig, BufferedBody};
 
 /// Validation proxy server
 ///
@@ -68,5 +68,37 @@ impl ProxyServer {
                 }
             });
         }
+    }
+
+    /// Buffer a request body for validation
+    ///
+    /// Reads the entire request body into memory or spills to disk
+    /// based on the configured max_buffer_size.
+    pub async fn buffer_request_body(
+        &self,
+        mut req: Request<Incoming>,
+    ) -> Result<BufferedBody, Box<dyn std::error::Error>> {
+        let max_size = self.config.max_buffer_size;
+
+        // Collect the entire body
+        let whole_body = req.body_mut().collect().await?.to_bytes();
+
+        Ok(BufferedBody::from_bytes(whole_body, max_size))
+    }
+
+    /// Buffer a response body for validation
+    ///
+    /// Reads the entire response body into memory or spills to disk
+    /// based on the configured max_buffer_size.
+    pub async fn buffer_response_body(
+        &self,
+        mut resp: Response<Incoming>,
+    ) -> Result<BufferedBody, Box<dyn std::error::Error>> {
+        let max_size = self.config.max_buffer_size;
+
+        // Collect the entire body
+        let whole_body = resp.body_mut().collect().await?.to_bytes();
+
+        Ok(BufferedBody::from_bytes(whole_body, max_size))
     }
 }

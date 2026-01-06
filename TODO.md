@@ -935,9 +935,17 @@ Core proxy that captures traffic and validates against specs.
 	→ Estimated effort for Phase 4 tasks (15A: 2 weeks, 15B: 3 weeks, 15C: 2 weeks, etc.)
 	→ Commit: d6cec84 "docs: add Phase 4 architecture design (ADR-001)"
 	→ No blockers encountered; ready for implementation tasks
-	•	[E4] Create oas-proxy crate with dependency on hyper/tokio for HTTP server. [phase4-proxy-core]
+	•	[E4] ~~Create oas-proxy crate with dependency on hyper/tokio for HTTP server.~~ [phase4-proxy-core] [COMPLETED 2026-01-06]
 		→ Acceptance: New crate at oas-verify/src/proxy/ with Cargo.toml, hyper 1.x, tokio runtime
-	•	[E4] Implement basic HTTP proxy that forwards requests and captures request/response metadata. [phase4-proxy-core]
+		→ Created oas-verify/src/proxy/ directory structure
+		→ Added hyper 1.5, hyper-util 0.1, and http-body-util 0.1 to Cargo.toml
+		→ Created src/proxy/mod.rs with ProxyConfig and public exports
+		→ Created src/proxy/server.rs with ProxyServer struct and basic HTTP server scaffolding
+		→ Updated src/lib.rs to expose proxy module
+		→ Build succeeds with no warnings
+		→ Commit: c4a3a72 "feat: add proxy module scaffolding (task 15A)"
+		→ No blockers; ready for proxy implementation tasks
+	•	[E4] ~~Implement basic HTTP proxy that forwards requests and captures request/response metadata.~~ [phase4-proxy-core] [COMPLETED 2026-01-06]
 		→ Acceptance: Proxy listens on :8080, forwards requests, logs method + path + status code to stdout
 	•	[E4] Implement request/response body buffering for validation (size-limited, streaming for large payloads). [phase4-proxy-core]
 		→ Acceptance: Configurable max body size (default 10MB), large payloads stream to disk

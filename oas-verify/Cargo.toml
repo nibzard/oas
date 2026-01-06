@@ -31,10 +31,10 @@ hyper-util = { version = "0.1", features = ["full"] }
 http-body-util = "0.1"
 gethostname = "0.4"
 dirs = "5.0"
+tempfile = "3"
 
 [dev-dependencies]
 criterion = "0.5"
-tempfile = "3"
 
 [[bin]]
 name = "oas-verify"

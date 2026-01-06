@@ -4,8 +4,10 @@
 //! It acts as a forward/reverse proxy that validates requests and responses
 //! against OpenAPI specifications in real-time.
 
+mod body;
 mod server;
 
+pub use body::BufferedBody;
 pub use server::ProxyServer;
 
 /// Configuration for the validation proxy
