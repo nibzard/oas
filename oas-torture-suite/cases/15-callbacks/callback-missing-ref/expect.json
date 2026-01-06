@@ -1,4 +1,11 @@
 {
-  "outcome": "PASS",
-  "errors": []
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.CALLBACK.MISSING_REF",
+      "level": "ERROR",
+      "json_pointer": "#/paths/~1webhooks/post/callbacks/onUserEvent",
+      "message": "Callback object must contain runtime expression keys (starting with '$') that map to Path Item Objects"
+    }
+  ]
 }

@@ -1,4 +1,11 @@
 {
-  "outcome": "PASS",
-  "errors": []
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.TAG.MISSING_NAME",
+      "level": "ERROR",
+      "json_pointer": "#/tags/0",
+      "message": "Tag object must include required field 'name'"
+    }
+  ]
 }

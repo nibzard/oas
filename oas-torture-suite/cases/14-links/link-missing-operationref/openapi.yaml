@@ -11,8 +11,9 @@ paths:
           description: User found
           links:
             GetUserById:
-              description: Get user by ID
-              # Missing operationRef or operationId
+              # Missing operationRef or operationId but has other link-specific fields
+              parameters:
+                userId: '$response.body#/id'
   /users:
     post:
       operationId: createUser

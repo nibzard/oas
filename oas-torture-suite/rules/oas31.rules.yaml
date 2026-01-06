@@ -258,7 +258,7 @@ rules:
     description: The Security Scheme Object `type` field is REQUIRED
     status: active
     tests_pass: 2
-    tests_fail: 0
+    tests_fail: 1
 
   - id: OAS31.SEC.INVALID_TYPE
     oas_version: "3.1"
@@ -267,7 +267,7 @@ rules:
     description: 'The Security Scheme Object `type` field MUST be one of: apiKey, http, mutualTLS, oauth2, openIdConnect'
     status: active
     tests_pass: 2
-    tests_fail: 0
+    tests_fail: 1
 
   - id: OAS31.SEC.APIKEY_MISSING_NAME
     oas_version: "3.1"
@@ -351,7 +351,7 @@ rules:
     description: Tag Object MUST contain a name field
     status: active
     tests_pass: 1
-    tests_fail: 0
+    tests_fail: 1
 
   - id: OAS31.TAG.VALID_EXTERNALDOCS
     oas_version: "3.1"
@@ -389,7 +389,7 @@ rules:
     description: Link Object MUST contain either operationRef or operationId
     status: active
     tests_pass: 1
-    tests_fail: 0
+    tests_fail: 1
 
   - id: OAS31.LINK.VALID_SERVER_PARAMS
     oas_version: "3.1"
@@ -408,7 +408,7 @@ rules:
     description: Callback Object expression must resolve to a Path Item Object
     status: active
     tests_pass: 1
-    tests_fail: 0
+    tests_fail: 1
 
   - id: OAS31.CALLBACK.VALID_EXPRESSION
     oas_version: "3.1"

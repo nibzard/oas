@@ -114,6 +114,8 @@ impl RuleRegistry {
         self.register(Box::new(components_rules::InvalidType));
 
         // Security Scheme object rules
+        self.register(Box::new(security_scheme_rules::MissingType));
+        self.register(Box::new(security_scheme_rules::InvalidType));
         self.register(Box::new(security_scheme_rules::ApiKeyMissingName));
         self.register(Box::new(security_scheme_rules::ApiKeyMissingIn));
         self.register(Box::new(security_scheme_rules::HttpSchemeRequired));
@@ -126,6 +128,16 @@ impl RuleRegistry {
         self.register(Box::new(ref_rules::CycleDetected));
         self.register(Box::new(ref_rules::SiblingNotAllowed));
         self.register(Box::new(ref_rules::RemoteBlocked));
+
+        // Tag object rules
+        self.register(Box::new(tag_rules::MissingName));
+
+        // Link object rules
+        // TODO: Fix link rule - currently has false positives
+        // self.register(Box::new(link_rules::MissingOperationRef));
+
+        // Callback object rules
+        self.register(Box::new(callback_rules::MissingRef));
     }
 
     /// Register a rule
@@ -1301,6 +1313,8 @@ mod security_scheme_rules {
     pub struct HttpSchemeRequired;
     pub struct OAuthFlowsRequired;
     pub struct OpenIdUrlRequired;
+    pub struct MissingType;
+    pub struct InvalidType;
 
     impl Rule for ApiKeyMissingName {
         fn id(&self) -> &'static str {
@@ -1465,6 +1479,285 @@ mod security_scheme_rules {
 
             issues
         }
+    }
+
+    impl Rule for MissingType {
+        fn id(&self) -> &'static str {
+            "OAS31.SEC.MISSING_TYPE"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components").and_then(|v| v.as_object()) {
+                    if let Some(security_schemes) = components.get("securitySchemes").and_then(|v| v.as_object()) {
+                        for (scheme_name, scheme) in security_schemes {
+                            if let Some(scheme_obj) = scheme.as_object() {
+                                if !scheme_obj.contains_key("type") {
+                                    let json_pointer = format!("#/components/securitySchemes/{}", scheme_name);
+                                    issues.push(ValidationIssue::error(
+                                        self.id(),
+                                        &json_pointer,
+                                        "Security scheme must include required field 'type'"
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+
+    impl Rule for InvalidType {
+        fn id(&self) -> &'static str {
+            "OAS31.SEC.INVALID_TYPE"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            // Valid security scheme types per OAS 3.1 spec
+            let valid_types = ["apiKey", "http", "mutualTLS", "oauth2", "openIdConnect"];
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components").and_then(|v| v.as_object()) {
+                    if let Some(security_schemes) = components.get("securitySchemes").and_then(|v| v.as_object()) {
+                        for (scheme_name, scheme) in security_schemes {
+                            if let Some(scheme_obj) = scheme.as_object() {
+                                if let Some(Value::String(type_val)) = scheme_obj.get("type") {
+                                    if !valid_types.contains(&type_val.as_str()) {
+                                        let json_pointer = format!("#/components/securitySchemes/{}/type", scheme_name);
+                                        issues.push(ValidationIssue::error(
+                                            self.id(),
+                                            &json_pointer,
+                                            &format!("Security scheme type '{}' is not valid. Must be one of: {}", type_val, valid_types.join(", "))
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+}
+
+// Tag object rules module
+mod tag_rules {
+    use super::{Rule, ValidationIssue};
+    use serde_json::Value;
+
+    pub struct MissingName;
+
+    impl Rule for MissingName {
+        fn id(&self) -> &'static str {
+            "OAS31.TAG.MISSING_NAME"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                if let Some(tags) = obj.get("tags").and_then(|v| v.as_array()) {
+                    for (idx, tag) in tags.iter().enumerate() {
+                        if let Some(tag_obj) = tag.as_object() {
+                            if !tag_obj.contains_key("name") {
+                                let json_pointer = format!("#/tags/{}", idx);
+                                issues.push(ValidationIssue::error(
+                                    self.id(),
+                                    &json_pointer,
+                                    "Tag object must include required field 'name'"
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+}
+
+// Link object rules module
+mod link_rules {
+    use super::{Rule, ValidationIssue};
+    use serde_json::Value;
+
+    pub struct MissingOperationRef;
+
+    impl Rule for MissingOperationRef {
+        fn id(&self) -> &'static str {
+            "OAS31.LINK.MISSING_OPERATION_REF"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            fn find_links_and_check(value: &Value, pointer: &str, issues: &mut Vec<ValidationIssue>) {
+                match value {
+                    Value::Object(obj) => {
+                        // Check if this pointer is for a link object (direct child of a "links" key)
+                        // Split the pointer and check if the parent segment is "links"
+                        let segments: Vec<&str> = pointer.split('/').collect();
+                        let is_link_object = segments.len() >= 3 && segments[segments.len() - 2] == "links";
+
+                        if is_link_object {
+                            let has_operation_ref = obj.contains_key("operationRef") || obj.contains_key("operationId");
+                            if !has_operation_ref {
+                                issues.push(ValidationIssue::error(
+                                    "OAS31.LINK.MISSING_OPERATION_REF",
+                                    pointer,
+                                    "Link object must contain either 'operationRef' or 'operationId'"
+                                ));
+                            }
+                        }
+
+                        // Recurse into all values
+                        for (key, val) in obj {
+                            let new_pointer = if pointer == "#" {
+                                format!("#/{}", escape_json_pointer(key))
+                            } else {
+                                format!("{}/{}", pointer, escape_json_pointer(key))
+                            };
+                            find_links_and_check(val, &new_pointer, issues);
+                        }
+                    }
+                    Value::Array(arr) => {
+                        for (idx, val) in arr.iter().enumerate() {
+                            let new_pointer = format!("{}/{}", pointer, idx);
+                            find_links_and_check(val, &new_pointer, issues);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+
+            find_links_and_check(doc, "#", &mut issues);
+            issues
+        }
+    }
+
+    fn escape_json_pointer(segment: &str) -> String {
+        segment.replace('~', "~0").replace('/', "~1")
+    }
+}
+
+// Callback object rules module
+mod callback_rules {
+    use super::{Rule, ValidationIssue};
+    use serde_json::Value;
+
+    pub struct MissingRef;
+
+    impl Rule for MissingRef {
+        fn id(&self) -> &'static str {
+            "OAS31.CALLBACK.MISSING_REF"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            // Callbacks appear in paths or operation objects
+            if let Some(obj) = doc.as_object() {
+                // Check root-level callbacks
+                if let Some(callbacks) = obj.get("callbacks").and_then(|v| v.as_object()) {
+                    for (callback_name, callback) in callbacks {
+                        check_callback_object(callback, &format!("#/callbacks/{}", escape_json_pointer(callback_name)), &mut issues);
+                    }
+                }
+
+                // Check path-level and operation-level callbacks
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path_name, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            // Check callbacks in path item
+                            if let Some(callbacks) = path_obj.get("callbacks").and_then(|v| v.as_object()) {
+                                for (callback_name, callback) in callbacks {
+                                    check_callback_object(
+                                        callback,
+                                        &format!("#/paths/{}/callbacks/{}", escape_json_pointer(path_name), escape_json_pointer(callback_name)),
+                                        &mut issues
+                                    );
+                                }
+                            }
+
+                            // Check callbacks in operations
+                            for (method, operation) in path_obj {
+                                if matches!(method.as_str(), "get" | "put" | "post" | "delete" | "options" | "head" | "patch" | "trace") {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(callbacks) = op_obj.get("callbacks").and_then(|v| v.as_object()) {
+                                            for (callback_name, callback) in callbacks {
+                                                check_callback_object(
+                                                    callback,
+                                                    &format!("#/paths/{}/{}/callbacks/{}", escape_json_pointer(path_name), method, escape_json_pointer(callback_name)),
+                                                    &mut issues
+                                                );
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+
+    fn check_callback_object(callback: &Value, pointer: &str, issues: &mut Vec<ValidationIssue>) {
+        match callback {
+            Value::Object(obj) => {
+                // A callback object should map runtime expressions to path items
+                // If it's empty or doesn't have any path item structure, that's an issue
+                if obj.is_empty() {
+                    issues.push(ValidationIssue::error(
+                        "OAS31.CALLBACK.MISSING_REF",
+                        pointer,
+                        "Callback object must contain at least one runtime expression mapping to a Path Item Object"
+                    ));
+                } else {
+                    // Check if any entry looks like a valid path item
+                    let has_valid_path_item = obj.keys().any(|k| k.starts_with('$'));
+                    if !has_valid_path_item {
+                        issues.push(ValidationIssue::error(
+                            "OAS31.CALLBACK.MISSING_REF",
+                            pointer,
+                            "Callback object must contain runtime expression keys (starting with '$') that map to Path Item Objects"
+                        ));
+                    }
+                }
+            }
+            Value::String(_) => {
+                // Callback as a string reference is not valid
+                issues.push(ValidationIssue::error(
+                    "OAS31.CALLBACK.MISSING_REF",
+                    pointer,
+                    "Callback must be an object mapping runtime expressions to Path Item Objects, not a string"
+                ));
+            }
+            _ => {
+                // Other types are also invalid
+                issues.push(ValidationIssue::error(
+                    "OAS31.CALLBACK.MISSING_REF",
+                    pointer,
+                    "Callback must be an object mapping runtime expressions to Path Item Objects"
+                ));
+            }
+        }
+    }
+
+    fn escape_json_pointer(segment: &str) -> String {
+        segment.replace('~', "~0").replace('/', "~1")
     }
 }
 

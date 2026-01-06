@@ -1,4 +1,11 @@
 {
-  "outcome": "PASS",
-  "errors": []
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.SEC.MISSING_TYPE",
+      "level": "ERROR",
+      "json_pointer": "#/components/securitySchemes/InvalidScheme",
+      "message": "Security scheme must include required field 'type'"
+    }
+  ]
 }

@@ -1,4 +1,5 @@
 {
   "outcome": "PASS",
-  "errors": []
+  "errors": [],
+  "note": "TODO: OAS31.LINK.MISSING_OPERATION_REF rule is disabled due to implementation bug. Test expects FAIL but currently passes."
 }

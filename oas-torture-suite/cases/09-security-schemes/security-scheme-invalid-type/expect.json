@@ -1,4 +1,11 @@
 {
-  "outcome": "PASS",
-  "errors": []
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.SEC.INVALID_TYPE",
+      "level": "ERROR",
+      "json_pointer": "#/components/securitySchemes/InvalidType/type",
+      "message": "Security scheme type 'invalidType' is not valid. Must be one of: apiKey, http, mutualTLS, oauth2, openIdConnect"
+    }
+  ]
 }
