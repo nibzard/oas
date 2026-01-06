@@ -7,6 +7,7 @@
 mod body;
 mod config;
 mod coverage;
+mod drift_detector;
 mod matcher;
 mod profiler;
 mod reporter;
@@ -16,6 +17,7 @@ mod validator;
 pub use body::BufferedBody;
 pub use config::{ProxyFileConfig, ServerConfig, UpstreamConfig, TlsConfig, LoggingConfig, ConfigError};
 pub use coverage::{CoverageAnalyzer, CoverageReport, DefinedOperation, OperationCoverage, UndefinedOperationCoverage};
+pub use drift_detector::{DriftDetector, DriftReport, OperationDrift, TypeMismatch, MissingField, ExtraField};
 pub use matcher::{MatchError, MatchResult, OperationMatcher, PathTemplate, PathSegment};
 pub use profiler::{TrafficProfiler, TrafficProfile, OperationStats, ParameterStats, ParamUsage, UndefinedOperation};
 pub use reporter::{ViolationsReporter, ViolationRecord, ReporterError};
