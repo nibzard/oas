@@ -5,7 +5,7 @@ use oas_verify::{
     diff::{self, ChangeType},
     normalize::{detect_version, OasVersion, ParseVersionError},
     parse::load_file,
-    policy::{MinSeverity, Policy},
+    policy::{MinSeverity, Policy, opa::*},
     report::ValidationReport,
     rules::{RuleRegistry, Severity},
     attestation::{self, AttestationPayload, SigningKeyPair, DEFAULT_KEY_PATH, DEFAULT_TRUSTED_KEY_DIR},
@@ -16,6 +16,7 @@ use sha2::Digest;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::str::FromStr;
+use std::collections::HashMap;
 
 #[derive(Parser)]
 #[command(name = "oas-verify")]
@@ -83,6 +84,18 @@ enum Commands {
         /// Path to allowed signers file (JSON format with allowed_signers array)
         #[arg(long)]
         allowed_signers: Option<String>,
+        /// Path to directory containing OPA policy (.wasm file)
+        #[arg(long)]
+        opa_policy: Option<String>,
+        /// OPA policy entry point (default: oas_verify/allow)
+        #[arg(long)]
+        opa_entry: Option<String>,
+        /// Path to external data file for OPA (JSON/YAML)
+        #[arg(long)]
+        opa_data: Option<String>,
+        /// Continue validation even if OPA policy evaluation fails
+        #[arg(long)]
+        opa_continue_on_error: bool,
     },
     /// Output canonical JSON (RFC 8785)
     Canon {
@@ -161,7 +174,7 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output, require_signature, attestation, trusted_key, allowed_signers } => {
+        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output, require_signature, attestation, trusted_key, allowed_signers, opa_policy, opa_entry, opa_data, opa_continue_on_error } => {
             let path = Path::new(&path);
 
             // Helper function to output error result in suite-json format
@@ -558,6 +571,133 @@ fn main() {
                 eprintln!("✓ Valid signature from attestation: {}", attestation_path.display());
                 eprintln!("  Tool: {} v{}", payload.tool, payload.tool_version);
                 eprintln!("  Outcome: {}", payload.validation_report.outcome);
+            }
+
+            // Handle OPA policy evaluation if specified
+            if let Some(policy_dir) = opa_policy {
+                let policy_dir_path = Path::new(&policy_dir);
+                if !policy_dir_path.exists() {
+                    eprintln!("✗ OPA policy directory not found: {}", policy_dir);
+                    if !opa_continue_on_error {
+                        std::process::exit(1);
+                    }
+                } else {
+                    // Build OPA config
+                    let entry_point = opa_entry.unwrap_or_else(|| "oas_verify/allow".to_string());
+
+                    let mut opa_config = OpaConfig::new(policy_dir_path)
+                        .entry_point(entry_point)
+                        .continue_on_error(opa_continue_on_error);
+
+                    // Load external data if provided
+                    if let Some(data_path) = opa_data {
+                        let data_path_expanded = Path::new(&data_path);
+                        if data_path_expanded.exists() {
+                            let content = match std::fs::read_to_string(data_path_expanded) {
+                                Ok(c) => c,
+                                Err(e) => {
+                                    eprintln!("✗ Error reading OPA data file: {}", e);
+                                    if !opa_continue_on_error {
+                                        std::process::exit(1);
+                                    }
+                                    // Skip external data, continue without it
+                                    String::new()
+                                }
+                            };
+
+                            let external_data: HashMap<String, serde_json::Value> =
+                                if data_path.ends_with(".yaml") || data_path.ends_with(".yml") {
+                                    match serde_yaml::from_str(&content) {
+                                        Ok(d) => d,
+                                        Err(e) => {
+                                            eprintln!("✗ Error parsing YAML data file: {}", e);
+                                            if !opa_continue_on_error {
+                                                std::process::exit(1);
+                                            }
+                                            HashMap::new()
+                                        }
+                                    }
+                                } else {
+                                    match serde_json::from_str(&content) {
+                                        Ok(d) => d,
+                                        Err(e) => {
+                                            eprintln!("✗ Error parsing JSON data file: {}", e);
+                                            if !opa_continue_on_error {
+                                                std::process::exit(1);
+                                            }
+                                            HashMap::new()
+                                        }
+                                    }
+                                };
+
+                            opa_config = opa_config.external_data(external_data);
+                        }
+                    }
+
+                    // Build policy context
+                    let mut validation_report = ValidationReport::new(version.as_str().to_string());
+                    let validation_issues: Vec<oas_verify::rules::ValidationIssue> = issues.iter().map(|i| {
+                        oas_verify::rules::ValidationIssue::new(
+                            &i.rule_id,
+                            i.level,
+                            &i.json_pointer,
+                            &i.message,
+                        )
+                    }).collect();
+                    validation_report.add_issues(validation_issues);
+
+                    let mut policy_context = PolicyContext::from_report(&validation_report);
+                    policy_context.environment = Some(EnvironmentInfo::detect());
+
+                    // Add external data to context
+                    if let Some(ref data) = opa_config.external_data {
+                        policy_context = policy_context.with_external_data(data.clone());
+                    }
+
+                    // Run OPA evaluation (needs tokio runtime)
+                    let runtime = match tokio::runtime::Runtime::new() {
+                        Ok(r) => Some(r),
+                        Err(e) => {
+                            eprintln!("✗ Error creating async runtime for OPA: {}", e);
+                            if !opa_continue_on_error {
+                                std::process::exit(1);
+                            }
+                            None
+                        }
+                    };
+
+                    if let Some(rt) = runtime {
+                        match rt.block_on(async {
+                            // Load OPA engine
+                            let engine = OpaEngine::new(&opa_config).await?;
+                            engine.evaluate(&policy_context).await
+                        }) {
+                            Ok(decision) => {
+                                if decision.allow {
+                                    eprintln!("✓ OPA policy passed: {}", decision.reason);
+                                    if !decision.violations.is_empty() {
+                                        eprintln!("  Note: {} violation(s) reported but policy allows", decision.violations.len());
+                                    }
+                                } else {
+                                    eprintln!("✗ OPA policy denied: {}", decision.reason);
+                                    for violation in &decision.violations {
+                                        eprintln!("  - [{}] {}", violation.rule, violation.message);
+                                    }
+                                    if !opa_continue_on_error {
+                                        std::process::exit(1);
+                                    }
+                                }
+                                eprintln!("  Evaluated in {}ms", decision.eval_duration_ms);
+                            }
+                            Err(e) => {
+                                eprintln!("✗ OPA policy evaluation failed: {}", e);
+                                if !opa_continue_on_error {
+                                    std::process::exit(1);
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Exit with appropriate error code

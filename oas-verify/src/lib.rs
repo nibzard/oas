@@ -30,6 +30,12 @@ pub use attestation::{
     DEFAULT_KEY_PATH, ATTESTATION_VERSION,
 };
 pub use sbom::{Sbom, SbomFormat, SbomError, RefDependency, RefType};
+pub use policy::opa::{
+    OpaEngine, OpaConfig, OpaError, OpaResult,
+    PolicyContext, PolicyDecision, PolicyViolation,
+    SpecMetadata, ValidationSummary, AttestationInfo,
+    EnvironmentInfo, UserInfo, DiffInfo,
+};
 
 /// oas-verify version
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

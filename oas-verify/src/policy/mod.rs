@@ -4,6 +4,9 @@
 //! - Custom rule sets (team-specific policies)
 //! - Allowlist/blocklist for patterns
 //! - Severity tuning
+//! - OPA/Rego policies (enterprise feature)
+
+pub mod opa;
 
 use crate::rules::Severity;
 use serde::{Deserialize, Serialize};
