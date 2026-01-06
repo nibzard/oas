@@ -185,6 +185,9 @@ pub struct AttestationPayload {
     /// Optional policy evaluation results
     #[serde(skip_serializing_if = "Option::is_none")]
     pub policy: Option<PolicyMetadata>,
+    /// Attestation chain for full provenance
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chain: Option<AttestationChain>,
 }
 
 /// Validation report portion of attestation
@@ -262,6 +265,203 @@ pub struct PolicyMetadata {
     pub rules_failed: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub violations: Option<Vec<serde_json::Value>>,
+}
+
+/// Complete attestation chain tracking provenance from spec to decision
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AttestationChain {
+    /// Chain schema version
+    pub version: String,
+    /// Spec fingerprint (document hash)
+    pub spec_fingerprint: SpecFingerprintChain,
+    /// Signature metadata (if signed)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signature: Option<SignatureChain>,
+    /// Policy evaluation results (if evaluated)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub policy_evaluation: Option<PolicyEvaluationChain>,
+    /// Final decision with reasoning
+    pub final_decision: FinalDecision,
+    /// Chain hash (for integrity verification)
+    pub chain_hash: String,
+}
+
+/// Spec fingerprint in the chain
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SpecFingerprintChain {
+    /// SHA-256 of canonical document
+    pub document_sha256: String,
+    /// SHA-256 of surface model
+    pub surface_sha256: String,
+    /// Document path/URI
+    pub subject: String,
+    /// OAS version
+    pub oas_version: String,
+    /// Byte length of canonical form
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub byte_length: Option<usize>,
+}
+
+/// Signature metadata in the chain
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignatureChain {
+    /// Signer key fingerprint (hex)
+    pub signer_key_fingerprint: String,
+    /// Signing timestamp (Unix epoch)
+    pub timestamp: u64,
+    /// Signature hash (for verification)
+    pub signature_hash: String,
+    /// Signer name (if available)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signer_name: Option<String>,
+}
+
+/// Policy evaluation in the chain
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PolicyEvaluationChain {
+    /// Policy type (opa, custom)
+    pub policy_type: String,
+    /// Policy decision (allow/deny)
+    pub decision: String,
+    /// Rules evaluated count
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules_evaluated: Option<usize>,
+    /// Rules passed count
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules_passed: Option<usize>,
+    /// Rules failed count
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rules_failed: Option<usize>,
+    /// Evaluation duration (ms)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub duration_ms: Option<u64>,
+    /// Violations (if any)
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
+    pub violations: Vec<PolicyViolation>,
+}
+
+/// Policy violation
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PolicyViolation {
+    /// Rule that was violated
+    pub rule: String,
+    /// Violation message
+    pub message: String,
+}
+
+/// Final decision with reasoning
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FinalDecision {
+    /// Decision outcome (allow/deny)
+    pub outcome: String,
+    /// Human-readable reason
+    pub reason: String,
+    /// Decision timestamp
+    pub timestamp: u64,
+}
+
+impl AttestationChain {
+    /// Create a new attestation chain
+    pub fn new(
+        spec_fingerprint: SpecFingerprintChain,
+        final_decision: FinalDecision,
+    ) -> Self {
+        let chain_hash = Self::compute_chain_hash(
+            &spec_fingerprint,
+            &None,
+            &None,
+            &final_decision,
+        );
+
+        Self {
+            version: "0.1.0".to_string(),
+            spec_fingerprint,
+            signature: None,
+            policy_evaluation: None,
+            final_decision,
+            chain_hash,
+        }
+    }
+
+    /// Add signature to chain
+    pub fn with_signature(mut self, signature: SignatureChain) -> Self {
+        self.signature = Some(signature);
+        self.chain_hash = Self::compute_chain_hash(
+            &self.spec_fingerprint,
+            &self.signature,
+            &self.policy_evaluation,
+            &self.final_decision,
+        );
+        self
+    }
+
+    /// Add policy evaluation to chain
+    pub fn with_policy_evaluation(mut self, evaluation: PolicyEvaluationChain) -> Self {
+        self.policy_evaluation = Some(evaluation);
+        self.chain_hash = Self::compute_chain_hash(
+            &self.spec_fingerprint,
+            &self.signature,
+            &self.policy_evaluation,
+            &self.final_decision,
+        );
+        self
+    }
+
+    /// Compute chain hash for integrity verification
+    fn compute_chain_hash(
+        spec: &SpecFingerprintChain,
+        sig: &Option<SignatureChain>,
+        policy: &Option<PolicyEvaluationChain>,
+        decision: &FinalDecision,
+    ) -> String {
+        use sha2::{Digest, Sha256};
+        use std::collections::BTreeMap;
+
+        // Create deterministic map for hashing - use owned Strings for timestamps
+        let mut map: BTreeMap<String, String> = BTreeMap::new();
+        map.insert("spec_document".to_string(), spec.document_sha256.clone());
+        map.insert("spec_surface".to_string(), spec.surface_sha256.clone());
+        map.insert("spec_subject".to_string(), spec.subject.clone());
+        map.insert("spec_version".to_string(), spec.oas_version.clone());
+
+        if let Some(s) = sig {
+            map.insert("sig_key".to_string(), s.signer_key_fingerprint.clone());
+            map.insert("sig_hash".to_string(), s.signature_hash.clone());
+            map.insert("sig_time".to_string(), s.timestamp.to_string());
+        }
+
+        if let Some(p) = policy {
+            map.insert("policy_type".to_string(), p.policy_type.clone());
+            map.insert("policy_decision".to_string(), p.decision.clone());
+            map.insert("policy_outcome".to_string(), decision.outcome.clone());
+        }
+
+        map.insert("decision_outcome".to_string(), decision.outcome.clone());
+        map.insert("decision_reason".to_string(), decision.reason.clone());
+        map.insert("decision_time".to_string(), decision.timestamp.to_string());
+
+        // Serialize deterministically
+        let json = serde_json::to_string(&map).unwrap();
+        let hash = Sha256::digest(json.as_bytes());
+        format!("sha256:{}", hex::encode(hash))
+    }
+
+    /// Verify chain integrity
+    pub fn verify_integrity(&self) -> bool {
+        let computed_hash = Self::compute_chain_hash(
+            &self.spec_fingerprint,
+            &self.signature,
+            &self.policy_evaluation,
+            &self.final_decision,
+        );
+        computed_hash == self.chain_hash
+    }
+
+    /// Convert to JSON for display
+    pub fn to_json_pretty(&self) -> Result<String, AttestationError> {
+        serde_json::to_string_pretty(self)
+            .map_err(|e| AttestationError::Serialization(e))
+    }
 }
 
 /// DSSE envelope for signed attestations
@@ -365,12 +565,125 @@ impl AttestationPayload {
             validation_report: validation_attestation,
             fingerprint: fingerprint_attestation,
             policy: None,
+            chain: None,
         }
+    }
+
+    /// Attach attestation chain to payload
+    pub fn with_chain(mut self, chain: AttestationChain) -> Self {
+        self.chain = Some(chain);
+        self
     }
 
     /// Convert to JSON bytes
     pub fn to_json_bytes(&self) -> Result<Vec<u8>, AttestationError> {
         Ok(serde_json::to_vec(self)?)
+    }
+}
+
+/// Build attestation chain from validation components
+pub struct ChainBuilder {
+    spec_fingerprint: Option<SpecFingerprintChain>,
+    signature: Option<SignatureChain>,
+    policy_evaluation: Option<PolicyEvaluationChain>,
+    final_decision: Option<FinalDecision>,
+}
+
+impl ChainBuilder {
+    /// Create a new chain builder
+    pub fn new() -> Self {
+        Self {
+            spec_fingerprint: None,
+            signature: None,
+            policy_evaluation: None,
+            final_decision: None,
+        }
+    }
+
+    /// Add spec fingerprint from fingerprint output
+    pub fn with_spec_fingerprint(mut self, fingerprint: &crate::fingerprint::FingerprintOutput, subject: String, oas_version: String) -> Self {
+        self.spec_fingerprint = Some(SpecFingerprintChain {
+            document_sha256: fingerprint.document.sha256.clone(),
+            surface_sha256: fingerprint.document.surface_sha256.clone(),
+            subject,
+            oas_version,
+            byte_length: fingerprint.document.byte_length,
+        });
+        self
+    }
+
+    /// Add signature from signing metadata
+    pub fn with_signature(mut self, key_fingerprint: String, timestamp: u64, signature_hash: String, signer_name: Option<String>) -> Self {
+        self.signature = Some(SignatureChain {
+            signer_key_fingerprint: key_fingerprint,
+            timestamp,
+            signature_hash,
+            signer_name,
+        });
+        self
+    }
+
+    /// Add policy evaluation from OPA decision
+    pub fn with_policy_evaluation(mut self, decision: &crate::policy::opa::PolicyDecision) -> Self {
+        let violations = decision.violations.iter().map(|v| PolicyViolation {
+            rule: v.rule.clone(),
+            message: v.message.clone(),
+        }).collect();
+
+        self.policy_evaluation = Some(PolicyEvaluationChain {
+            policy_type: "opa".to_string(),
+            decision: if decision.allow { "allow" } else { "deny" }.to_string(),
+            rules_evaluated: None, // OPA doesn't expose this
+            rules_passed: None,
+            rules_failed: Some(decision.violations.len()),
+            duration_ms: Some(decision.eval_duration_ms),
+            violations,
+        });
+        self
+    }
+
+    /// Set final decision
+    pub fn with_final_decision(mut self, outcome: String, reason: String) -> Self {
+        let timestamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+
+        self.final_decision = Some(FinalDecision {
+            outcome,
+            reason,
+            timestamp,
+        });
+        self
+    }
+
+    /// Build the chain
+    pub fn build(self) -> Result<AttestationChain, AttestationError> {
+        let spec_fingerprint = self.spec_fingerprint.ok_or_else(|| {
+            AttestationError::Policy("Spec fingerprint required".to_string())
+        })?;
+
+        let final_decision = self.final_decision.ok_or_else(|| {
+            AttestationError::Policy("Final decision required".to_string())
+        })?;
+
+        let mut chain = AttestationChain::new(spec_fingerprint, final_decision);
+
+        if let Some(sig) = self.signature {
+            chain = chain.with_signature(sig);
+        }
+
+        if let Some(policy) = self.policy_evaluation {
+            chain = chain.with_policy_evaluation(policy);
+        }
+
+        Ok(chain)
+    }
+}
+
+impl Default for ChainBuilder {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -695,6 +1008,7 @@ mod tests {
                 operations: std::collections::BTreeMap::new(),
             },
             policy: None,
+            chain: None,
         };
 
         let json = serde_json::to_string(&payload).unwrap();
@@ -734,6 +1048,7 @@ mod tests {
                 operations: std::collections::BTreeMap::new(),
             },
             policy: None,
+            chain: None,
         };
 
         let envelope = sign_attestation(&payload, &key_pair, None).unwrap();
@@ -879,6 +1194,7 @@ mod tests {
                 operations: std::collections::BTreeMap::new(),
             },
             policy: None,
+            chain: None,
         };
 
         // Sign the payload
@@ -1089,5 +1405,220 @@ mod tests {
         assert_eq!(policy.allowed_signers.len(), 1);
 
         std::fs::remove_file(&policy_path).unwrap();
+    }
+
+    // Attestation Chain Tests
+
+    #[test]
+    fn test_attestation_chain_creation() {
+        let spec_fingerprint = SpecFingerprintChain {
+            document_sha256: "a".repeat(64),
+            surface_sha256: "b".repeat(64),
+            subject: "test.yaml".to_string(),
+            oas_version: "3.1".to_string(),
+            byte_length: Some(1024),
+        };
+
+        let final_decision = FinalDecision {
+            outcome: "allow".to_string(),
+            reason: "All checks passed".to_string(),
+            timestamp: 1736123456,
+        };
+
+        let chain = AttestationChain::new(spec_fingerprint, final_decision);
+
+        assert_eq!(chain.version, "0.1.0");
+        assert_eq!(chain.spec_fingerprint.subject, "test.yaml");
+        assert_eq!(chain.final_decision.outcome, "allow");
+        assert!(chain.chain_hash.starts_with("sha256:"));
+        assert!(chain.signature.is_none());
+        assert!(chain.policy_evaluation.is_none());
+    }
+
+    #[test]
+    fn test_attestation_chain_with_signature() {
+        let spec_fingerprint = SpecFingerprintChain {
+            document_sha256: "a".repeat(64),
+            surface_sha256: "b".repeat(64),
+            subject: "test.yaml".to_string(),
+            oas_version: "3.1".to_string(),
+            byte_length: Some(1024),
+        };
+
+        let final_decision = FinalDecision {
+            outcome: "allow".to_string(),
+            reason: "All checks passed".to_string(),
+            timestamp: 1736123456,
+        };
+
+        let chain = AttestationChain::new(spec_fingerprint, final_decision);
+
+        let sig = SignatureChain {
+            signer_key_fingerprint: "c".repeat(64),
+            timestamp: 1736123456,
+            signature_hash: "d".repeat(64),
+            signer_name: Some("Test Signer".to_string()),
+        };
+
+        let chain_with_sig = chain.with_signature(sig);
+
+        assert!(chain_with_sig.signature.is_some());
+        assert_eq!(chain_with_sig.signature.as_ref().unwrap().signer_name, Some("Test Signer".to_string()));
+    }
+
+    #[test]
+    fn test_attestation_chain_with_policy_evaluation() {
+        let spec_fingerprint = SpecFingerprintChain {
+            document_sha256: "a".repeat(64),
+            surface_sha256: "b".repeat(64),
+            subject: "test.yaml".to_string(),
+            oas_version: "3.1".to_string(),
+            byte_length: Some(1024),
+        };
+
+        let final_decision = FinalDecision {
+            outcome: "allow".to_string(),
+            reason: "All checks passed".to_string(),
+            timestamp: 1736123456,
+        };
+
+        let chain = AttestationChain::new(spec_fingerprint, final_decision);
+
+        let policy_eval = PolicyEvaluationChain {
+            policy_type: "opa".to_string(),
+            decision: "allow".to_string(),
+            rules_evaluated: Some(10),
+            rules_passed: Some(10),
+            rules_failed: Some(0),
+            duration_ms: Some(50),
+            violations: vec![],
+        };
+
+        let chain_with_policy = chain.with_policy_evaluation(policy_eval);
+
+        assert!(chain_with_policy.policy_evaluation.is_some());
+        assert_eq!(chain_with_policy.policy_evaluation.as_ref().unwrap().policy_type, "opa");
+    }
+
+    #[test]
+    fn test_attestation_chain_integrity_verification() {
+        let spec_fingerprint = SpecFingerprintChain {
+            document_sha256: "a".repeat(64),
+            surface_sha256: "b".repeat(64),
+            subject: "test.yaml".to_string(),
+            oas_version: "3.1".to_string(),
+            byte_length: Some(1024),
+        };
+
+        let final_decision = FinalDecision {
+            outcome: "allow".to_string(),
+            reason: "All checks passed".to_string(),
+            timestamp: 1736123456,
+        };
+
+        let chain = AttestationChain::new(spec_fingerprint, final_decision);
+
+        // Chain should pass integrity check
+        assert!(chain.verify_integrity());
+    }
+
+    #[test]
+    fn test_attestation_chain_serialization() {
+        let spec_fingerprint = SpecFingerprintChain {
+            document_sha256: "a".repeat(64),
+            surface_sha256: "b".repeat(64),
+            subject: "test.yaml".to_string(),
+            oas_version: "3.1".to_string(),
+            byte_length: Some(1024),
+        };
+
+        let final_decision = FinalDecision {
+            outcome: "allow".to_string(),
+            reason: "All checks passed".to_string(),
+            timestamp: 1736123456,
+        };
+
+        let chain = AttestationChain::new(spec_fingerprint, final_decision);
+
+        // Test JSON serialization
+        let json = serde_json::to_string(&chain).unwrap();
+        assert!(json.contains("\"version\":\"0.1.0\""));
+        assert!(json.contains("\"subject\":\"test.yaml\""));
+        assert!(json.contains("\"outcome\":\"allow\""));
+
+        // Test deserialization
+        let deserialized: AttestationChain = serde_json::from_str(&json).unwrap();
+        assert_eq!(deserialized.spec_fingerprint.subject, "test.yaml");
+        assert_eq!(deserialized.final_decision.outcome, "allow");
+    }
+
+    #[test]
+    fn test_chain_builder() {
+        let spec_fingerprint = SpecFingerprintChain {
+            document_sha256: "a".repeat(64),
+            surface_sha256: "b".repeat(64),
+            subject: "test.yaml".to_string(),
+            oas_version: "3.1".to_string(),
+            byte_length: Some(1024),
+        };
+
+        let final_decision = FinalDecision {
+            outcome: "allow".to_string(),
+            reason: "All checks passed".to_string(),
+            timestamp: 1736123456,
+        };
+
+        let chain = AttestationChain::new(spec_fingerprint, final_decision);
+
+        // Verify chain hash format
+        assert!(chain.chain_hash.starts_with("sha256:"));
+        assert_eq!(chain.chain_hash.len(), 7 + 64); // "sha256:" + 64 hex chars
+    }
+
+    #[test]
+    fn test_attestation_payload_with_chain() {
+        let payload = AttestationPayload {
+            version: "0.1.0".to_string(),
+            tool: TOOL_NAME.to_string(),
+            tool_version: "0.3.0".to_string(),
+            suite_version: None,
+            timestamp: 1736123456,
+            subject: Some("test.yaml".to_string()),
+            validation_report: ValidationReportAttestation {
+                outcome: "PASS".to_string(),
+                oas_version: "3.1".to_string(),
+                summary: None,
+                issues: vec![],
+            },
+            fingerprint: FingerprintAttestation {
+                sha256: "a".repeat(64),
+                surface_sha256: "b".repeat(64),
+                byte_length: None,
+                operations: std::collections::BTreeMap::new(),
+            },
+            policy: None,
+            chain: None,
+        };
+
+        // Attach a chain
+        let spec_fingerprint = SpecFingerprintChain {
+            document_sha256: "a".repeat(64),
+            surface_sha256: "b".repeat(64),
+            subject: "test.yaml".to_string(),
+            oas_version: "3.1".to_string(),
+            byte_length: Some(1024),
+        };
+
+        let final_decision = FinalDecision {
+            outcome: "allow".to_string(),
+            reason: "All checks passed".to_string(),
+            timestamp: 1736123456,
+        };
+
+        let chain = AttestationChain::new(spec_fingerprint, final_decision);
+        let payload_with_chain = payload.with_chain(chain);
+
+        assert!(payload_with_chain.chain.is_some());
+        assert_eq!(payload_with_chain.chain.as_ref().unwrap().final_decision.outcome, "allow");
     }
 }

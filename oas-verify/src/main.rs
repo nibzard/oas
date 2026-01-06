@@ -140,6 +140,9 @@ enum Commands {
         /// Show attestation payload details
         #[arg(long)]
         show_payload: bool,
+        /// Show attestation chain details
+        #[arg(long)]
+        show_chain: bool,
     },
     /// Generate Software Bill of Materials (SBOM)
     Sbom {
@@ -1006,7 +1009,7 @@ fn main() {
                 }
             }
         }
-        Commands::VerifyAttestation { attestation, key, allowed_signers, show_payload } => {
+        Commands::VerifyAttestation { attestation, key, allowed_signers, show_payload, show_chain } => {
             let attestation_path = Path::new(&attestation);
 
             // Load signature policy if provided
@@ -1168,6 +1171,57 @@ fn main() {
                     Err(e) => {
                         eprintln!("Error serializing payload: {}", e);
                     }
+                }
+            }
+
+            // Show attestation chain if requested and available
+            if show_chain {
+                if let Some(chain) = &payload.chain {
+                    println!("\nAttestation Chain:");
+                    println!("  Version: {}", chain.version);
+                    println!("  Chain Hash: {}", &chain.chain_hash[..32]);
+
+                    // Verify chain integrity
+                    let integrity_ok = chain.verify_integrity();
+                    println!("  Integrity: {}", if integrity_ok { "✓ OK" } else { "✗ BROKEN" });
+
+                    println!("\n  Spec Fingerprint:");
+                    println!("    Document SHA-256: {}", &chain.spec_fingerprint.document_sha256[..32]);
+                    println!("    Surface SHA-256: {}", &chain.spec_fingerprint.surface_sha256[..32]);
+                    println!("    Subject: {}", chain.spec_fingerprint.subject);
+                    println!("    OAS Version: {}", chain.spec_fingerprint.oas_version);
+
+                    if let Some(sig) = &chain.signature {
+                        println!("\n  Signature:");
+                        println!("    Key Fingerprint: {}", &sig.signer_key_fingerprint[..32]);
+                        println!("    Timestamp: {}", sig.timestamp);
+                        println!("    Signature Hash: {}", &sig.signature_hash[..32]);
+                        if let Some(name) = &sig.signer_name {
+                            println!("    Signer: {}", name);
+                        }
+                    }
+
+                    if let Some(policy) = &chain.policy_evaluation {
+                        println!("\n  Policy Evaluation:");
+                        println!("    Type: {}", policy.policy_type);
+                        println!("    Decision: {}", policy.decision);
+                        if let Some(duration) = policy.duration_ms {
+                            println!("    Duration: {}ms", duration);
+                        }
+                        if !policy.violations.is_empty() {
+                            println!("    Violations:");
+                            for v in &policy.violations {
+                                println!("      - [{}] {}", v.rule, v.message);
+                            }
+                        }
+                    }
+
+                    println!("\n  Final Decision:");
+                    println!("    Outcome: {}", chain.final_decision.outcome);
+                    println!("    Reason: {}", chain.final_decision.reason);
+                    println!("    Timestamp: {}", chain.final_decision.timestamp);
+                } else {
+                    println!("\nNo attestation chain found in payload.");
                 }
             }
         }

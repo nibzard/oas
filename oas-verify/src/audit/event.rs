@@ -67,6 +67,9 @@ pub struct AuditEvent {
     /// Signer information (for attestation creation)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub signer: Option<SignerInfo>,
+    /// Attestation chain information
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chain: Option<ChainInfo>,
 }
 
 /// Event types
@@ -314,6 +317,34 @@ pub struct SignerInfo {
     pub key_fingerprint: Option<String>,
 }
 
+/// Attestation chain information
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChainInfo {
+    /// Chain hash for integrity verification
+    pub chain_hash: String,
+    /// Whether chain integrity verified
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub integrity_verified: Option<bool>,
+    /// Chain components present
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub components: Option<ChainComponents>,
+}
+
+/// Chain components present
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ChainComponents {
+    /// Spec fingerprint present
+    pub spec: bool,
+    /// Signature present
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub signature: Option<bool>,
+    /// Policy evaluation present
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub policy_evaluation: Option<bool>,
+    /// Final decision present
+    pub decision: bool,
+}
+
 impl AuditEvent {
     /// Generate a new event ID (UUID v4 format)
     pub fn generate_event_id() -> String {
@@ -368,6 +399,7 @@ impl AuditEvent {
             policy_input: None,
             policy_decision: None,
             signer: None,
+            chain: None,
         }
     }
 
@@ -410,6 +442,12 @@ impl AuditEvent {
     /// Set event type
     pub fn with_event_type(mut self, event_type: EventType) -> Self {
         self.event_type = event_type;
+        self
+    }
+
+    /// Set the chain information
+    pub fn with_chain(mut self, chain: ChainInfo) -> Self {
+        self.chain = Some(chain);
         self
     }
 }
