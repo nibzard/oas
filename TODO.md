@@ -416,6 +416,20 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	•	[TL] ~~Publish release notes for oas-torture-suite listing categories, rule count, and reproduction commands.~~ [COMPLETED 2026-01-06: Created oas-torture-suite/RELEASE_NOTES.md with comprehensive v0.1 release notes including overview (101 test cases across 12 categories), rule catalog breakdown, reproduction commands (using harness run-test.sh and verify-suite.sh), test case structure, contribution guidelines, and future roadmap.]
 
 
+**MILESTONE 2026-01-06: OAS 3.0 Support Implementation - Phase 2 Prerequisite Complete**
+- Multi-version OAS support foundation established
+- RuleRegistry::new_oas30() created with version-appropriate rules (excludes schema dialect mismatch - OAS 3.0 uses JSON Schema Draft 05, not 2020-12)
+- CLI updated to support OAS 3.0/3.1 version routing via --oas-version flag and auto-detection
+- 2 OAS 3.0 test cases created:
+  * valid-minimal-oas30 - minimal valid OAS 3.0 document (swagger field: 2.0)
+  * oas30-missing-info - missing required info field (OAS30.STRUCT.MISSING_INFO)
+- All 102 tests passing (100 OAS 3.1 + 2 OAS 3.0)
+- Documentation updated:
+  * OAS_VERSION_TARGET.md - OAS 3.0/3.1 comparison table, version detection, feature differences
+  * README.md - updated supported OAS versions section
+- Commit: 514945fbbdcb187a46982c65b405445fdb8d4bca
+- Phase 2 prerequisite satisfied: multi-version OAS support foundation ready for OAS 3.0 expansion
+
 "Work without overlap" summary (who does what)
 	•	E1: Everything harness-related + suite infra checks + optional baseline adapters
 	•	E2: Structure/operation rule extraction + rule entries + matching PASS/FAIL cases
