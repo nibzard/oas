@@ -1,0 +1,39 @@
+openapi: 3.1.0
+info:
+  title: Test API
+  version: 1.0.0
+paths:
+  /webhooks:
+    post:
+      operationId: createWebhook
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                callbackUrl:
+                  type: string
+                  format: uri
+      responses:
+        '200':
+          description: Webhook created
+      callbacks:
+        onUserEvent:
+          $request.body#/callbackUrl:
+            post:
+              operationId: handleUserEvent
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      $schema: https://json-schema.org/draft/2020-12/schema
+                      type: object
+                      properties:
+                        userId:
+                          type: string
+                        eventType:
+                          type: string
+              responses:
+                '200':
+                  description: Event processed

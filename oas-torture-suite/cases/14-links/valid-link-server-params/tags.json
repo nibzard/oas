@@ -1,0 +1,7 @@
+{
+  "category": "links",
+  "area": "advanced",
+  "severity": "INFO",
+  "version": "3.1",
+  "rule_id": "OAS31.LINK.VALID_SERVER_PARAMS"
+}

@@ -1,0 +1,7 @@
+{
+  "category": "tags",
+  "area": "structural",
+  "severity": "ERROR",
+  "version": "3.1",
+  "rule_id": "OAS31.TAG.MISSING_NAME"
+}

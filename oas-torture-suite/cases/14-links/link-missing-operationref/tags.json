@@ -1,0 +1,7 @@
+{
+  "category": "links",
+  "area": "structural",
+  "severity": "ERROR",
+  "version": "3.1",
+  "rule_id": "OAS31.LINK.MISSING_OPERATION_REF"
+}

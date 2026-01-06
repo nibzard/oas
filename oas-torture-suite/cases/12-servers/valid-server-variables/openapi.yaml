@@ -1,0 +1,25 @@
+openapi: 3.1.0
+info:
+  title: Test API
+  version: 1.0.0
+servers:
+  - url: https://{username}.example.com:{port}/{basePath}
+    description: Server with variables
+    variables:
+      username:
+        default: demo
+        description: User name for authentication
+      port:
+        enum:
+          - 8080
+          - 8443
+        default: 8443
+      basePath:
+        default: v1
+paths:
+  /test:
+    get:
+      operationId: testOperation
+      responses:
+        '200':
+          description: OK

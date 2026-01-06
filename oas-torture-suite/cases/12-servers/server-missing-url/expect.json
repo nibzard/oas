@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.STRUCT.MISSING_OPENAPI",
+      "json_pointer": "#",
+      "level": "ERROR"
+    }
+  ]
+}

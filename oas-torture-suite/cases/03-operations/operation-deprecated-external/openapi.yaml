@@ -1,0 +1,19 @@
+openapi: 3.1.0
+info:
+  title: Test API
+  version: 1.0.0
+paths:
+  /legacy-endpoint:
+    get:
+      operationId: legacyEndpoint
+      deprecated: true
+      externalDocs:
+        description: Legacy API Documentation
+        url: https://example.com/docs/legacy
+      summary: Legacy endpoint (deprecated)
+      description: This endpoint is deprecated and will be removed
+      responses:
+        '200':
+          description: Legacy response
+      tags:
+        - legacy

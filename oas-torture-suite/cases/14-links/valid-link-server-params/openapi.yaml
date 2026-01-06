@@ -1,0 +1,34 @@
+openapi: 3.1.0
+info:
+  title: Test API
+  version: 1.0.0
+servers:
+  - url: https://api.example.com/v1
+    description: Production server
+paths:
+  /users/{userId}:
+    get:
+      operationId: getUser
+      responses:
+        '200':
+          description: User found
+          links:
+            GetUserOrders:
+              operationId: getUserOrders
+              description: Get user orders
+              parameters:
+                userId: $request.path.userId
+              server:
+                url: https://orders.example.com/v1
+                description: Orders service
+  /users:
+    post:
+      operationId: createUser
+      responses:
+        '201':
+          description: User created
+          links:
+            GetUserDetails:
+              operationId: getUser
+              parameters:
+                userId: $response.body#/id

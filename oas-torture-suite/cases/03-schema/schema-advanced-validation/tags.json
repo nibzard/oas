@@ -1,0 +1,7 @@
+{
+  "category": "schemas",
+  "area": "advanced",
+  "severity": "INFO",
+  "version": "3.1",
+  "rule_id": "OAS31.SCHEMA.ADVANCED_VALIDATION"
+}

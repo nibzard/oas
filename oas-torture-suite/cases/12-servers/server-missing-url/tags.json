@@ -1,0 +1,7 @@
+{
+  "category": "servers",
+  "area": "structural",
+  "severity": "ERROR",
+  "version": "3.1",
+  "rule_id": "OAS31.STRUCT.SERVER_MISSING_URL"
+}

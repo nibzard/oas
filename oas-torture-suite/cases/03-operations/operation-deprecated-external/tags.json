@@ -1,0 +1,7 @@
+{
+  "category": "operations",
+  "area": "metadata",
+  "severity": "INFO",
+  "version": "3.1",
+  "rule_id": "OAS31.OPERATION.DEPRECATED_EXTERNAL"
+}

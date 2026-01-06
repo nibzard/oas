@@ -1,0 +1,7 @@
+{
+  "category": "tags",
+  "area": "externaldocs",
+  "severity": "INFO",
+  "version": "3.1",
+  "rule_id": "OAS31.TAG.VALID_EXTERNALDOCS"
+}

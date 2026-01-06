@@ -1,0 +1,33 @@
+openapi: 3.1.0
+info:
+  title: Test API
+  version: 1.0.0
+paths:
+  /test:
+    get:
+      operationId: testOperation
+      responses:
+        '200':
+          description: OK
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+      x-custom-field: custom-value
+      x-extension-group:
+        - extension1
+        - extension2
+  parameters:
+    Pagination:
+      in: query
+      name: page
+      schema:
+        type: integer
+        default: 1
+      x-pagination-info:
+        enabled: true

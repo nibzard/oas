@@ -1,0 +1,7 @@
+{
+  "category": "servers",
+  "area": "variables",
+  "severity": "INFO",
+  "version": "3.1",
+  "rule_id": "OAS31.SERVERS.VALID_VARIABLES"
+}

@@ -1,0 +1,21 @@
+openapi: 3.1.0
+info:
+  title: Test API
+  version: 1.0.0
+paths:
+  /test:
+    get:
+      operationId: testOperation
+      tags:
+        - user-management
+      responses:
+        '200':
+          description: OK
+tags:
+  - name: user-management
+    description: Operations related to user management
+    externalDocs:
+      description: User Management Guide
+      url: https://example.com/docs/user-management
+  - name: security
+    description: Security-related operations

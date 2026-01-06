@@ -1,0 +1,15 @@
+openapi: 3.1.0
+info:
+  title: Test API
+  version: 1.0.0
+paths:
+  /webhooks:
+    post:
+      operationId: createWebhook
+      responses:
+        '200':
+          description: Webhook created
+      callbacks:
+        onUserEvent:
+          # Missing $ref field - should be a callback reference
+          description: Handle user events

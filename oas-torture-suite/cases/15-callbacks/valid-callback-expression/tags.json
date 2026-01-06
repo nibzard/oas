@@ -1,0 +1,7 @@
+{
+  "category": "callbacks",
+  "area": "runtime-expressions",
+  "severity": "INFO",
+  "version": "3.1",
+  "rule_id": "OAS31.CALLBACK.VALID_EXPRESSION"
+}
