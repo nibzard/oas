@@ -1,0 +1,36 @@
+# Signature Policy: No Trust Requirements
+# Trust Level: none
+# Use Case: Development environments, local testing, CI pipelines without security gates
+
+version: "0.1.0"
+
+# No trust requirements - accept any valid signature
+trust_level: none
+
+# Empty allowed_signers means any signature is accepted
+allowed_signers: []
+
+# No key expiration checks
+key_expiration:
+  enabled: false
+
+# No Rekor integration (offline-first)
+rekor_log_integration:
+  enabled: false
+
+# No timestamp freshness checks
+timestamp_checks:
+  require_fresh: false
+
+# Don't require fingerprint match (useful for spec in development)
+fingerprint_checks:
+  require_match: false
+
+# Accept any validation outcome
+validation_outcome:
+  require_pass: false
+  allow_errors: true
+
+# No revocation checking
+revocation:
+  check_revocation: false

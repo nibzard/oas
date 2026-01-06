@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oas-verify.org/schemas/signature-policy-v0.1.0.json",
+  "title": "OAS Verify Signature Policy",
+  "description": "Schema for signature verification policy files that control trust requirements for attestation validation",
+  "type": "object",
+  "required": ["version", "trust_level"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "description": "Signature policy schema version (semver)",
+      "pattern": "^\\d+\\.\\d+\\.\\d+(-[a-zA-Z0-9.]+)?$"
+    },
+    "trust_level": {
+      "type": "string",
+      "description": "Minimum trust tier for signature verification",
+      "enum": ["none", "standard", "strict"],
+      "default": "standard"
+    },
+    "allowed_signers": {
+      "type": "array",
+      "description": "List of trusted public key fingerprints or email identities. If empty, any signature is accepted (subject to trust_level constraints).",
+      "items": {
+        "type": "object",
+        "required": ["identity"],
+        "properties": {
+          "identity": {
+            "type": "string",
+            "description": "Signer identity - either public key hex (64 hex chars) or email address"
+          },
+          "public_key": {
+            "type": "string",
+            "description": "Public key in PEM format or hex (optional if identity is hex key fingerprint)",
+            "pattern": "^(-----BEGIN OAS VERIFY PUBLIC KEY-----(?:[A-Za-z0-9+/=\\n])+-----END OAS VERIFY PUBLIC KEY-----|[a-f0-9]{64})$"
+          },
+          "email": {
+            "type": "string",
+            "description": "Email address for identity-based verification (optional)",
+            "format": "email"
+          },
+          "name": {
+            "type": "string",
+            "description": "Human-readable signer name (optional)"
+          },
+          "roles": {
+            "type": "array",
+            "description": "Roles assigned to this signer (for RBAC, optional)",
+            "items": {
+              "type": "string",
+              "enum": ["admin", "auditor", "contributor", "bot"]
+            }
+          },
+          "expires": {
+            "type": "string",
+            "description": "Expiration date for this signer trust (ISO 8601 format, optional)",
+            "format": "date-time"
+          }
+        },
+        "additionalProperties": false
+      },
+      "uniqueItems": true
+    },
+    "key_expiration": {
+      "type": "object",
+      "description": "Key expiration enforcement settings",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether to enforce key expiration checks",
+          "default": true
+        },
+        "max_age_days": {
+          "type": "integer",
+          "description": "Maximum key age in days (optional, no limit if not specified)",
+          "minimum": 1
+        },
+        "grace_period_days": {
+          "type": "integer",
+          "description": "Grace period in days after expiration before rejecting signatures (optional)",
+          "minimum": 0,
+          "default": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "rekor_log_integration": {
+      "type": "object",
+      "description": "Rekor transparency log integration settings (enterprise tier, optional)",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether to require Rekor log verification",
+          "default": false
+        },
+        "log_server": {
+          "type": "string",
+          "description": "Rekor log server URL (optional, defaults to public Rekor)",
+          "format": "uri"
+        },
+        "require_inclusion_proof": {
+          "type": "boolean",
+          "description": "Whether to require valid inclusion proof from Rekor",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "timestamp_checks": {
+      "type": "object",
+      "description": "Timestamp validation settings",
+      "properties": {
+        "require_fresh": {
+          "type": "boolean",
+          "description": "Require attestation timestamp to be recent (anti-replay)",
+          "default": false
+        },
+        "max_age_seconds": {
+          "type": "integer",
+          "description": "Maximum attestation age in seconds (optional)",
+          "minimum": 0
+        },
+        "allow_future_seconds": {
+          "type": "integer",
+          "description": "Allow future timestamps up to N seconds (clock skew tolerance, optional)",
+          "minimum": 0,
+          "default": 60
+        }
+      },
+      "additionalProperties": false
+    },
+    "fingerprint_checks": {
+      "type": "object",
+      "description": "Document fingerprint validation settings",
+      "properties": {
+        "require_match": {
+          "type": "boolean",
+          "description": "Require attestation fingerprint to match current document",
+          "default": true
+        },
+        "allow_surface_fingerprint": {
+          "type": "boolean",
+          "description": "Allow surface fingerprint (excludes descriptions/examples) for comparison",
+          "default": true
+        }
+      },
+      "additionalProperties": false
+    },
+    "validation_outcome": {
+      "type": "object",
+      "description": "Required validation outcome in attestation",
+      "properties": {
+        "require_pass": {
+          "type": "boolean",
+          "description": "Require attestation to have PASS outcome",
+          "default": true
+        },
+        "allow_errors": {
+          "type": "boolean",
+          "description": "Allow attestations with ERROR-level issues",
+          "default": false
+        },
+        "max_severity": {
+          "type": "string",
+          "description": "Maximum allowed severity level in attestation",
+          "enum": ["ERROR", "WARN", "INFO"],
+          "default": "INFO"
+        }
+      },
+      "additionalProperties": false
+    },
+    "revocation": {
+      "type": "object",
+      "description": "Key revocation settings",
+      "properties": {
+        "check_revocation": {
+          "type": "boolean",
+          "description": "Whether to check revocation status",
+          "default": false
+        },
+        "revocation_list": {
+          "type": "array",
+          "description": "List of revoked public key fingerprints (hex format)",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "version": "0.1.0",
+      "trust_level": "standard",
+      "allowed_signers": [
+        {
+          "identity": "alice@example.com",
+          "email": "alice@example.com",
+          "name": "Alice Engineer",
+          "roles": ["admin"]
+        }
+      ],
+      "key_expiration": {
+        "enabled": true,
+        "max_age_days": 365
+      },
+      "fingerprint_checks": {
+        "require_match": true
+      }
+    },
+    {
+      "version": "0.1.0",
+      "trust_level": "strict",
+      "allowed_signers": [
+        {
+          "identity": "d4a5e6f7890123456789012345678901234567890123456789012345678901234",
+          "public_key": "-----BEGIN OAS VERIFY PUBLIC KEY-----\nMCowBQYDK2VwAyEAVd+5VpZ4E9Q==\n-----END OAS VERIFY PUBLIC KEY-----",
+          "name": "Production Signing Key"
+        }
+      ],
+      "rekor_log_integration": {
+        "enabled": true,
+        "require_inclusion_proof": true
+      },
+      "timestamp_checks": {
+        "require_fresh": true,
+        "max_age_seconds": 86400
+      }
+    }
+  ]
+}

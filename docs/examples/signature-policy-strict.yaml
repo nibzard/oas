@@ -1,0 +1,64 @@
+# Signature Policy: Strict Trust Requirements
+# Trust Level: strict
+# Use Case: Critical production APIs, compliance requirements, high-security environments
+
+version: "0.1.0"
+
+# Strict trust level - maximum security requirements
+trust_level: strict
+
+# Limited list of highly trusted signers
+allowed_signers:
+  # Production release manager (by key fingerprint)
+  - identity: "a1b2c3d4e5f6789012345678901234567890123456789012345678901234567890"
+    public_key: |
+      -----BEGIN OAS VERIFY PUBLIC KEY-----
+      MCowBQYDK2VwAyEAqWK9RmCTYYo5QEVSs7tRwG+E1F1s9uKvFgN9p8xH1Y=
+      -----END OAS VERIFY PUBLIC KEY-----
+    name: "Production Release Manager"
+    roles:
+      - admin
+
+  # Security auditor key
+  - identity: "security-auditor@example.com"
+    email: "security-auditor@example.com"
+    name: "Security Team Auditor"
+    roles:
+      - auditor
+    expires: "2026-12-31T23:59:59Z"
+
+# Strict key expiration - 90-day max age, no grace
+key_expiration:
+  enabled: true
+  max_age_days: 90
+  grace_period_days: 0
+
+# Enable Rekor transparency log integration (enterprise tier)
+rekor_log_integration:
+  enabled: true
+  log_server: "https://rekor.sigstore.dev"
+  require_inclusion_proof: true
+
+# Strict timestamp checks - reject stale attestations
+timestamp_checks:
+  require_fresh: true
+  max_age_seconds: 86400
+  allow_future_seconds: 60
+
+# Strict fingerprint checks - exact match only
+fingerprint_checks:
+  require_match: true
+  allow_surface_fingerprint: false
+
+# Strict validation outcome - no issues allowed
+validation_outcome:
+  require_pass: true
+  allow_errors: false
+  max_severity: "INFO"
+
+# Active revocation checking
+revocation:
+  check_revocation: true
+  revocation_list:
+    - "0000000000000000000000000000000000000000000000000000000000000000"
+    - "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"

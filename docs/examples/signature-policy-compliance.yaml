@@ -1,0 +1,64 @@
+# Signature Policy: Compliance/Audit Requirements
+# Trust Level: strict (with audit trail)
+# Use Case: Regulated industries, audit compliance, SOC2/ISO27001 requirements
+
+version: "0.1.0"
+
+# Strict trust level for compliance
+trust_level: strict
+
+# Approved signers with role-based access
+allowed_signers:
+  # Senior engineers with release authority
+  - identity: "release-manager@example.com"
+    email: "release-manager@example.com"
+    name: "Release Manager"
+    roles:
+      - admin
+
+  # Security team for audit verification
+  - identity: "security-team@example.com"
+    email: "security-team@example.com"
+    name: "Security Team Lead"
+    roles:
+      - auditor
+
+  # Designated approvers (by fingerprint)
+  - identity: "c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4a5b6c7d8e9f0a1b2c3d4"
+    name: "Approved Signer #1 - Senior Engineer"
+    roles:
+      - contributor
+
+# Key expiration aligned with quarterly rotation policy
+key_expiration:
+  enabled: true
+  max_age_days: 90
+  grace_period_days: 7
+
+# Rekor integration for immutable audit trail
+rekor_log_integration:
+  enabled: true
+  log_server: "https://rekor.sigstore.dev"
+  require_inclusion_proof: true
+
+# Timestamp checks for audit trail integrity
+timestamp_checks:
+  require_fresh: true
+  max_age_seconds: 604800
+  allow_future_seconds: 300
+
+# Exact fingerprint matching for compliance
+fingerprint_checks:
+  require_match: true
+  allow_surface_fingerprint: false
+
+# Clean validation outcome required
+validation_outcome:
+  require_pass: true
+  allow_errors: false
+  max_severity: "INFO"
+
+# Revocation checking for compromised keys
+revocation:
+  check_revocation: true
+  revocation_list: []

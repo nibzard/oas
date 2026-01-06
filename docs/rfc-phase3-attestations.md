@@ -290,10 +290,87 @@ oas-verify extract-attestation openapi.yaml.sigstore [--output <path>]
 
 ### 7.3 Phase 3C: Policy Gates (OSS)
 
-- [ ] 14C-1: Define policy schema
+- [x] 14C-1: **COMPLETE** - Define policy schema for signature requirements
 - [ ] 14C-2: Implement `--require-signature` flag
 - [ ] 14C-3: Implement `--allowed-signers` flag
 - [ ] 14C-4: Add GitHub Action policy enforcement
+
+#### 14C-1: Signature Policy Schema
+
+**Status**: Complete (2026-01-06)
+
+**Schema Document**: [`docs/signature-policy-schema.json`](signature-policy-schema.json)
+
+**Example Policies**:
+- [`docs/examples/signature-policy-none.yaml`](examples/signature-policy-none.yaml) - No trust requirements (dev/testing)
+- [`docs/examples/signature-policy-standard.yaml`](examples/signature-policy-standard.yaml) - Standard trust (production)
+- [`docs/examples/signature-policy-strict.yaml`](examples/signature-policy-strict.yaml) - Strict trust (high-security)
+- [`docs/examples/signature-policy-compliance.yaml`](examples/signature-policy-compliance.yaml) - Compliance/audit requirements
+
+**Schema Fields**:
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `version` | string | Yes | Policy schema version (semver) |
+| `trust_level` | enum | Yes | Minimum trust tier: `none`, `standard`, `strict` |
+| `allowed_signers` | array | No | Trusted public keys/email identities |
+| `key_expiration` | object | No | Key expiration enforcement settings |
+| `rekor_log_integration` | object | No | Rekor transparency log settings |
+| `timestamp_checks` | object | No | Timestamp validation settings |
+| `fingerprint_checks` | object | No | Document fingerprint validation |
+| `validation_outcome` | object | No | Required validation outcome |
+| `revocation` | object | No | Key revocation settings |
+
+**Trust Levels**:
+
+| Level | Description |
+|-------|-------------|
+| `none` | Accept any valid signature (dev/testing) |
+| `standard` | Require signature from trusted signer, basic validation |
+| `strict` | Require Rekor inclusion, fresh timestamps, exact fingerprints |
+
+**Allowed Signers**:
+
+```yaml
+allowed_signers:
+  # Email-based identity
+  - identity: "alice@example.com"
+    email: "alice@example.com"
+    name: "Alice Engineer"
+    roles: [admin]
+
+  # Public key fingerprint (64 hex chars)
+  - identity: "d4a5e6f7890123456789012345678901234567890123456789012345678901234"
+    public_key: "-----BEGIN OAS VERIFY PUBLIC KEY-----\n..."
+    roles: [contributor]
+```
+
+**Key Expiration**:
+
+```yaml
+key_expiration:
+  enabled: true
+  max_age_days: 365
+  grace_period_days: 30
+```
+
+**Rekor Integration** (enterprise tier):
+
+```yaml
+rekor_log_integration:
+  enabled: true
+  log_server: "https://rekor.sigstore.dev"
+  require_inclusion_proof: true
+```
+
+**Validation Outcome**:
+
+```yaml
+validation_outcome:
+  require_pass: true
+  allow_errors: false
+  max_severity: "INFO"
+```
 
 ## 8. Alternatives Considered
 

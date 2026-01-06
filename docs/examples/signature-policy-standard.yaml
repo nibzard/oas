@@ -1,0 +1,60 @@
+# Signature Policy: Standard Trust Requirements
+# Trust Level: standard
+# Use Case: Production APIs, team collaboration, standard security posture
+
+version: "0.1.0"
+
+# Standard trust level - require valid signatures from trusted signers
+trust_level: standard
+
+# List of trusted signers (public keys or email identities)
+allowed_signers:
+  # Team lead key
+  - identity: "alice@example.com"
+    email: "alice@example.com"
+    name: "Alice Engineer (Team Lead)"
+    roles:
+      - admin
+
+  # CI/CD bot key
+  - identity: "ci-bot@example.com"
+    name: "CI/CD Automation Bot"
+    roles:
+      - bot
+
+  # External contributor key (by fingerprint)
+  - identity: "d4a5e6f7890123456789012345678901234567890123456789012345678901234"
+    name: "External Contributor Key"
+    roles:
+      - contributor
+
+# Enable key expiration checks with 1-year max age
+key_expiration:
+  enabled: true
+  max_age_days: 365
+  grace_period_days: 30
+
+# Rekor integration disabled for OSS tier (offline-first)
+rekor_log_integration:
+  enabled: false
+
+# Timestamp checks - allow reasonable clock skew
+timestamp_checks:
+  require_fresh: false
+  allow_future_seconds: 300
+
+# Require fingerprint match (integrity verification)
+fingerprint_checks:
+  require_match: true
+  allow_surface_fingerprint: true
+
+# Require PASS outcome, no errors allowed
+validation_outcome:
+  require_pass: true
+  allow_errors: false
+  max_severity: "INFO"
+
+# Basic revocation checking
+revocation:
+  check_revocation: true
+  revocation_list: []
