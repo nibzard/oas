@@ -3,7 +3,6 @@ use oas_verify::{
     VERSION,
     canonicalize,
     diff::{self, ChangeType},
-    fingerprint,
     normalize::{detect_version, OasVersion, ParseVersionError},
     parse::load_file,
     rules::{RuleRegistry, Severity, ValidationIssue},
