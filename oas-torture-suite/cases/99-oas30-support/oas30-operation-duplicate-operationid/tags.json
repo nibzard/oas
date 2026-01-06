@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.OPERATION.DUPLICATE_OPERATION_ID"],
+  "oas_version": "3.0",
+  "category": "operations",
+  "tags": ["operation-object", "uniqueness"]
+}

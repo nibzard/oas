@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS30.REQUESTBODY.CONTENT_REQUIRED",
+      "json_pointer": "#/paths/~1users/post/requestBody",
+      "level": "ERROR"
+    }
+  ]
+}

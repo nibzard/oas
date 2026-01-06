@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.OPERATION.REQUEST_BODY_WITH_GET_METHOD"],
+  "oas_version": "3.0",
+  "category": "operations",
+  "tags": ["operation-object", "request-body", "best-practices"]
+}

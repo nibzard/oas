@@ -1,0 +1,15 @@
+openapi: 3.0.3
+info:
+  title: Test API
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      parameters:
+        - name: limit
+          in: invalid_location
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: OK

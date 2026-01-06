@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.SEC.MISSING_TYPE"],
+  "oas_version": "3.0",
+  "category": "security",
+  "tags": ["security-scheme-object", "required-fields"]
+}

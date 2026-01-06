@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.PARAMETER.MISSING_IN"],
+  "oas_version": "3.0",
+  "category": "parameters",
+  "tags": ["parameter-object", "required-fields"]
+}

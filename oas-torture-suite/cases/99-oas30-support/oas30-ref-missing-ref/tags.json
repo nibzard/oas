@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.REF.MISSING_REF_FIELD"],
+  "oas_version": "3.0",
+  "category": "refs",
+  "tags": ["reference-object", "required-fields"]
+}

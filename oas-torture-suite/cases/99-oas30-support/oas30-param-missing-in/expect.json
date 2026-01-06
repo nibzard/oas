@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS30.PARAMETER.MISSING_IN",
+      "json_pointer": "#/paths/~1users/get/parameters/0",
+      "level": "ERROR"
+    }
+  ]
+}

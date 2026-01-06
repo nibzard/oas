@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS30.COMPONENTS.INVALID_KEY_FORMAT",
+      "json_pointer": "#/components/schemas",
+      "level": "ERROR"
+    }
+  ]
+}

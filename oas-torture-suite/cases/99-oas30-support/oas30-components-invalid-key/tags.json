@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.COMPONENTS.INVALID_KEY_FORMAT"],
+  "oas_version": "3.0",
+  "category": "components",
+  "tags": ["components-object", "key-format"]
+}

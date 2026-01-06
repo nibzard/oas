@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.OPERATION.RESPONSES_REQUIRED"],
+  "oas_version": "3.0",
+  "category": "operations",
+  "tags": ["operation-object", "required-fields"]
+}

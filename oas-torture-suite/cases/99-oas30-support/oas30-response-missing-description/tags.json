@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.RESPONSE.MISSING_DESCRIPTION"],
+  "oas_version": "3.0",
+  "category": "responses",
+  "tags": ["response-object", "required-fields"]
+}

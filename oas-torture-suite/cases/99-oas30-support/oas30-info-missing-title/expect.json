@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS30.INFO.MISSING_TITLE",
+      "json_pointer": "#/info",
+      "level": "ERROR"
+    }
+  ]
+}

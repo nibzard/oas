@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS30.MEDIA_TYPE.CONTENT_INVALID_TYPE",
+      "json_pointer": "#/paths/~1users/post/requestBody/content",
+      "level": "ERROR"
+    }
+  ]
+}

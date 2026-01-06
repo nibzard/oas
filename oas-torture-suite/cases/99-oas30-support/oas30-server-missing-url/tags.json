@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.STRUCT.SERVER_MISSING_URL"],
+  "oas_version": "3.0",
+  "category": "servers",
+  "tags": ["server-object", "required-fields"]
+}

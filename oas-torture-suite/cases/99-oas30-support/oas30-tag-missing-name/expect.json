@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS30.TAG.MISSING_NAME",
+      "json_pointer": "#/tags/0",
+      "level": "ERROR"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS30.OPERATION.DUPLICATE_OPERATION_ID",
+      "json_pointer": "#/paths/~1users~1{id}/get",
+      "level": "ERROR"
+    }
+  ]
+}

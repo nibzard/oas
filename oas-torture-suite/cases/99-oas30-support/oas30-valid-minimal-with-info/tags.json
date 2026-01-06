@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.INFO.MISSING_TITLE", "OAS30.INFO.MISSING_VERSION"],
+  "oas_version": "3.0",
+  "category": "info",
+  "tags": ["info-object", "valid", "minimal"]
+}

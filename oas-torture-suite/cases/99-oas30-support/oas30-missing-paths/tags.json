@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.STRUCT.MISSING_PATHS"],
+  "oas_version": "3.0",
+  "category": "structure",
+  "tags": ["openapi-object", "required-fields", "root-field"]
+}

@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.REF.LOCAL_NOT_FOUND"],
+  "oas_version": "3.0",
+  "category": "refs",
+  "tags": ["reference-object", "resolution"]
+}
