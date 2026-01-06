@@ -1323,8 +1323,13 @@ All Phase 4 deliverables (Runtime Conformance & Drift) are now complete:
 
 Parse Arazzo workflow descriptions into internal validation model.
 
-•	[E1] Research Arazzo specification: understand workflow description model, step dependencies, auth flows, source objects. [phase5-research]
+•	[E1] ~~Research Arazzo specification: understand workflow description model, step dependencies, auth flows, source objects.~~ [phase5-research] ✅ [COMPLETED 2026-01-06]
 	→ Acceptance: Research document summarizing Arazzo 1.0 spec, key concepts, validation requirements
+	→ Created docs/ARAZZO-RESEARCH.md with comprehensive Arazzo 1.0.1 specification research
+	→ Documented all key objects (Arazzo Description, Workflow, Step, Parameter, Criterion, Actions)
+	→ Detailed runtime expressions and validation requirements
+	→ Provided implementation recommendations and suggested OAS31.WORKFLOW.* rule catalog
+	→ Commit: 8f2df74 "docs: add Phase 5 tasks and Arazzo research (task 16A.1)"
 •	[E1] Design Arazzo AST model: workflow, step, dependency, parameter mapping, auth scope. [phase5-design]
 	→ Acceptance: ADR documenting internal representation, mapping from Arazzo YAML/JSON to Rust structs
 •	[E2] Create oas-verify/src/arazzo/ crate with serde models for Arazzo 1.0 spec. [phase5-arazzo-core]
