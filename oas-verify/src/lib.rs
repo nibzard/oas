@@ -51,6 +51,8 @@ pub use arazzo::{
     parse_expression, validate_expression, contains_expression,
     NormalizedArazzo, ArazzoVersion, DependencyGraph, WorkflowNode, DependencyEdge,
     NormalizationError, DependencyError,
+    load_arazzo_file, parse_arazzo_yaml, parse_arazzo_json, summarize_arazzo,
+    ArazzoParseError, ArazzoParseResult, ArazzoSummary, WorkflowSummary, StepSummary,
 };
 
 /// oas-verify version

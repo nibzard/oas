@@ -1,3 +1,17 @@
+**COMPLETED 2026-01-06: Task 16A.3 - Arazzo AST models**
+- Created oas-verify/src/arazzo/ crate with serde models for Arazzo 1.0 spec
+- Implemented core types: ArazzoDescription, Info, SourceDescription, Workflow, Step
+- Added OperationTarget enum for operationId/operationPath/workflowId
+- Implemented Parameter, RequestBody, Criterion types with all variants
+- Added SuccessAction/FailureAction control flow enums
+- Implemented Outputs and Components reusable objects
+- Added extension field handling (x-* fields preserved)
+- Implemented runtime expression parser for $inputs, $steps.*, $request.*, etc.
+- Added normalized representation with dependency graph and cycle detection
+- Added topological sort for workflow execution order
+- All 42 unit tests passing
+- Commit: 14f5297
+
 **BUG FIX 2026-01-06: Fixed oas-verify suite-json output for parse/version errors**
 - Fixed oas-verify to produce suite-json output even when parse/version detection fails
 - Previously: early exit on parse errors caused no suite-json output, breaking harness test results
@@ -1337,8 +1351,20 @@ Parse Arazzo workflow descriptions into internal validation model.
 	→ Specified YAML/JSON to Rust mapping with serde annotations
 	→ Documented validation layer and trait-based architecture
 	→ Commit: ab7f1c9 "docs: add ADR-002 for Arazzo AST model design"
-•	[E2] Create oas-verify/src/arazzo/ crate with serde models for Arazzo 1.0 spec. [phase5-arazzo-core]
+•	[E2] ~~Create oas-verify/src/arazzo/ crate with serde models for Arazzo 1.0 spec.~~ [phase5-arazzo-core] ✅ [COMPLETED 2026-01-06]
 	→ Acceptance: New crate with Workflow, Step, Dependency, Parameter, Auth objects, YAML/JSON parsing
+	→ Created oas-verify/src/arazzo/ crate with serde models for Arazzo 1.0 spec
+	→ Implemented core types: ArazzoDescription, Info, SourceDescription, Workflow, Step
+	→ Added OperationTarget enum for operationId/operationPath/workflowId
+	→ Implemented Parameter, RequestBody, Criterion types with all variants
+	→ Added SuccessAction/FailureAction control flow enums
+	→ Implemented Outputs and Components reusable objects
+	→ Added extension field handling (x-* fields preserved)
+	→ Implemented runtime expression parser for $inputs, $steps.*, $request.*, etc.
+	→ Added normalized representation with dependency graph and cycle detection
+	→ Added topological sort for workflow execution order
+	→ All 42 unit tests passing
+	→ Commit: 14f5297
 •	[E2] Implement Arazzo 1.0 parser: load workflow descriptions, validate against schema. [phase5-arazzo-core]
 	→ Acceptance: CLI command oas-verify parse-arazzo workflow.yaml, prints workflow summary (steps, deps, auth)
 •	[E1] Add basic Arazzo validation: required fields, valid step IDs, non-cyclic dependencies. [phase5-arazzo-validation]

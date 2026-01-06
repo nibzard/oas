@@ -261,6 +261,14 @@ enum Commands {
         #[arg(long, default_value = "0")]
         drift_threshold: usize,
     },
+    /// Parse an Arazzo workflow description
+    ParseArazzo {
+        /// Path to Arazzo workflow file (YAML or JSON)
+        path: String,
+        /// Output format (text or json)
+        #[arg(short, long, default_value = "text")]
+        format: String,
+    },
 }
 
 /// Suite JSON output format (matches harness ValidationResult)
@@ -2250,6 +2258,78 @@ exit 0
                 }
             } else {
                 eprintln!("\n✓ No schema drift detected");
+            }
+        }
+        Commands::ParseArazzo { path, format } => {
+            use oas_verify::arazzo::{load_arazzo_file, summarize_arazzo};
+
+            let path = Path::new(&path);
+
+            // Load and parse the Arazzo file
+            let desc = match load_arazzo_file(path) {
+                Ok(desc) => desc,
+                Err(e) => {
+                    eprintln!("Error loading Arazzo file: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Generate summary
+            let summary = summarize_arazzo(&desc);
+
+            // Output based on format
+            if format == "json" {
+                match serde_json::to_string_pretty(&summary) {
+                    Ok(json) => println!("{}", json),
+                    Err(e) => {
+                        eprintln!("Error serializing output: {}", e);
+                        std::process::exit(2);
+                    }
+                }
+            } else {
+                // Text format
+                println!("Arazzo Workflow Summary");
+                println!("========================\n");
+                println!("Title: {}", summary.title);
+                println!("Version: {}", summary.version);
+                println!("Arazzo Version: {}", summary.arazzo_version);
+                println!("Sources: {}", summary.source_count);
+                println!("Workflows: {}\n", summary.workflow_count);
+
+                for workflow in &summary.workflows {
+                    println!("Workflow: {}", workflow.workflow_id);
+                    if let Some(ref summary_text) = workflow.summary {
+                        println!("  Summary: {}", summary_text);
+                    }
+                    if !workflow.depends_on.is_empty() {
+                        println!("  Depends on: {}", workflow.depends_on.join(", "));
+                    }
+                    println!("  Steps: {}", workflow.step_count);
+
+                    for step in &workflow.steps {
+                        println!("    - {}", step.step_id);
+                        if let Some(ref desc) = step.description {
+                            println!("      Description: {}", desc);
+                        }
+                        println!("      Target: {}", step.operation_target);
+                        if step.parameter_count > 0 {
+                            println!("      Parameters: {}", step.parameter_count);
+                        }
+                        if step.has_request_body {
+                            println!("      Request body: yes");
+                        }
+                        if step.has_success_criteria {
+                            println!("      Success criteria: yes");
+                        }
+                        if step.has_success_actions {
+                            println!("      Success actions: yes");
+                        }
+                        if step.has_failure_actions {
+                            println!("      Failure actions: yes");
+                        }
+                    }
+                    println!();
+                }
             }
         }
     }

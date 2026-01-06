@@ -9,7 +9,9 @@
 mod types;
 mod expression;
 mod normalized;
+mod parser;
 
 pub use types::*;
 pub use expression::*;
 pub use normalized::*;
+pub use parser::*;
