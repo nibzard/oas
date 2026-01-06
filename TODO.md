@@ -122,7 +122,7 @@ Suggested owners (rename to your team):
 Rule of work: For every "active" rule, create one PASS and one FAIL test case directory.
 This is how we hit 100+ tests quickly without overlap.
 
-Milestone: 66/100 test cases created (40 baseline + 26 new 2026-01-06). 34 remaining for v0.1 launch.
+Milestone: 67/100 test cases created (40 baseline + 27 new 2026-01-06). 33 remaining for v0.1 launch.
 
 4A) Shared mechanics
 	•	~~[E1] Add a case-lint script that checks each case dir has all required files. [suite-harness]~~ [COMPLETED 2026-01-05: Created cases/lint-cases.sh script (commit 3833f26)]
