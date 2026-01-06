@@ -895,8 +895,13 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	→ Launch criteria for v0.3 release defined
 	→ Commit: 118589a "feat: add Phase 3 documentation and security model"
 
-14F) Release & launch (Phase 3)
-	•	[TL] Create oas-verify v0.3 release tag when all Phase 3 deliverables are complete. [phase3-release]
-	•	[TL] Create oas-torture-suite v0.3 release tag if any new test cases added. [phase3-release]
-	•	[TL] Publish release notes for v0.3 highlighting attestations, SBOM, policy enforcement, enterprise features. [phase3-release]
+14F) Release & launch (Phase 3) [COMPLETED 2026-01-06]
+	•	[TL] ~~Create oas-verify v0.3 release tag when all Phase 3 deliverables are complete.~~ [phase3-release] [COMPLETED 2026-01-06]
+	•	[TL] ~~Create oas-torture-suite v0.3 release tag if any new test cases added.~~ [phase3-release] [COMPLETED 2026-01-06]
+	•	[TL] ~~Publish release notes for v0.3 highlighting attestations, SBOM, policy enforcement, enterprise features.~~ [phase3-release] [COMPLETED 2026-01-06]
 	•	[E6] ~~Update README badges: add "Sigstore Integrated", "SBOM Generated", "Policy Enforced" badges.~~ [phase3-ci] [COMPLETED 2026-01-06]
+
+	→ Created git tags v0.2.0 and v0.3.0
+	→ Created release notes in releases/v0.2.0.md and releases/v0.3.0.md
+	→ Updated README.md with v0.3.0 announcement
+	→ Commit: ac64012 "chore: add v0.2.0 and v0.3.0 release notes and announcements"
