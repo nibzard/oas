@@ -53,14 +53,14 @@ Build the most standards-compliant OpenAPI validator, backed by a public Torture
 - [x] Migration guides
   - OAS 3.0 → 3.1 upgrade paths
   - Common pitfalls and fixes
-- [ ] Policy gates (OSS tier)
+- [x] Policy gates (OSS tier)
   - Custom rule sets (team-specific policies)
   - Allowlist/blocklist for patterns
   - Severity tuning (WARN → FAIL in strict mode)
 
 **Target:** Q2 2026
 
-**Status:** Migration guide complete; policy gates pending
+**Status:** ✅ Complete. Policy gates implemented with comprehensive integration tests (294 total tests passing)
 
 ---
 
@@ -172,7 +172,7 @@ AI agents can cheaply produce API changes, but reliability depends on verificati
 - [ ] 1+ enterprise adopter (case study)
 
 ### Phase 2
-- [ ] Support OAS 3.0 + 3.1 simultaneously
+- [x] Support OAS 3.0 + 3.1 simultaneously
 - [ ] Diff tool adopted by 5+ teams
 - [ ] Policy gates used in 10+ CI/CD pipelines
 
