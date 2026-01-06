@@ -11,6 +11,7 @@ pub mod rules;
 pub mod canonicalize;
 pub mod fingerprint;
 pub mod report;
+pub mod diff;
 
 /// Re-exports of common types
 pub use rules::{ValidationIssue, RuleRegistry};

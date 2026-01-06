@@ -2,6 +2,8 @@ use clap::{Parser, Subcommand};
 use oas_verify::{
     VERSION,
     canonicalize,
+    diff::{self, ChangeType},
+    fingerprint,
     normalize::{detect_version, OasVersion, ParseVersionError},
     parse::load_file,
     rules::{RuleRegistry, Severity, ValidationIssue},
@@ -59,6 +61,16 @@ enum Commands {
         /// Path to Torture Suite directory
         #[arg(long)]
         suite_path: String,
+    },
+    /// Compare two OpenAPI documents for breaking changes
+    Diff {
+        /// Path to old OpenAPI document
+        old_path: String,
+        /// Path to new OpenAPI document
+        new_path: String,
+        /// Output format (text, json)
+        #[arg(short, long, default_value = "text")]
+        format: String,
     },
 }
 
@@ -282,6 +294,130 @@ fn main() {
 
             if !status.success() {
                 std::process::exit(status.code().unwrap_or(1));
+            }
+        }
+        Commands::Diff { old_path, new_path, format } => {
+            let old_path = Path::new(&old_path);
+            let new_path = Path::new(&new_path);
+
+            // Compare documents
+            let result = match diff::diff_documents(old_path, new_path) {
+                Ok(result) => result,
+                Err(e) => {
+                    eprintln!("Error comparing documents: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Output results
+            if format == "json" {
+                // JSON output - serialize the result
+                let json_output = serde_json::json!({
+                    "operations_added": result.operations_added.iter().map(|op| op.as_str()).collect::<Vec<_>>(),
+                    "operations_removed": result.operations_removed.iter().map(|op| op.as_str()).collect::<Vec<_>>(),
+                    "operations_changed": result.operations_changed.iter().map(|op| serde_json::json!({
+                        "operation_id": op.operation_id.as_str(),
+                        "old_hash": op.old_hash,
+                        "new_hash": op.new_hash,
+                        "changes": op.changes.iter().map(|c| serde_json::json!({
+                            "change_type": match c.change_type {
+                                ChangeType::Breaking => "breaking",
+                                ChangeType::Additive => "additive",
+                                ChangeType::Neutral => "neutral",
+                            },
+                            "category": c.category,
+                            "message": c.message,
+                            "location": c.location,
+                        })).collect::<Vec<_>>()
+                    })).collect::<Vec<_>>(),
+                    "fingerprint_comparison": {
+                        "old_fingerprint": result.fingerprint_comparison.old_fingerprint,
+                        "new_fingerprint": result.fingerprint_comparison.new_fingerprint,
+                        "surface_identical": result.fingerprint_comparison.surface_identical,
+                    },
+                    "changes": result.changes.iter().map(|c| serde_json::json!({
+                        "change_type": match c.change_type {
+                            ChangeType::Breaking => "breaking",
+                            ChangeType::Additive => "additive",
+                            ChangeType::Neutral => "neutral",
+                        },
+                        "category": c.category,
+                        "message": c.message,
+                        "location": c.location,
+                    })).collect::<Vec<_>>()
+                });
+
+                match serde_json::to_string_pretty(&json_output) {
+                    Ok(json) => println!("{}", json),
+                    Err(e) => {
+                        eprintln!("Error serializing output: {}", e);
+                        std::process::exit(2);
+                    }
+                }
+            } else {
+                // Text output - human-readable
+                println!("OpenAPI Diff Report");
+                println!("==================\n");
+
+                // Summary
+                println!("Summary:");
+                println!("  Operations added: {}", result.operations_added.len());
+                println!("  Operations removed: {}", result.operations_removed.len());
+                println!("  Operations changed: {}", result.operations_changed.len());
+
+                // Fingerprint comparison
+                println!("\nFingerprint Comparison:");
+                println!("  Old: {}", &result.fingerprint_comparison.old_fingerprint[..16]);
+                println!("  New: {}", &result.fingerprint_comparison.new_fingerprint[..16]);
+                if result.fingerprint_comparison.surface_identical {
+                    println!("  Surface: Identical (only documentation changes)");
+                } else {
+                    println!("  Surface: Different (functional changes detected)");
+                }
+
+                // Operations added
+                if !result.operations_added.is_empty() {
+                    println!("\nOperations Added:");
+                    for op in &result.operations_added {
+                        println!("  + {}", op);
+                    }
+                }
+
+                // Operations removed
+                if !result.operations_removed.is_empty() {
+                    println!("\nOperations Removed:");
+                    for op in &result.operations_removed {
+                        println!("  - {}", op);
+                    }
+                }
+
+                // Operations changed
+                if !result.operations_changed.is_empty() {
+                    println!("\nOperations Changed:");
+                    for op_change in &result.operations_changed {
+                        println!("  ~ {}", op_change.operation_id);
+                        for change in &op_change.changes {
+                            let icon = match change.change_type {
+                                ChangeType::Breaking => "✗",
+                                ChangeType::Additive => "+",
+                                ChangeType::Neutral => "~",
+                            };
+                            println!("    {} [{}] {}", icon, change.category, change.message);
+                        }
+                    }
+                }
+
+                // Changes summary
+                let breaking_count = result.changes.iter().filter(|c| c.change_type == ChangeType::Breaking).count();
+                let additive_count = result.changes.iter().filter(|c| c.change_type == ChangeType::Additive).count();
+
+                if breaking_count > 0 {
+                    println!("\n⚠ Found {} breaking change(s)", breaking_count);
+                } else if additive_count > 0 {
+                    println!("\n✓ No breaking changes ({} additive change(s))", additive_count);
+                } else if result.operations_added.is_empty() && result.operations_removed.is_empty() && result.operations_changed.is_empty() {
+                    println!("\n✓ No changes detected");
+                }
             }
         }
     }
