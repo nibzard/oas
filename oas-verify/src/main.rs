@@ -228,6 +228,24 @@ enum Commands {
         #[arg(long)]
         fail_on_error: bool,
     },
+    /// Install git pre-commit hook for OpenAPI validation
+    InstallHook {
+        /// Path to Torture Suite directory
+        #[arg(long)]
+        suite_path: Option<String>,
+        /// Pattern for spec files to validate (glob)
+        #[arg(long, default_value = "**/*.yaml")]
+        spec_pattern: String,
+        /// Hook types to install (pre-commit, pre-push)
+        #[arg(long, default_value = "pre-commit")]
+        hook_type: String,
+    },
+    /// Uninstall git hooks installed by oas-verify
+    UninstallHook {
+        /// Hook types to uninstall (pre-commit, pre-push, all)
+        #[arg(long, default_value = "all")]
+        hook_type: String,
+    },
 }
 
 /// Suite JSON output format (matches harness ValidationResult)
@@ -1925,6 +1943,198 @@ fn main() {
                     }
                 }
             });
+        }
+        Commands::InstallHook { suite_path, spec_pattern, hook_type } => {
+            // Find .git directory
+            let git_dir = match std::process::Command::new("git")
+                .args(["rev-parse", "--git-common-dir"])
+                .output()
+            {
+                Ok(output) => {
+                    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                    if path.is_empty() || !PathBuf::from(&path).exists() {
+                        eprintln!("Error: Not in a git repository");
+                        std::process::exit(2);
+                    }
+                    PathBuf::from(path)
+                }
+                Err(_) => {
+                    eprintln!("Error: Not in a git repository (git command failed)");
+                    std::process::exit(2);
+                }
+            };
+
+            let hooks_dir = git_dir.join("hooks");
+
+            // Create hooks directory if it doesn't exist
+            if !hooks_dir.exists() {
+                if let Err(e) = std::fs::create_dir_all(&hooks_dir) {
+                    eprintln!("Error creating hooks directory: {}", e);
+                    std::process::exit(2);
+                }
+            }
+
+            // Determine suite path (available for future Torture Suite integration)
+            let _suite_path = suite_path.unwrap_or_else(|| "../oas-torture-suite".to_string());
+
+            // Get oas-verify binary path
+            let oas_verify_bin = std::env::current_exe()
+                .unwrap_or_else(|_| PathBuf::from("oas-verify"));
+
+            // Create hook script
+            let hook_script = format!(
+                r#"#!/bin/bash
+# oas-verify pre-commit hook
+# Installed by: oas-verify install-hook
+# To uninstall: oas-verify uninstall-hook
+
+set -e
+
+# Find changed spec files
+SPECS=$(git diff --cached --name-only --diff-filter=ACM | grep -E '{}' || true)
+
+if [ -z "$SPECS" ]; then
+    # No spec files changed
+    exit 0
+fi
+
+echo "oas-verify: Validating OpenAPI spec files..."
+echo "$SPECS" | while read -r spec; do
+    if [ -f "$spec" ]; then
+        echo "  Checking $spec..."
+
+        # Run validation
+        if ! "{}" verify "$spec" --format json >/dev/null 2>&1; then
+            echo "✗ Validation failed for $spec"
+            echo "  Run 'oas-verify verify $spec' for details"
+            exit 1
+        fi
+    fi
+done
+
+echo "✓ All OpenAPI specs validated"
+exit 0
+"#,
+                spec_pattern.replace("*", ".*"),
+                oas_verify_bin.display()
+            );
+
+            // Determine which hooks to install
+            let hooks_to_install = if hook_type == "all" {
+                vec!["pre-commit", "pre-push"]
+            } else {
+                vec![hook_type.as_str()]
+            };
+
+            // Install each hook
+            for hook_name in hooks_to_install {
+                let hook_path = hooks_dir.join(hook_name);
+
+                // Check if hook already exists
+                if hook_path.exists() {
+                    let content = std::fs::read_to_string(&hook_path).unwrap_or_default();
+                    if content.contains("oas-verify") {
+                        eprintln!("Hook {} already installed (use oas-verify uninstall-hook to remove first)", hook_name);
+                        continue;
+                    } else {
+                        eprintln!("Warning: Hook {} already exists, backing up to {}.oas-verify-backup", hook_name, hook_name);
+                        std::fs::copy(&hook_path, format!("{}.oas-verify-backup", hook_path.display())).ok();
+                    }
+                }
+
+                // Write hook script
+                if let Err(e) = std::fs::write(&hook_path, &hook_script) {
+                    eprintln!("Error writing hook {}: {}", hook_name, e);
+                    std::process::exit(2);
+                }
+
+                // Make hook executable
+                #[cfg(unix)]
+                {
+                    use std::os::unix::fs::PermissionsExt;
+                    let mut perms = std::fs::metadata(&hook_path).unwrap().permissions();
+                    perms.set_mode(0o755);
+                    if let Err(e) = std::fs::set_permissions(&hook_path, perms) {
+                        eprintln!("Warning: Could not set executable permissions: {}", e);
+                    }
+                }
+
+                eprintln!("✓ Installed {} hook", hook_name);
+            }
+
+            eprintln!("\nGit hooks installed successfully!");
+            eprintln!("Spec pattern: {}", spec_pattern);
+            eprintln!("Hooks will run: oas-verify verify on matching files");
+        }
+        Commands::UninstallHook { hook_type } => {
+            // Find .git directory
+            let git_dir = match std::process::Command::new("git")
+                .args(["rev-parse", "--git-common-dir"])
+                .output()
+            {
+                Ok(output) => {
+                    let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
+                    if path.is_empty() || !PathBuf::from(&path).exists() {
+                        eprintln!("Error: Not in a git repository");
+                        std::process::exit(2);
+                    }
+                    PathBuf::from(path)
+                }
+                Err(_) => {
+                    eprintln!("Error: Not in a git repository (git command failed)");
+                    std::process::exit(2);
+                }
+            };
+
+            let hooks_dir = git_dir.join("hooks");
+
+            // Determine which hooks to uninstall
+            let hooks_to_uninstall = if hook_type == "all" {
+                vec!["pre-commit", "pre-push"]
+            } else {
+                vec![hook_type.as_str()]
+            };
+
+            let mut removed_count = 0;
+
+            // Uninstall each hook
+            for hook_name in hooks_to_uninstall {
+                let hook_path = hooks_dir.join(hook_name);
+
+                if !hook_path.exists() {
+                    continue;
+                }
+
+                // Check if this is an oas-verify hook
+                let content = std::fs::read_to_string(&hook_path).unwrap_or_default();
+                if !content.contains("oas-verify") {
+                    eprintln!("Skipping {}: not installed by oas-verify", hook_name);
+                    continue;
+                }
+
+                // Remove hook
+                if let Err(e) = std::fs::remove_file(&hook_path) {
+                    eprintln!("Error removing hook {}: {}", hook_name, e);
+                    continue;
+                }
+
+                eprintln!("✓ Removed {} hook", hook_name);
+                removed_count += 1;
+
+                // Check for backup file
+                let backup_path = format!("{}.oas-verify-backup", hook_path.display());
+                let backup_path_buf = PathBuf::from(&backup_path);
+                if backup_path_buf.exists() {
+                    eprintln!("  Backup found at {}", backup_path);
+                    eprintln!("  To restore: mv {} {}", backup_path, hook_path.display());
+                }
+            }
+
+            if removed_count == 0 {
+                eprintln!("No oas-verify hooks found to remove");
+            } else {
+                eprintln!("\nUninstalled {} hook(s)", removed_count);
+            }
         }
     }
 }

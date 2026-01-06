@@ -38,7 +38,33 @@ oas-verify watch --run-suite openapi.yaml
 
 # Watch and exit on error
 oas-verify watch --fail-on-error openapi.yaml
+
+# Install git pre-commit hook for automatic validation
+oas-verify install-hook
+
+# Uninstall git hooks
+oas-verify uninstall-hook
 ```
+
+## Git Hooks
+
+oas-verify can install git hooks to automatically validate OpenAPI specs before commits:
+
+```bash
+# Install pre-commit hook (validates YAML files)
+oas-verify install-hook --spec-pattern "**/*.yaml"
+
+# Install with custom spec pattern
+oas-verify install-hook --spec-pattern "specs/**/*.yaml"
+
+# Install both pre-commit and pre-push hooks
+oas-verify install-hook --hook-type all
+
+# Uninstall hooks
+oas-verify uninstall-hook --hook-type all
+```
+
+The hook validates any staged OpenAPI spec files and blocks commits that fail validation.
 
 ## Project Structure
 
