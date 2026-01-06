@@ -217,6 +217,17 @@ enum Commands {
         #[arg(long)]
         enforce: bool,
     },
+    /// Watch spec file for changes and re-run validation
+    Watch {
+        /// Path to OpenAPI specification
+        path: String,
+        /// Also run Torture Suite on each change
+        #[arg(long)]
+        run_suite: bool,
+        /// Exit with code 1 on validation failures
+        #[arg(long)]
+        fail_on_error: bool,
+    },
 }
 
 /// Suite JSON output format (matches harness ValidationResult)
@@ -1731,6 +1742,188 @@ fn main() {
                 eprintln!("  Requests captured: 0 (not yet implemented)");
                 eprintln!("  Violations found: 0 (not yet implemented)");
                 eprintln!("  Uptime: TBD (not yet implemented)");
+            });
+        }
+        Commands::Watch { path, run_suite, fail_on_error } => {
+            let spec_path = PathBuf::from(&path);
+
+            if !spec_path.exists() {
+                eprintln!("Error: spec file not found: {}", path);
+                std::process::exit(2);
+            }
+
+            // Helper function to validate and optionally run suite
+            let validate_and_report = |spec_path: &Path| -> bool {
+                println!("\n=== Validating {} ===", spec_path.display());
+
+                // Load and validate spec
+                let doc = match load_file(spec_path) {
+                    Ok(doc) => doc,
+                    Err(e) => {
+                        eprintln!("Error loading spec: {}", e);
+                        return false;
+                    }
+                };
+
+                let version = match detect_version(&doc) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        eprintln!("Error detecting version: {}", e);
+                        return false;
+                    }
+                };
+
+                let registry = match version {
+                    OasVersion::V3_0 => RuleRegistry::new_oas30(),
+                    OasVersion::V3_1 => RuleRegistry::new_oas31(),
+                    OasVersion::V3_2 => RuleRegistry::new_oas32(),
+                };
+
+                let issues = registry.validate(&doc);
+                let has_errors = issues.iter().any(|i| i.level == Severity::Error);
+
+                if issues.is_empty() {
+                    println!("✓ Validation passed");
+                } else {
+                    println!("✗ Validation found {} issue(s):", issues.len());
+                    for issue in &issues {
+                        println!("  [{}] {} at {}: {}", issue.level, issue.rule_id, issue.json_pointer, issue.message);
+                    }
+                }
+
+                if !has_errors && run_suite {
+                    println!("\n=== Running Torture Suite ===");
+                    // Find suite path (default to ../oas-torture-suite)
+                    let suite_path = PathBuf::from("../oas-torture-suite");
+                    if suite_path.exists() {
+                        let harness_path = suite_path.join("harness/target/debug/harness");
+                        let harness_bin = if harness_path.exists() {
+                            harness_path
+                        } else {
+                            suite_path.join("harness/target/release/harness")
+                        };
+
+                        if harness_bin.exists() {
+                            let oas_verify_bin = std::env::current_exe()
+                                .unwrap_or_else(|_| PathBuf::from("oas-verify"));
+
+                            match Command::new(&harness_bin)
+                                .arg("run")
+                                .arg("--validator")
+                                .arg(&oas_verify_bin)
+                                .current_dir(&suite_path)
+                                .status()
+                            {
+                                Ok(status) => {
+                                    if status.success() {
+                                        println!("✓ Torture Suite passed");
+                                    } else {
+                                        println!("✗ Torture Suite failed");
+                                        return false;
+                                    }
+                                }
+                                Err(e) => {
+                                    eprintln!("Warning: Could not run suite: {}", e);
+                                }
+                            }
+                        } else {
+                            eprintln!("Warning: Harness not found. Build with: cd ../oas-torture-suite/harness && cargo build");
+                        }
+                    } else {
+                        eprintln!("Warning: Torture Suite not found at ../oas-torture-suite");
+                    }
+                }
+
+                !has_errors
+            };
+
+            // Setup tokio runtime for file watching
+            let rt = match tokio::runtime::Runtime::new() {
+                Ok(rt) => rt,
+                Err(e) => {
+                    eprintln!("Error creating async runtime: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            rt.block_on(async {
+                use notify::{RecursiveMode, Watcher, recommended_watcher, Event};
+                use notify::event::EventKind as NotifyEventKind;
+                use std::sync::mpsc;
+                use std::time::Duration;
+
+                // Create channel for file change events
+                let (tx, rx) = mpsc::channel();
+
+                // Initial validation
+                let initial_valid = validate_and_report(&spec_path);
+                if fail_on_error && !initial_valid {
+                    eprintln!("\nInitial validation failed, exiting");
+                    std::process::exit(1);
+                }
+
+                // Setup file watcher
+                let mut watcher = recommended_watcher(move |res: Result<Event, _>| {
+                    if let Ok(event) = res {
+                        // Only process modify/create events (ignore metadata/access)
+                        if matches!(event.kind, NotifyEventKind::Modify(_) | NotifyEventKind::Create(_)) {
+                            let _ = tx.send(event.kind);
+                        }
+                    }
+                }).unwrap();
+
+                watcher.watch(&spec_path, RecursiveMode::NonRecursive)
+                    .map_err(|e| {
+                        eprintln!("Error watching file: {}", e);
+                        std::process::exit(2);
+                    })
+                    .unwrap();
+
+                println!("\nWatching... (Ctrl+C to stop)\n");
+
+                // Handle shutdown signal
+                let (shutdown_tx, mut shutdown_rx) = tokio::sync::oneshot::channel();
+
+                tokio::spawn(async move {
+                    match tokio::signal::ctrl_c().await {
+                        Ok(()) => {
+                            println!("\nReceived shutdown signal");
+                            let _ = shutdown_tx.send(());
+                        }
+                        Err(e) => {
+                            eprintln!("Error listening for shutdown signal: {}", e);
+                        }
+                    }
+                });
+
+                // File change detection loop
+                loop {
+                    tokio::select! {
+                        _ = &mut shutdown_rx => {
+                            println!("Stopping watcher");
+                            break;
+                        }
+                        _ = tokio::time::sleep(Duration::from_millis(100)) => {
+                            // Check for file changes
+                            if let Ok(kind) = rx.try_recv() {
+                                println!("\n=== Change detected: {:?} ===", kind);
+                                println!("File: {}", spec_path.display());
+
+                                // Wait for file to be fully written
+                                tokio::time::sleep(Duration::from_millis(100)).await;
+
+                                let valid = validate_and_report(&spec_path);
+
+                                if fail_on_error && !valid {
+                                    eprintln!("\nValidation failed, exiting");
+                                    std::process::exit(1);
+                                }
+
+                                println!("\nWatching... (Ctrl+C to stop)\n");
+                            }
+                        }
+                    }
+                }
             });
         }
     }

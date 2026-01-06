@@ -29,6 +29,15 @@ oas-verify fingerprint openapi.yaml
 
 # Run Torture Suite
 oas-verify suite --suite-path ../oas-torture-suite
+
+# Watch spec for changes and re-validate
+oas-verify watch openapi.yaml
+
+# Watch with Torture Suite on each change
+oas-verify watch --run-suite openapi.yaml
+
+# Watch and exit on error
+oas-verify watch --fail-on-error openapi.yaml
 ```
 
 ## Project Structure
