@@ -11,6 +11,12 @@ Suggested owners (rename to your team):
 	•	E5 = Rule engine + reporting formats (JSON/SARIF) + CLI UX polish
 	•	E6 = CI/release/bench/leaderboards + GitHub Action + corpus plumbing
 
+**COMPLETED 2026-01-06: Updated ROADMAP.md to reflect Phase 2 Policy Gates completion**
+- Marked Phase 2 deliverables with [x] checkboxes
+- Updated status line: "✅ Complete. Policy gates implemented with comprehensive integration tests (294 total tests passing)"
+- Marked OAS 3.0 + 3.1 support complete in Phase 2 deliverables
+- Updated Phase 2 success metrics to show multi-version support achieved
+
 
 
 0) Cross-team contracts (BLOCKERS — do these first)

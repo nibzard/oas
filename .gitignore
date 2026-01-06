@@ -14,6 +14,8 @@ corpus/*.yml
 # Reports
 reports/nightly/*.json
 !reports/nightly/.gitkeep
+oas-torture-suite/harness/reports/
+oas-torture-suite/reports/
 
 # IDE
 .vscode/
