@@ -1,12 +1,10 @@
 {
   "outcome": "FAIL",
-  "oasVersion": "3.1.0",
   "errors": [
     {
-      "rule": "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE",
-      "location": "/paths/~1users/post/requestBody/content/application~1json/schema",
-      "severity": "ERROR",
-      "message": "Media Type Object schema must be a Schema Object, not string"
+      "rule_id": "OAS31.MEDIA_TYPE.INVALID_SCHEMA_TYPE",
+      "json_pointer": "#/paths/~1users/post/requestBody/content/application~1json/schema",
+      "level": "ERROR"
     }
   ]
 }

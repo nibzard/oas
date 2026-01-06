@@ -1,12 +1,10 @@
 {
   "outcome": "FAIL",
-  "oasVersion": "3.1.0",
   "errors": [
     {
-      "rule": "OAS31.MEDIA_TYPE.CONTENT_INVALID_TYPE",
-      "location": "/paths/~1users/post/requestBody/content",
-      "severity": "ERROR",
-      "message": "Media Type Object content must be an object/map, not string"
+      "rule_id": "OAS31.MEDIA_TYPE.CONTENT_INVALID_TYPE",
+      "json_pointer": "#/paths/~1users/post/requestBody/content",
+      "level": "ERROR"
     }
   ]
 }

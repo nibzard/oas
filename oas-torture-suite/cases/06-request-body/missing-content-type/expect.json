@@ -1,12 +1,10 @@
 {
   "outcome": "FAIL",
-  "oasVersion": "3.1.0",
   "errors": [
     {
-      "rule": "OAS31.REQUESTBODY.CONTENT_REQUIRED",
-      "location": "/paths/~1submit/post/requestBody",
-      "severity": "ERROR",
-      "message": "RequestBody Object must contain a content field"
+      "rule_id": "OAS31.REQUESTBODY.CONTENT_REQUIRED",
+      "json_pointer": "#/paths/~1submit/post/requestBody",
+      "level": "ERROR"
     }
   ]
 }

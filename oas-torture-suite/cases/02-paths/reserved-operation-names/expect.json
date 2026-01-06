@@ -1,12 +1,11 @@
 {
   "outcome": "FAIL",
-  "oasVersion": "3.1.0",
   "errors": [
     {
-      "rule": "OAS31.REF.SIBLING_NOT_ALLOWED",
-      "location": "/paths/~1api",
-      "severity": "ERROR",
-      "message": "Reference Object at /paths/~1api contains sibling fields besides $ref, summary, and description"
+      "rule_id": "OAS31.PATHS.RESERVED_OPERATION_NAME",
+      "json_pointer": "#/paths/~1api",
+      "level": "ERROR",
+      "message_contains": "reserved"
     }
   ]
 }

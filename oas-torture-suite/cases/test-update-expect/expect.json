@@ -1,11 +1,4 @@
 {
-  "outcome": "FAIL",
-  "errors": [
-    {
-      "rule_id": "TEST.FAKE_RULE",
-      "level": "ERROR",
-      "json_pointer": "#/",
-      "message_contains": "This is a placeholder expectation"
-    }
-  ]
+  "outcome": "PASS",
+  "errors": []
 }

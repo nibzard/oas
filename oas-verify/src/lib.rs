@@ -18,6 +18,7 @@ pub use report::{ValidationReport, ReportFormat};
 pub use normalize::{OasVersion, ParseVersionError, detect_version};
 pub use parse::load_file;
 pub use node::{Node, Location};
+pub use ref_resolve::{RefCache, RefError, FetchConfig, RemoteRefAllowlist};
 
 /// oas-verify version
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

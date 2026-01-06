@@ -101,6 +101,7 @@ impl RuleRegistry {
 
         // RequestBody object rules
         self.register(Box::new(requestbody_rules::ContentRequired));
+        self.register(Box::new(requestbody_rules::ContentNotObject));
 
         // MediaType object rules
         self.register(Box::new(media_type_rules::InvalidSchemaType));
@@ -857,6 +858,47 @@ mod requestbody_rules {
         }
     }
 
+    pub struct ContentNotObject;
+
+    impl Rule for ContentNotObject {
+        fn id(&self) -> &'static str {
+            "OAS31.MEDIA_TYPE.CONTENT_INVALID_TYPE"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths").and_then(|v| v.as_object()) {
+                    for (path, path_item) in paths {
+                        if let Some(path_obj) = path_item.as_object() {
+                            for method in &["get", "put", "post", "delete", "options", "head", "patch", "trace"] {
+                                if let Some(operation) = path_obj.get(*method) {
+                                    if let Some(op_obj) = operation.as_object() {
+                                        if let Some(request_body) = op_obj.get("requestBody") {
+                                            if let Some(rb_obj) = request_body.as_object() {
+                                                if let Some(content) = rb_obj.get("content") {
+                                                    if !content.is_object() {
+                                                        let json_pointer = format!("#/paths/{}/{}/requestBody/content", escape_json_pointer(path), method);
+                                                        issues.push(ValidationIssue::error(
+                                                            self.id(),
+                                                            &json_pointer,
+                                                            "Media Type Object content must be an object/map, not a primitive type"
+                                                        ));
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
     fn escape_json_pointer(segment: &str) -> String {
         segment.replace('~', "~0").replace('/', "~1")
     }
@@ -1548,6 +1590,24 @@ mod ref_rules {
                         if let Some(ref_value) = obj.get("$ref").and_then(|v| v.as_str()) {
                             // Check if it's a local reference (starts with #/)
                             if ref_value.starts_with("#/") {
+                                // Check if this is an invalid nested ref in components/schemas
+                                // OpenAPI forbids refs like #/components/schemas/Foo/properties/bar
+                                if ref_value.starts_with("#/components/schemas/") {
+                                    let path_after_schemas = &ref_value["#/components/schemas/".len()..];
+                                    // Count the segments - if more than 1, it's a nested ref
+                                    let segments: Vec<&str> = path_after_schemas.split('/').collect();
+                                    if segments.len() > 1 {
+                                        // This is a nested ref like #/components/schemas/SomeSchema/properties/foo
+                                        let ref_pointer = format!("{}/$ref", pointer);
+                                        issues.push(ValidationIssue::error(
+                                            "OAS31.REF.LOCAL_NOT_FOUND",
+                                            &ref_pointer,
+                                            &format!("Local $ref '{}' points to a nested path within components/schemas. Only direct schema references are allowed", ref_value)
+                                        ));
+                                        return;
+                                    }
+                                }
+
                                 // Try to resolve it
                                 if let Err(msg) = resolve_local_ref(doc, ref_value) {
                                     let ref_pointer = format!("{}/$ref", pointer);

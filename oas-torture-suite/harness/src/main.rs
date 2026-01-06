@@ -85,7 +85,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             Ok(())
         }
-        Commands::Run { root, oas, category, rule: _, output, failures, junit, fail_fast, update_expect, i_know_what_im_doing, validator: _ } => {
+        Commands::Run { root, oas, category, rule: _, output, failures, junit, fail_fast, update_expect, i_know_what_im_doing, validator } => {
             // Safety check for --update-expect
             if update_expect && !i_know_what_im_doing {
                 eprintln!("Error: --update-expect requires --i-know-what-im-doing");
@@ -107,8 +107,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
 
             println!("Running {} test cases...", cases.len());
 
-            // Create validator adapter
-            let validator_adapter = OasVerifyAdapter::default_path();
+            // Create validator adapter with provided path
+            let validator_adapter = OasVerifyAdapter::new(validator, Vec::new());
 
             let mut results = Vec::new();
             let mut test_failures = Vec::new();

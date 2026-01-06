@@ -3,6 +3,7 @@
 use serde_json::Value;
 use thiserror::Error;
 use std::time::Duration;
+use std::collections::HashMap;
 
 /// Remote ref allowlist pattern
 #[derive(Debug, Clone)]
@@ -98,6 +99,94 @@ impl FetchConfig {
     pub fn with_block_private_networks(mut self, block: bool) -> Self {
         self.block_private_networks = block;
         self
+    }
+}
+
+/// Cache for $ref resolution results
+///
+/// This cache stores resolved references to avoid redundant resolution work.
+/// It is keyed by the absolute reference string (document URI + fragment).
+///
+/// # Example
+/// ```ignore
+/// let mut cache = RefCache::new();
+/// let resolved = cache.resolve("#/components/schemas/User", || {
+///     // Expensive resolution logic
+///     resolve_local_ref(&doc, "#/components/schemas/User")
+/// });
+/// ```
+#[derive(Debug, Clone)]
+pub struct RefCache<'a> {
+    /// Cached resolved references, keyed by absolute ref string
+    /// Stores references to the resolved values (borrowed from the document)
+    cache: HashMap<String, &'a Value>,
+}
+
+impl<'a> RefCache<'a> {
+    /// Create a new empty $ref resolution cache
+    pub fn new() -> Self {
+        Self {
+            cache: HashMap::new(),
+        }
+    }
+
+    /// Resolve a $ref with caching
+    ///
+    /// If the ref has been resolved before, returns the cached result.
+    /// Otherwise, calls the provided resolution function and caches the result.
+    ///
+    /// # Arguments
+    /// * `ref_value` - The $ref string value (e.g., "#/components/schemas/User")
+    /// * `resolver` - Function that resolves the ref if not in cache
+    ///
+    /// # Returns
+    /// The resolved value, or an error if resolution fails
+    pub fn resolve<F>(
+        &mut self,
+        ref_value: &str,
+        resolver: F,
+    ) -> Result<&'a Value, RefError>
+    where
+        F: FnOnce() -> Result<&'a Value, RefError>,
+    {
+        // Check cache first
+        if let Some(cached) = self.cache.get(ref_value) {
+            return Ok(cached);
+        }
+
+        // Resolve the ref
+        let resolved = resolver()?;
+
+        // Cache the result
+        self.cache.insert(ref_value.to_string(), resolved);
+
+        Ok(resolved)
+    }
+
+    /// Check if a ref is in the cache
+    pub fn contains(&self, ref_value: &str) -> bool {
+        self.cache.contains_key(ref_value)
+    }
+
+    /// Get the number of cached refs
+    pub fn len(&self) -> usize {
+        self.cache.len()
+    }
+
+    /// Clear the cache
+    pub fn clear(&mut self) {
+        self.cache.clear();
+    }
+
+    /// Get an iterator over cached ref keys
+    pub fn keys(&self) -> impl Iterator<Item = &String> {
+        self.cache.keys()
+    }
+}
+
+impl<'a> Default for RefCache<'a> {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -1563,6 +1652,185 @@ mod tests {
         assert!(matches!(result, Err(RefError::NetworkFetchError(_, _))));
         // The error should mention something about URL being invalid
         // (Exact message depends on url crate version)
+    }
+
+    // Tests for RefCache
+
+    #[test]
+    fn test_ref_cache_new() {
+        let cache = RefCache::new();
+        assert_eq!(cache.len(), 0);
+        assert!(!cache.contains("#/components/schemas/User"));
+    }
+
+    #[test]
+    fn test_ref_cache_resolve_and_cache() {
+        let doc = json!({
+            "components": {
+                "schemas": {
+                    "User": {"type": "object"}
+                }
+            }
+        });
+
+        let mut cache = RefCache::new();
+        let ref_value = "#/components/schemas/User";
+
+        // First call should resolve and cache
+        let result1 = cache.resolve(ref_value, || {
+            resolve_local_ref(&doc, ref_value)
+        });
+        assert!(result1.is_ok());
+        assert_eq!(cache.len(), 1);
+        assert!(cache.contains(ref_value));
+
+        // Second call should return cached result
+        let result2 = cache.resolve(ref_value, || {
+            // This should not be called
+            resolve_local_ref(&doc, "#/nonexistent")
+        });
+        assert!(result2.is_ok());
+        assert_eq!(result1.unwrap(), result2.unwrap());
+        assert_eq!(cache.len(), 1); // Still 1 (no duplicate entry)
+    }
+
+    #[test]
+    fn test_ref_cache_multiple_refs() {
+        let doc = json!({
+            "components": {
+                "schemas": {
+                    "User": {"type": "object"},
+                    "Post": {"type": "object"}
+                }
+            }
+        });
+
+        let mut cache = RefCache::new();
+
+        // Cache multiple refs
+        let result1 = cache.resolve("#/components/schemas/User", || {
+            resolve_local_ref(&doc, "#/components/schemas/User")
+        });
+        let result2 = cache.resolve("#/components/schemas/Post", || {
+            resolve_local_ref(&doc, "#/components/schemas/Post")
+        });
+
+        assert!(result1.is_ok());
+        assert!(result2.is_ok());
+        assert_eq!(cache.len(), 2);
+        assert!(cache.contains("#/components/schemas/User"));
+        assert!(cache.contains("#/components/schemas/Post"));
+    }
+
+    #[test]
+    fn test_ref_cache_error_not_cached() {
+        let doc = json!({});
+
+        let mut cache = RefCache::new();
+        let ref_value = "#/nonexistent";
+
+        // Failed resolution should not be cached
+        let result = cache.resolve(ref_value, || {
+            resolve_local_ref(&doc, ref_value)
+        });
+        assert!(result.is_err());
+        assert_eq!(cache.len(), 0);
+        assert!(!cache.contains(ref_value));
+    }
+
+    #[test]
+    fn test_ref_cache_clear() {
+        let doc = json!({
+            "components": {
+                "schemas": {
+                    "User": {"type": "object"}
+                }
+            }
+        });
+
+        let mut cache = RefCache::new();
+
+        // Add to cache
+        cache.resolve("#/components/schemas/User", || {
+            resolve_local_ref(&doc, "#/components/schemas/User")
+        }).unwrap();
+        assert_eq!(cache.len(), 1);
+
+        // Clear cache
+        cache.clear();
+        assert_eq!(cache.len(), 0);
+        assert!(!cache.contains("#/components/schemas/User"));
+    }
+
+    #[test]
+    fn test_ref_cache_keys_iterator() {
+        let doc = json!({
+            "components": {
+                "schemas": {
+                    "User": {"type": "object"},
+                    "Post": {"type": "object"}
+                }
+            }
+        });
+
+        let mut cache = RefCache::new();
+
+        cache.resolve("#/components/schemas/User", || {
+            resolve_local_ref(&doc, "#/components/schemas/User")
+        }).unwrap();
+
+        cache.resolve("#/components/schemas/Post", || {
+            resolve_local_ref(&doc, "#/components/schemas/Post")
+        }).unwrap();
+
+        let keys: Vec<&String> = cache.keys().collect();
+        assert_eq!(keys.len(), 2);
+        assert!(keys.contains(&&"#/components/schemas/User".to_string()));
+        assert!(keys.contains(&&"#/components/schemas/Post".to_string()));
+    }
+
+    #[test]
+    fn test_ref_cache_default() {
+        let cache: RefCache = RefCache::default();
+        assert_eq!(cache.len(), 0);
+    }
+
+    #[test]
+    fn test_ref_cache_shared_schema() {
+        // Test the performance benefit: multiple refs to same schema
+        let doc = json!({
+            "components": {
+                "schemas": {
+                    "Common": {"type": "string"},
+                    "User": {"$ref": "#/components/schemas/Common"},
+                    "Post": {"$ref": "#/components/schemas/Common"}
+                }
+            }
+        });
+
+        let mut cache = RefCache::new();
+
+        // Resolve Common once
+        let common = cache.resolve("#/components/schemas/Common", || {
+            resolve_local_ref(&doc, "#/components/schemas/Common")
+        }).unwrap();
+
+        // Resolve User and Post (both point to Common)
+        let user = cache.resolve("#/components/schemas/User", || {
+            resolve_local_ref(&doc, "#/components/schemas/User")
+        }).unwrap();
+
+        let post = cache.resolve("#/components/schemas/Post", || {
+            resolve_local_ref(&doc, "#/components/schemas/Post")
+        }).unwrap();
+
+        // All should resolve to the same underlying schema
+        assert_eq!(common["type"], "string");
+        assert_eq!(user["type"], "string");
+        assert_eq!(post["type"], "string");
+
+        // Cache should have 3 entries
+        assert_eq!(cache.len(), 3);
     }
 }
 
