@@ -25,7 +25,7 @@ pem = "3.0"
 rand = "0.8"
 hex = "0.4"
 opa-wasm = "0.1"
-tokio = { version = "1.35", features = ["rt-multi-thread", "macros", "fs"] }
+tokio = { version = "1.35", features = ["rt-multi-thread", "macros", "fs", "signal"] }
 hyper = { version = "1.5", features = ["full"] }
 hyper-util = { version = "0.1", features = ["full"] }
 http-body-util = "0.1"

@@ -12,6 +12,7 @@ use oas_verify::{
     sbom::{Sbom, SbomFormat},
     audit::{AuditWriter, AuditEvent, SpecInfo, ValidationInfo, PolicyInfo, FingerprintInfo, AuditQuery, OutputFormat, format_result, default_audit_log_path},
     rbac::{RbacEngine, Role, Permission},
+    proxy::{ProxyConfig, ProxyServer},
 };
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
@@ -191,6 +192,21 @@ enum Commands {
         /// Reverse order (newest first)
         #[arg(long)]
         reverse: bool,
+    },
+    /// Start runtime validation proxy
+    Proxy {
+        /// Path to OpenAPI specification
+        #[arg(long)]
+        spec: String,
+        /// Port to listen on (default: 8080)
+        #[arg(long, default_value = "8080")]
+        port: u16,
+        /// Host to bind to (default: 127.0.0.1)
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+        /// Maximum request/response body size to buffer (default: 10MB)
+        #[arg(long, default_value = "10485760")]
+        max_body_size: usize,
     },
 }
 
@@ -1534,6 +1550,112 @@ fn main() {
             // Output results
             let output = format_result(&result, &output_format);
             println!("{}", output);
+        }
+        Commands::Proxy { spec, port, host, max_body_size } => {
+            let spec_path = Path::new(&spec);
+
+            // Load and validate the OpenAPI spec
+            eprintln!("Loading OpenAPI spec from: {}", spec);
+            let doc = match load_file(spec_path) {
+                Ok(doc) => doc,
+                Err(e) => {
+                    eprintln!("Error loading OpenAPI spec: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Detect OAS version
+            let version = match detect_version(&doc) {
+                Ok(v) => v,
+                Err(e) => {
+                    eprintln!("Error detecting OAS version: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            eprintln!("Detected OAS version: {}", version.as_str());
+
+            // Validate the spec
+            let registry = match version {
+                OasVersion::V3_0 => RuleRegistry::new_oas30(),
+                OasVersion::V3_1 => RuleRegistry::new_oas31(),
+                OasVersion::V3_2 => RuleRegistry::new_oas32(),
+            };
+
+            let issues = registry.validate(&doc);
+            let has_errors = issues.iter().any(|i| i.level == Severity::Error);
+
+            if has_errors {
+                eprintln!("Warning: OpenAPI spec has validation errors:");
+                for issue in &issues {
+                    if issue.level == Severity::Error {
+                        eprintln!("  - [{}] {} at {}: {}", issue.level, issue.rule_id, issue.json_pointer, issue.message);
+                    }
+                }
+                eprintln!("Proxy will start, but validation may not work correctly.");
+            } else {
+                eprintln!("OpenAPI spec validation passed");
+            }
+
+            // Create proxy config
+            let bind_addr = format!("{}:{}", host, port);
+            let config = ProxyConfig {
+                bind_addr,
+                max_buffer_size: max_body_size,
+            };
+
+            // Create proxy server
+            let server = ProxyServer::new(config);
+
+            eprintln!("Starting proxy server on {}:{}...", host, port);
+            eprintln!("Press Ctrl+C to stop");
+
+            // Setup signal handling for graceful shutdown
+            let rt = match tokio::runtime::Runtime::new() {
+                Ok(rt) => rt,
+                Err(e) => {
+                    eprintln!("Error creating async runtime: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            rt.block_on(async {
+                // Create shutdown channel
+                let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel();
+
+                // Spawn signal handler
+                tokio::spawn(async move {
+                    match tokio::signal::ctrl_c().await {
+                        Ok(()) => {
+                            eprintln!("\nReceived shutdown signal");
+                            let _ = shutdown_tx.send(());
+                        }
+                        Err(e) => {
+                            eprintln!("Error listening for shutdown signal: {}", e);
+                        }
+                    }
+                });
+
+                // Spawn proxy server
+                let server_handle = tokio::spawn(async move {
+                    // TODO: Implement actual proxy logic with statistics in task 15B
+                    if let Err(e) = server.run().await {
+                        eprintln!("Proxy server error: {}", e);
+                    }
+                });
+
+                // Wait for shutdown signal
+                let _ = shutdown_rx.await;
+
+                // Cancel server task
+                server_handle.abort();
+
+                eprintln!("Proxy server stopped");
+                eprintln!("Statistics:");
+                eprintln!("  Requests captured: 0 (not yet implemented)");
+                eprintln!("  Violations found: 0 (not yet implemented)");
+                eprintln!("  Uptime: TBD (not yet implemented)");
+            });
         }
     }
 }
