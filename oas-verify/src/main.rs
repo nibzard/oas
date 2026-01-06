@@ -7,7 +7,7 @@ use oas_verify::{
     rules::{RuleRegistry, Severity, ValidationIssue},
 };
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 
 #[derive(Parser)]
@@ -257,11 +257,18 @@ fn main() {
                 std::process::exit(2);
             }
 
+            // Find oas-verify binary to pass to harness
+            let oas_verify_bin = std::env::current_exe()
+                .unwrap_or_else(|_| PathBuf::from("oas-verify"));
+
             println!("Running torture suite from: {}", suite_path.display());
             println!("Using harness: {}", harness_bin.display());
+            println!("Using validator: {}", oas_verify_bin.display());
 
             let status = match Command::new(&harness_bin)
                 .arg("run")
+                .arg("--validator")
+                .arg(&oas_verify_bin)
                 .current_dir(suite_path)
                 .status()
             {
