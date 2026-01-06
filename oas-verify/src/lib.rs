@@ -8,6 +8,7 @@ pub mod parse;
 pub mod normalize;
 pub mod ref_resolve;
 pub mod rules;
+pub mod policy;
 pub mod canonicalize;
 pub mod fingerprint;
 pub mod report;

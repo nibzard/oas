@@ -5,7 +5,8 @@ use oas_verify::{
     diff::{self, ChangeType},
     normalize::{detect_version, OasVersion, ParseVersionError},
     parse::load_file,
-    rules::{RuleRegistry, Severity, ValidationIssue},
+    policy::{MinSeverity, Policy},
+    rules::{RuleRegistry, Severity},
 };
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -45,6 +46,18 @@ enum Commands {
         /// Allow remote $ref matching pattern (e.g., "https://example.com/**")
         #[arg(long)]
         allow_remote_ref: Option<String>,
+        /// Path to policy file (YAML or JSON)
+        #[arg(long)]
+        policy: Option<String>,
+        /// Allow rules matching pattern (e.g., "OAS31.STRUCT.*")
+        #[arg(long)]
+        allow_rule: Vec<String>,
+        /// Block rules matching pattern (e.g., "OAS31.INFO.*")
+        #[arg(long)]
+        block_rule: Vec<String>,
+        /// Minimum severity level to report (error, warn, info)
+        #[arg(long)]
+        severity_level: Option<String>,
     },
     /// Output canonical JSON (RFC 8785)
     Canon {
@@ -95,7 +108,7 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _ } => {
+        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level } => {
             let path = Path::new(&path);
 
             // Load the document
@@ -152,19 +165,47 @@ fn main() {
                 }
             };
 
-            let issues = registry.validate(&doc);
-
-            // Apply strict mode: convert WARN to ERROR
-            let issues: Vec<ValidationIssue> = if strict {
-                issues.into_iter().map(|mut issue| {
-                    if issue.level == Severity::Warn {
-                        issue.level = Severity::Error;
+            // Build policy from CLI flags
+            let mut policy = if let Some(policy_path) = policy {
+                match Policy::from_file(policy_path) {
+                    Ok(p) => p,
+                    Err(e) => {
+                        eprintln!("Error loading policy file: {}", e);
+                        std::process::exit(2);
                     }
-                    issue
-                }).collect()
+                }
             } else {
-                issues
+                Policy::new()
             };
+
+            // Apply CLI flags that override policy file settings
+            for pattern in allow_rule {
+                policy = policy.allow_rule(pattern);
+            }
+            for pattern in block_rule {
+                policy = policy.block_rule(pattern);
+            }
+            if let Some(level_str) = severity_level {
+                let level = match level_str.to_lowercase().as_str() {
+                    "error" => MinSeverity::Error,
+                    "warn" => MinSeverity::Warn,
+                    "info" => MinSeverity::Info,
+                    _ => {
+                        eprintln!("Invalid --severity-level '{}'. Use 'error', 'warn', or 'info'.", level_str);
+                        std::process::exit(2);
+                    }
+                };
+                policy = policy.min_severity(level);
+            }
+
+            // Apply strict mode: convert WARN to ERROR in policy
+            let policy = if strict {
+                policy.min_severity(MinSeverity::Error)
+            } else {
+                policy
+            };
+
+            let issues = registry.validate_with_policy(&doc, &policy);
 
             // Output results
             if format == "json" {

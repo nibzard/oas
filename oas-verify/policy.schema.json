@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://oas-verify.dev/schemas/policy.schema.json",
+  "title": "oas-verify Policy Configuration",
+  "description": "Schema for policy configuration files that control rule execution and severity in oas-verify",
+  "type": "object",
+  "properties": {
+    "allow_rules": {
+      "description": "List of rule ID patterns to allow. If empty, all rules are allowed (unless blocked). Use glob-style patterns with * for wildcards.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9_.*]+$"
+      },
+      "uniqueItems": true,
+      "examples": [
+        ["OAS31.STRUCT.*", "OAS31.INFO.*"]
+      ]
+    },
+    "block_rules": {
+      "description": "List of rule ID patterns to block. Blocked rules are never executed. Use glob-style patterns with * for wildcards.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9_.*]+$"
+      },
+      "uniqueItems": true,
+      "examples": [
+        ["OAS31.INFO.*", "OAS31.TAG.*"]
+      ]
+    },
+    "min_severity": {
+      "description": "Minimum severity level to report. Issues below this level are filtered out.",
+      "type": "string",
+      "enum": ["error", "warn", "info"],
+      "default": "info"
+    },
+    "severity_overrides": {
+      "description": "Per-rule severity overrides. Maps rule IDs to custom severity levels.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string",
+        "enum": ["ERROR", "WARN", "INFO"]
+      },
+      "propertyNames": {
+        "pattern": "^[A-Z0-9_.]+$"
+      },
+      "examples": [
+        {
+          "OAS31.STRUCT.MISSING_INFO": "WARN",
+          "OAS31.INFO.MISSING_TITLE": "ERROR"
+        }
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "examples": [
+    {
+      "allow_rules": ["OAS31.STRUCT.*", "OAS31.INFO.*"],
+      "block_rules": ["OAS31.TAG.*"],
+      "min_severity": "warn",
+      "severity_overrides": {
+        "OAS31.STRUCT.MISSING_INFO": "ERROR"
+      }
+    },
+    {
+      "block_rules": ["OAS31.TAG.*", "OAS31.LINK.*", "OAS31.CALLBACK.*"]
+    },
+    {
+      "min_severity": "error",
+      "severity_overrides": {
+        "OAS31.STRUCT.MISSING_INFO": "ERROR",
+        "OAS31.INFO.MISSING_TITLE": "ERROR"
+      }
+    }
+  ]
+}

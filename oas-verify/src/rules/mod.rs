@@ -1,5 +1,6 @@
 //! Rule engine module
 
+use crate::policy::Policy;
 use serde_json::Value as JsonValue;
 use std::fmt;
 
@@ -225,9 +226,30 @@ impl RuleRegistry {
 
     /// Validate a document against all registered rules
     pub fn validate(&self, doc: &JsonValue) -> Vec<ValidationIssue> {
+        self.validate_with_policy(doc, &Policy::new())
+    }
+
+    /// Validate a document against all registered rules with policy filtering
+    pub fn validate_with_policy(&self, doc: &JsonValue, policy: &Policy) -> Vec<ValidationIssue> {
         let mut issues = Vec::new();
         for rule in &self.rules {
-            issues.extend(rule.validate(doc));
+            // Skip rule if policy blocks it
+            if !policy.should_run_rule(rule.id()) {
+                continue;
+            }
+
+            let mut rule_issues = rule.validate(doc);
+
+            // Apply severity overrides
+            for issue in &mut rule_issues {
+                if let Some(override_severity) = policy.get_severity_override(&issue.rule_id) {
+                    issue.level = override_severity;
+                }
+            }
+
+            // Filter by minimum severity
+            issues.extend(rule_issues.into_iter()
+                .filter(|issue| policy.should_report_issue(issue.level)));
         }
         issues
     }
