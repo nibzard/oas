@@ -151,72 +151,71 @@ impl RuleRegistry {
     /// Register all OAS 3.0 rules
     ///
     /// OAS 3.0 uses JSON Schema Draft 05 (a subset), so the schema dialect
-    /// mismatch rule is not applicable. All other structural and validation
-    /// rules are identical between OAS 3.0 and 3.1.
+    /// mismatch rule is not applicable. Uses OAS30.* prefixed rule IDs.
     fn register_oas30_rules(&mut self) {
         // Structure rules
-        self.register(Box::new(struct_rules::MissingOpenApi));
-        self.register(Box::new(struct_rules::MissingInfo));
-        self.register(Box::new(struct_rules::MissingPaths));
-        self.register(Box::new(struct_rules::PathsInvalidType));
+        self.register(Box::new(oas30::MissingOpenApi));
+        self.register(Box::new(oas30::MissingInfo));
+        self.register(Box::new(oas30::MissingPaths));
+        self.register(Box::new(oas30::PathsInvalidType));
 
         // Info object rules
-        self.register(Box::new(info_rules::MissingTitle));
-        self.register(Box::new(info_rules::MissingVersion));
+        self.register(Box::new(oas30::MissingTitle));
+        self.register(Box::new(oas30::MissingVersion));
 
         // Operation object rules
-        self.register(Box::new(operation_rules::ResponsesRequired));
-        self.register(Box::new(operation_rules::DuplicateOperationId));
-        self.register(Box::new(operation_rules::DuplicateParameters));
-        self.register(Box::new(operation_rules::RequestBodyWithGetMethod));
+        self.register(Box::new(oas30::ResponsesRequired));
+        self.register(Box::new(oas30::DuplicateOperationId));
+        self.register(Box::new(oas30::DuplicateParameters));
+        self.register(Box::new(oas30::RequestBodyWithGetMethod));
 
         // Parameter object rules
-        self.register(Box::new(parameter_rules::MissingName));
-        self.register(Box::new(parameter_rules::MissingIn));
-        self.register(Box::new(parameter_rules::InvalidInValue));
-        self.register(Box::new(parameter_rules::PathRequiredMustBeTrue));
+        self.register(Box::new(oas30::MissingName));
+        self.register(Box::new(oas30::MissingIn));
+        self.register(Box::new(oas30::InvalidInValue));
+        self.register(Box::new(oas30::PathRequiredMustBeTrue));
 
         // Response object rules
-        self.register(Box::new(response_rules::MissingDescription));
+        self.register(Box::new(oas30::ResponseMissingDescription));
 
         // RequestBody object rules
-        self.register(Box::new(requestbody_rules::ContentRequired));
-        self.register(Box::new(requestbody_rules::ContentNotObject));
+        self.register(Box::new(oas30::RequestBodyContentRequired));
+        self.register(Box::new(oas30::MediaTypeContentInvalidType));
 
         // MediaType object rules
-        self.register(Box::new(media_type_rules::InvalidSchemaType));
+        self.register(Box::new(oas30::MediaTypeInvalidSchemaType));
 
         // NOTE: Schema dialect mismatch rule NOT registered for OAS 3.0
         // OAS 3.0 uses JSON Schema Draft 05 (subset), not Draft 2020-12
 
         // Components object rules
-        self.register(Box::new(components_rules::InvalidKeyFormat));
-        self.register(Box::new(components_rules::InvalidType));
+        self.register(Box::new(oas30::ComponentsInvalidKeyFormat));
+        self.register(Box::new(oas30::ComponentsInvalidType));
 
         // Security Scheme object rules
-        self.register(Box::new(security_scheme_rules::MissingType));
-        self.register(Box::new(security_scheme_rules::InvalidType));
-        self.register(Box::new(security_scheme_rules::ApiKeyMissingName));
-        self.register(Box::new(security_scheme_rules::ApiKeyMissingIn));
-        self.register(Box::new(security_scheme_rules::HttpSchemeRequired));
-        self.register(Box::new(security_scheme_rules::OAuthFlowsRequired));
-        self.register(Box::new(security_scheme_rules::OpenIdUrlRequired));
+        self.register(Box::new(oas30::SecurityMissingType));
+        self.register(Box::new(oas30::SecurityInvalidType));
+        self.register(Box::new(oas30::SecurityApiKeyMissingName));
+        self.register(Box::new(oas30::SecurityApiKeyMissingIn));
+        self.register(Box::new(oas30::SecurityHttpMissingScheme));
+        self.register(Box::new(oas30::SecurityOAuthFlowsRequired));
+        self.register(Box::new(oas30::SecurityOpenIdUrlRequired));
 
         // Reference object rules
-        self.register(Box::new(ref_rules::MissingRefField));
-        self.register(Box::new(ref_rules::LocalNotFound));
-        self.register(Box::new(ref_rules::CycleDetected));
-        self.register(Box::new(ref_rules::SiblingNotAllowed));
-        self.register(Box::new(ref_rules::RemoteBlocked));
+        self.register(Box::new(oas30::RefMissingRefField));
+        self.register(Box::new(oas30::RefLocalNotFound));
+        self.register(Box::new(oas30::RefCycleDetected));
+        self.register(Box::new(oas30::RefSiblingNotAllowed));
+        self.register(Box::new(oas30::RefRemoteBlocked));
 
         // Tag object rules
-        self.register(Box::new(tag_rules::MissingName));
+        self.register(Box::new(oas30::TagMissingName));
 
         // Link object rules
-        self.register(Box::new(link_rules::MissingOperationRef));
+        self.register(Box::new(oas30::LinkMissingOperationRef));
 
         // Callback object rules
-        self.register(Box::new(callback_rules::MissingRef));
+        self.register(Box::new(oas30::CallbackMissingRef));
     }
 
     /// Register a rule
@@ -4302,5 +4301,1186 @@ mod tests {
         // All issues should now be ERROR or INFO
         assert!(!issues.iter().any(|i| i.level == Severity::Warn));
         assert!(issues.iter().filter(|i| i.level == Severity::Error).count() > 0);
+    }
+}
+
+// ============================================================================
+// OAS 3.0 Specific Rule Implementations
+// ============================================================================
+// These rules provide OAS30.* prefixed rule IDs for OAS 3.0 validation.
+// The validation logic is identical to OAS 3.1, but rule IDs differ.
+
+// OAS 3.0 Structure Rules
+pub mod oas30 {
+    use super::{Rule, ValidationIssue, Severity};
+    use serde_json::Value;
+
+    // Structure rules
+    pub struct MissingOpenApi;
+    pub struct MissingInfo;
+    pub struct MissingPaths;
+    pub struct PathsInvalidType;
+
+    impl Rule for MissingOpenApi {
+        fn id(&self) -> &'static str { "OAS30.STRUCT.MISSING_OPENAPI" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if !obj.contains_key("openapi") {
+                    issues.push(ValidationIssue::error(self.id(), "#", "Root 'openapi' field is REQUIRED"));
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for MissingInfo {
+        fn id(&self) -> &'static str { "OAS30.STRUCT.MISSING_INFO" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if !obj.contains_key("info") {
+                    issues.push(ValidationIssue::error(self.id(), "#", "Root 'info' field is REQUIRED"));
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for MissingPaths {
+        fn id(&self) -> &'static str { "OAS30.STRUCT.MISSING_PATHS" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                let has_paths = obj.contains_key("paths");
+                let has_components = obj.contains_key("components");
+                if !has_paths && !has_components {
+                    issues.push(ValidationIssue::error(self.id(), "#", "Root 'paths' field is REQUIRED (unless 'components' is present)"));
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for PathsInvalidType {
+        fn id(&self) -> &'static str { "OAS30.PATHS.INVALID_TYPE" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if !paths.is_object() {
+                        issues.push(ValidationIssue::error(self.id(), "#/paths", "Root 'paths' field MUST be an object"));
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    // Info rules
+    pub struct MissingTitle;
+    pub struct MissingVersion;
+
+    impl Rule for MissingTitle {
+        fn id(&self) -> &'static str { "OAS30.INFO.MISSING_TITLE" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(info) = obj.get("info") {
+                    if let Some(info_obj) = info.as_object() {
+                        if !info_obj.contains_key("title") {
+                            issues.push(ValidationIssue::error(self.id(), "#/info", "Info Object 'title' field is REQUIRED"));
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for MissingVersion {
+        fn id(&self) -> &'static str { "OAS30.INFO.MISSING_VERSION" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(info) = obj.get("info") {
+                    if let Some(info_obj) = info.as_object() {
+                        if !info_obj.contains_key("version") {
+                            issues.push(ValidationIssue::error(self.id(), "#/info", "Info Object 'version' field is REQUIRED"));
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    // Operation rules
+    pub struct ResponsesRequired;
+    pub struct DuplicateOperationId;
+    pub struct DuplicateParameters;
+    pub struct RequestBodyWithGetMethod;
+
+    impl Rule for ResponsesRequired {
+        fn id(&self) -> &'static str { "OAS30.OPERATION.RESPONSES_REQUIRED" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) {
+                                        if let Some(op_obj) = operation.as_object() {
+                                            if !op_obj.contains_key("responses") {
+                                                issues.push(ValidationIssue::error(
+                                                    self.id(),
+                                                    &format!("#/paths/{}{}", escape_json_pointer(path), method),
+                                                    "Operation Object 'responses' field is REQUIRED"
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for DuplicateOperationId {
+        fn id(&self) -> &'static str { "OAS30.OPERATION.DUPLICATE_OPERATION_ID" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            let mut operation_ids = std::collections::HashMap::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) {
+                                        if let Some(op_obj) = operation.as_object() {
+                                            if let Some(operation_id) = op_obj.get("operationId") {
+                                                if let Some(id_str) = operation_id.as_str() {
+                                                    let location = format!("#/paths/{}{}", escape_json_pointer(path), method);
+                                                    if let Some(prev_location) = operation_ids.get(id_str) {
+                                                        issues.push(ValidationIssue::error(
+                                                            self.id(),
+                                                            &location,
+                                                            &format!("Duplicate operationId '{}'. Previously used at: {}", id_str, prev_location)
+                                                        ));
+                                                    } else {
+                                                        operation_ids.insert(id_str, location);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for DuplicateParameters {
+        fn id(&self) -> &'static str { "OAS30.OPERATION.DUPLICATE_PARAMETERS" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) {
+                                        if let Some(op_obj) = operation.as_object() {
+                                            let location = format!("#/paths/{}{}", escape_json_pointer(path), method);
+                                            let mut param_keys = std::collections::HashMap::new();
+                                            if let Some(params) = op_obj.get("parameters") {
+                                                if let Some(params_arr) = params.as_array() {
+                                                    for (idx, param) in params_arr.iter().enumerate() {
+                                                        if let Some(param_obj) = param.as_object() {
+                                                            let name = param_obj.get("name").and_then(|v| v.as_str());
+                                                            let loc = param_obj.get("in").and_then(|v| v.as_str());
+                                                            if let (Some(n), Some(l)) = (name, loc) {
+                                                                let key = (n.to_string(), l.to_string());
+                                                                if param_keys.contains_key(&key) {
+                                                                    issues.push(ValidationIssue::error(
+                                                                        self.id(),
+                                                                        &format!("{}/parameters/{}", location, idx),
+                                                                        &format!("Duplicate parameter (name={}, in={})", n, l)
+                                                                    ));
+                                                                } else {
+                                                                    param_keys.insert(key, format!("{}", idx));
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for RequestBodyWithGetMethod {
+        fn id(&self) -> &'static str { "OAS30.OPERATION.REQUEST_BODY_WITH_GET_METHOD" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if matches!(method.as_str(), "get" | "head" | "delete") {
+                                        if let Some(op_obj) = operation.as_object() {
+                                            if op_obj.contains_key("requestBody") {
+                                                issues.push(ValidationIssue::new(
+                                                    self.id(),
+                                                    Severity::Warn,
+                                                    &format!("#/paths/{}{}", escape_json_pointer(path), method),
+                                                    &format!("Operation should not have requestBody with {} method", method.to_uppercase())
+                                                ));
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    // Parameter rules
+    pub struct MissingName;
+    pub struct MissingIn;
+    pub struct InvalidInValue;
+    pub struct PathRequiredMustBeTrue;
+
+    impl Rule for MissingName {
+        fn id(&self) -> &'static str { "OAS30.PARAMETER.MISSING_NAME" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) || method == "parameters" {
+                                        let params = if method == "parameters" {
+                                            path_obj.get("parameters")
+                                        } else {
+                                            operation.as_object().and_then(|o| o.get("parameters"))
+                                        };
+                                        if let Some(params) = params {
+                                            if let Some(params_arr) = params.as_array() {
+                                                for (idx, param) in params_arr.iter().enumerate() {
+                                                    if let Some(param_obj) = param.as_object() {
+                                                        if !param_obj.contains_key("name") {
+                                                            let ptr = if method == "parameters" {
+                                                                format!("#/paths/{}/parameters/{}", escape_json_pointer(path), idx)
+                                                            } else {
+                                                                format!("#/paths/{}/{}/parameters/{}", escape_json_pointer(path), method, idx)
+                                                            };
+                                                            issues.push(ValidationIssue::error(self.id(), &ptr, "Parameter Object 'name' field is REQUIRED"));
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for MissingIn {
+        fn id(&self) -> &'static str { "OAS30.PARAMETER.MISSING_IN" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) || method == "parameters" {
+                                        let params = if method == "parameters" {
+                                            path_obj.get("parameters")
+                                        } else {
+                                            operation.as_object().and_then(|o| o.get("parameters"))
+                                        };
+                                        if let Some(params) = params {
+                                            if let Some(params_arr) = params.as_array() {
+                                                for (idx, param) in params_arr.iter().enumerate() {
+                                                    if let Some(param_obj) = param.as_object() {
+                                                        if !param_obj.contains_key("in") {
+                                                            let ptr = if method == "parameters" {
+                                                                format!("#/paths/{}/parameters/{}", escape_json_pointer(path), idx)
+                                                            } else {
+                                                                format!("#/paths/{}/{}/parameters/{}", escape_json_pointer(path), method, idx)
+                                                            };
+                                                            issues.push(ValidationIssue::error(self.id(), &ptr, "Parameter Object 'in' field is REQUIRED"));
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for InvalidInValue {
+        fn id(&self) -> &'static str { "OAS30.PARAMETER.INVALID_IN_VALUE" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) || method == "parameters" {
+                                        let params = if method == "parameters" {
+                                            path_obj.get("parameters")
+                                        } else {
+                                            operation.as_object().and_then(|o| o.get("parameters"))
+                                        };
+                                        if let Some(params) = params {
+                                            if let Some(params_arr) = params.as_array() {
+                                                for (idx, param) in params_arr.iter().enumerate() {
+                                                    if let Some(param_obj) = param.as_object() {
+                                                        if let Some(in_value) = param_obj.get("in") {
+                                                            if let Some(in_str) = in_value.as_str() {
+                                                                if !matches!(in_str, "query" | "header" | "path" | "cookie") {
+                                                                    let ptr = if method == "parameters" {
+                                                                        format!("#/paths/{}/parameters/{}", escape_json_pointer(path), idx)
+                                                                    } else {
+                                                                        format!("#/paths/{}/{}/parameters/{}", escape_json_pointer(path), method, idx)
+                                                                    };
+                                                                    issues.push(ValidationIssue::error(self.id(), &ptr, &format!("Parameter 'in' field MUST be one of: query, header, path, cookie. Got: {}", in_str)));
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for PathRequiredMustBeTrue {
+        fn id(&self) -> &'static str { "OAS30.PARAMETER.PATH_REQUIRED_MUST_BE_TRUE" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) || method == "parameters" {
+                                        let params = if method == "parameters" {
+                                            path_obj.get("parameters")
+                                        } else {
+                                            operation.as_object().and_then(|o| o.get("parameters"))
+                                        };
+                                        if let Some(params) = params {
+                                            if let Some(params_arr) = params.as_array() {
+                                                for (idx, param) in params_arr.iter().enumerate() {
+                                                    if let Some(param_obj) = param.as_object() {
+                                                        if let Some(in_value) = param_obj.get("in") {
+                                                            if let Some(in_str) = in_value.as_str() {
+                                                                if in_str == "path" {
+                                                                    let has_required = param_obj.get("required").and_then(|v| v.as_bool()).unwrap_or(false);
+                                                                    if !has_required {
+                                                                        let ptr = if method == "parameters" {
+                                                                            format!("#/paths/{}/parameters/{}", escape_json_pointer(path), idx)
+                                                                        } else {
+                                                                            format!("#/paths/{}/{}/parameters/{}", escape_json_pointer(path), method, idx)
+                                                                        };
+                                                                        issues.push(ValidationIssue::error(self.id(), &ptr, "For 'in: path', the Parameter Object 'required' field is REQUIRED and MUST be true"));
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    // Response rules
+    pub struct ResponseMissingDescription;
+
+    impl Rule for ResponseMissingDescription {
+        fn id(&self) -> &'static str { "OAS30.RESPONSE.MISSING_DESCRIPTION" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) {
+                                        if let Some(op_obj) = operation.as_object() {
+                                            if let Some(responses) = op_obj.get("responses") {
+                                                if let Some(resp_obj) = responses.as_object() {
+                                                    for (status_code, response) in resp_obj {
+                                                        if let Some(response_obj) = response.as_object() {
+                                                            if !response_obj.contains_key("description") {
+                                                                issues.push(ValidationIssue::error(
+                                                                    self.id(),
+                                                                    &format!("#/paths/{}/{}/responses/{}", escape_json_pointer(path), method, status_code),
+                                                                    "Response Object 'description' field is REQUIRED"
+                                                                ));
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    // RequestBody rules
+    pub struct RequestBodyContentRequired;
+
+    impl Rule for RequestBodyContentRequired {
+        fn id(&self) -> &'static str { "OAS30.REQUESTBODY.CONTENT_REQUIRED" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) {
+                                        if let Some(op_obj) = operation.as_object() {
+                                            if let Some(request_body) = op_obj.get("requestBody") {
+                                                if let Some(rb_obj) = request_body.as_object() {
+                                                    if !rb_obj.contains_key("content") {
+                                                        issues.push(ValidationIssue::error(
+                                                            self.id(),
+                                                            &format!("#/paths/{}/{}requestBody", escape_json_pointer(path), method),
+                                                            "RequestBody Object 'content' field is REQUIRED"
+                                                        ));
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    // MediaType rules
+    pub struct MediaTypeContentInvalidType;
+    pub struct MediaTypeInvalidSchemaType;
+
+    impl Rule for MediaTypeContentInvalidType {
+        fn id(&self) -> &'static str { "OAS30.MEDIA_TYPE.CONTENT_INVALID_TYPE" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) {
+                                        if let Some(op_obj) = operation.as_object() {
+                                            if let Some(request_body) = op_obj.get("requestBody") {
+                                                if let Some(rb_obj) = request_body.as_object() {
+                                                    if let Some(content) = rb_obj.get("content") {
+                                                        if !content.is_object() {
+                                                            issues.push(ValidationIssue::error(
+                                                                self.id(),
+                                                                &format!("#/paths/{}/{}requestBody/content", escape_json_pointer(path), method),
+                                                                "The 'content' field MUST be an object"
+                                                            ));
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for MediaTypeInvalidSchemaType {
+        fn id(&self) -> &'static str { "OAS30.MEDIA_TYPE.INVALID_SCHEMA_TYPE" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) {
+                                        if let Some(op_obj) = operation.as_object() {
+                                            if let Some(request_body) = op_obj.get("requestBody") {
+                                                if let Some(rb_obj) = request_body.as_object() {
+                                                    if let Some(content) = rb_obj.get("content") {
+                                                        if let Some(content_obj) = content.as_object() {
+                                                            for (media_type, mt_obj) in content_obj {
+                                                                if let Some(mt) = mt_obj.as_object() {
+                                                                    if let Some(schema) = mt.get("schema") {
+                                                                        if !schema.is_object() && !schema.is_string() {
+                                                                            issues.push(ValidationIssue::error(
+                                                                                self.id(),
+                                                                                &format!("#/paths/{}/{}requestBody/content/{}/schema", escape_json_pointer(path), method, escape_json_pointer(media_type)),
+                                                                                "Media Type Object 'schema' must be a valid Schema Object or Reference Object"
+                                                                            ));
+                                                                        }
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    // Components rules
+    pub struct ComponentsInvalidKeyFormat;
+    pub struct ComponentsInvalidType;
+
+    impl Rule for ComponentsInvalidKeyFormat {
+        fn id(&self) -> &'static str { "OAS30.COMPONENTS.INVALID_KEY_FORMAT" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components") {
+                    if let Some(comp_obj) = components.as_object() {
+                        for (section_name, section) in comp_obj {
+                            if let Some(section_obj) = section.as_object() {
+                                for (key, _) in section_obj {
+                                    let key_regex = regex::Regex::new(r"^[a-zA-Z0-9.\-_]+$").unwrap();
+                                    if !key_regex.is_match(key) {
+                                        issues.push(ValidationIssue::error(
+                                            self.id(),
+                                            &format!("#/components/{}", section_name),
+                                            &format!("Component key '{}' does not match required pattern ^[a-zA-Z0-9.\\-_]+$", key)
+                                        ));
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for ComponentsInvalidType {
+        fn id(&self) -> &'static str { "OAS30.COMPONENTS.INVALID_TYPE" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components") {
+                    if let Some(comp_obj) = components.as_object() {
+                        for (section_name, section) in comp_obj {
+                            if !section.is_object() {
+                                issues.push(ValidationIssue::error(
+                                    self.id(),
+                                    "#/components",
+                                    &format!("Components subsection '{}' MUST be an object, not {}", section_name, get_type_name(&section))
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    // Security Scheme rules
+    pub struct SecurityMissingType;
+    pub struct SecurityInvalidType;
+    pub struct SecurityApiKeyMissingName;
+    pub struct SecurityApiKeyMissingIn;
+    pub struct SecurityHttpMissingScheme;
+    pub struct SecurityOAuthFlowsRequired;
+    pub struct SecurityOpenIdUrlRequired;
+
+    impl Rule for SecurityMissingType {
+        fn id(&self) -> &'static str { "OAS30.SEC.MISSING_TYPE" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components") {
+                    if let Some(comp_obj) = components.as_object() {
+                        if let Some(security_schemes) = comp_obj.get("securitySchemes") {
+                            if let Some(schemes_obj) = security_schemes.as_object() {
+                                for (scheme_name, scheme) in schemes_obj {
+                                    if let Some(scheme_obj) = scheme.as_object() {
+                                        if !scheme_obj.contains_key("type") {
+                                            issues.push(ValidationIssue::error(
+                                                self.id(),
+                                                &format!("#/components/securitySchemes/{}", scheme_name),
+                                                "Security Scheme Object 'type' field is REQUIRED"
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for SecurityInvalidType {
+        fn id(&self) -> &'static str { "OAS30.SEC.INVALID_TYPE" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components") {
+                    if let Some(comp_obj) = components.as_object() {
+                        if let Some(security_schemes) = comp_obj.get("securitySchemes") {
+                            if let Some(schemes_obj) = security_schemes.as_object() {
+                                for (scheme_name, scheme) in schemes_obj {
+                                    if let Some(scheme_obj) = scheme.as_object() {
+                                        if let Some(type_value) = scheme_obj.get("type") {
+                                            if let Some(type_str) = type_value.as_str() {
+                                                if !matches!(type_str, "apiKey" | "http" | "mutualTLS" | "oauth2" | "openIdConnect") {
+                                                    issues.push(ValidationIssue::error(
+                                                        self.id(),
+                                                        &format!("#/components/securitySchemes/{}", scheme_name),
+                                                        &format!("Security Scheme 'type' MUST be one of: apiKey, http, mutualTLS, oauth2, openIdConnect. Got: {}", type_str)
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for SecurityApiKeyMissingName {
+        fn id(&self) -> &'static str { "OAS30.SEC.APIKEY_MISSING_NAME" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components") {
+                    if let Some(comp_obj) = components.as_object() {
+                        if let Some(security_schemes) = comp_obj.get("securitySchemes") {
+                            if let Some(schemes_obj) = security_schemes.as_object() {
+                                for (scheme_name, scheme) in schemes_obj {
+                                    if let Some(scheme_obj) = scheme.as_object() {
+                                        if let Some(type_value) = scheme_obj.get("type") {
+                                            if let Some(type_str) = type_value.as_str() {
+                                                if type_str == "apiKey" && !scheme_obj.contains_key("name") {
+                                                    issues.push(ValidationIssue::error(
+                                                        self.id(),
+                                                        &format!("#/components/securitySchemes/{}", scheme_name),
+                                                        "For 'type: apiKey', the 'name' field is REQUIRED"
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for SecurityApiKeyMissingIn {
+        fn id(&self) -> &'static str { "OAS30.SEC.APIKEY_MISSING_IN" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components") {
+                    if let Some(comp_obj) = components.as_object() {
+                        if let Some(security_schemes) = comp_obj.get("securitySchemes") {
+                            if let Some(schemes_obj) = security_schemes.as_object() {
+                                for (scheme_name, scheme) in schemes_obj {
+                                    if let Some(scheme_obj) = scheme.as_object() {
+                                        if let Some(type_value) = scheme_obj.get("type") {
+                                            if let Some(type_str) = type_value.as_str() {
+                                                if type_str == "apiKey" && !scheme_obj.contains_key("in") {
+                                                    issues.push(ValidationIssue::error(
+                                                        self.id(),
+                                                        &format!("#/components/securitySchemes/{}", scheme_name),
+                                                        "For 'type: apiKey', the 'in' field is REQUIRED and MUST be one of: query, header, or cookie"
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for SecurityHttpMissingScheme {
+        fn id(&self) -> &'static str { "OAS30.SEC.HTTP_MISSING_SCHEME" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components") {
+                    if let Some(comp_obj) = components.as_object() {
+                        if let Some(security_schemes) = comp_obj.get("securitySchemes") {
+                            if let Some(schemes_obj) = security_schemes.as_object() {
+                                for (scheme_name, scheme) in schemes_obj {
+                                    if let Some(scheme_obj) = scheme.as_object() {
+                                        if let Some(type_value) = scheme_obj.get("type") {
+                                            if let Some(type_str) = type_value.as_str() {
+                                                if type_str == "http" && !scheme_obj.contains_key("scheme") {
+                                                    issues.push(ValidationIssue::error(
+                                                        self.id(),
+                                                        &format!("#/components/securitySchemes/{}", scheme_name),
+                                                        "For 'type: http', the 'scheme' field is REQUIRED"
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for SecurityOAuthFlowsRequired {
+        fn id(&self) -> &'static str { "OAS30.SEC.OAUTH_FLOWS_REQUIRED" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components") {
+                    if let Some(comp_obj) = components.as_object() {
+                        if let Some(security_schemes) = comp_obj.get("securitySchemes") {
+                            if let Some(schemes_obj) = security_schemes.as_object() {
+                                for (scheme_name, scheme) in schemes_obj {
+                                    if let Some(scheme_obj) = scheme.as_object() {
+                                        if let Some(type_value) = scheme_obj.get("type") {
+                                            if let Some(type_str) = type_value.as_str() {
+                                                if type_str == "oauth2" && !scheme_obj.contains_key("flows") {
+                                                    issues.push(ValidationIssue::error(
+                                                        self.id(),
+                                                        &format!("#/components/securitySchemes/{}", scheme_name),
+                                                        "For 'type: oauth2', the 'flows' field is REQUIRED"
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    impl Rule for SecurityOpenIdUrlRequired {
+        fn id(&self) -> &'static str { "OAS30.SEC.OPENID_URL_REQUIRED" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(components) = obj.get("components") {
+                    if let Some(comp_obj) = components.as_object() {
+                        if let Some(security_schemes) = comp_obj.get("securitySchemes") {
+                            if let Some(schemes_obj) = security_schemes.as_object() {
+                                for (scheme_name, scheme) in schemes_obj {
+                                    if let Some(scheme_obj) = scheme.as_object() {
+                                        if let Some(type_value) = scheme_obj.get("type") {
+                                            if let Some(type_str) = type_value.as_str() {
+                                                if type_str == "openIdConnect" && !scheme_obj.contains_key("openIdConnectUrl") {
+                                                    issues.push(ValidationIssue::error(
+                                                        self.id(),
+                                                        &format!("#/components/securitySchemes/{}", scheme_name),
+                                                        "For 'type: openIdConnect', the 'openIdConnectUrl' field is REQUIRED"
+                                                    ));
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    // Reference rules
+    pub struct RefMissingRefField;
+    pub struct RefLocalNotFound;
+    pub struct RefCycleDetected;
+    pub struct RefSiblingNotAllowed;
+    pub struct RefRemoteBlocked;
+
+    impl Rule for RefMissingRefField {
+        fn id(&self) -> &'static str { "OAS30.REF.MISSING_REF_FIELD" }
+        fn validate(&self, _doc: &Value) -> Vec<ValidationIssue> {
+            // OAS 3.0 Reference Objects must contain $ref
+            // This is validated by the schema
+            vec![]
+        }
+    }
+
+    impl Rule for RefLocalNotFound {
+        fn id(&self) -> &'static str { "OAS30.REF.LOCAL_NOT_FOUND" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            fn check_refs(value: &Value, doc: &Value, issues: &mut Vec<ValidationIssue>, pointer: &str) {
+                if let Some(obj) = value.as_object() {
+                    if let Some(ref_val) = obj.get("$ref") {
+                        if let Some(ref_str) = ref_val.as_str() {
+                            if ref_str.starts_with("#/") {
+                                if !resolve_json_pointer(doc, &ref_str[1..]) {
+                                    issues.push(ValidationIssue::error(
+                                        "OAS30.REF.LOCAL_NOT_FOUND",
+                                        pointer,
+                                        &format!("Local $ref '{}' does not resolve to an existing node", ref_str)
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                    for (key, val) in obj {
+                        let new_pointer = if pointer == "#" {
+                            format!("#/{}", escape_json_pointer(key))
+                        } else {
+                            format!("{}/{}", pointer, escape_json_pointer(key))
+                        };
+                        check_refs(val, doc, issues, &new_pointer);
+                    }
+                } else if let Some(arr) = value.as_array() {
+                    for (idx, val) in arr.iter().enumerate() {
+                        let new_pointer = format!("{}/{}", pointer, idx);
+                        check_refs(val, doc, issues, &new_pointer);
+                    }
+                }
+            }
+            check_refs(doc, doc, &mut issues, "#");
+            issues
+        }
+    }
+
+    impl Rule for RefCycleDetected {
+        fn id(&self) -> &'static str { "OAS30.REF.CYCLE_DETECTED" }
+        fn validate(&self, _doc: &Value) -> Vec<ValidationIssue> {
+            // Cycle detection is complex; for now return empty
+            // This will be implemented with proper $ref resolution
+            vec![]
+        }
+    }
+
+    impl Rule for RefSiblingNotAllowed {
+        fn id(&self) -> &'static str { "OAS30.REF.SIBLING_NOT_ALLOWED" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            fn check_refs(value: &Value, issues: &mut Vec<ValidationIssue>, pointer: &str) {
+                if let Some(obj) = value.as_object() {
+                    if obj.contains_key("$ref") {
+                        let siblings: Vec<_> = obj.keys().filter(|k| *k != "$ref").map(|s| s.as_str()).collect::<Vec<_>>();
+                        if !siblings.is_empty() {
+                            issues.push(ValidationIssue::error(
+                                "OAS30.REF.SIBLING_NOT_ALLOWED",
+                                pointer,
+                                &format!("Reference Object MUST NOT contain sibling fields besides $ref. Found: {}", siblings.join(", "))
+                            ));
+                        }
+                    }
+                    for (key, val) in obj {
+                        let new_pointer = if pointer == "#" {
+                            format!("#/{}", escape_json_pointer(key))
+                        } else {
+                            format!("{}/{}", pointer, escape_json_pointer(key))
+                        };
+                        check_refs(val, issues, &new_pointer);
+                    }
+                } else if let Some(arr) = value.as_array() {
+                    for (idx, val) in arr.iter().enumerate() {
+                        let new_pointer = format!("{}/{}", pointer, idx);
+                        check_refs(val, issues, &new_pointer);
+                    }
+                }
+            }
+            check_refs(doc, &mut issues, "#");
+            issues
+        }
+    }
+
+    impl Rule for RefRemoteBlocked {
+        fn id(&self) -> &'static str { "OAS30.REF.REMOTE_BLOCKED" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            fn check_refs(value: &Value, issues: &mut Vec<ValidationIssue>, pointer: &str) {
+                if let Some(obj) = value.as_object() {
+                    if let Some(ref_val) = obj.get("$ref") {
+                        if let Some(ref_str) = ref_val.as_str() {
+                            if ref_str.starts_with("http://") || ref_str.starts_with("https://") {
+                                issues.push(ValidationIssue::error(
+                                    "OAS30.REF.REMOTE_BLOCKED",
+                                    pointer,
+                                    &format!("Remote $ref URLs are blocked by default (tool security policy: offline-by-default, SSRF prevention). Use --allow-remote-ref to enable. Found: {}", ref_str)
+                                ));
+                            }
+                        }
+                    }
+                    for (key, val) in obj {
+                        let new_pointer = if pointer == "#" {
+                            format!("#/{}", escape_json_pointer(key))
+                        } else {
+                            format!("{}/{}", pointer, escape_json_pointer(key))
+                        };
+                        check_refs(val, issues, &new_pointer);
+                    }
+                } else if let Some(arr) = value.as_array() {
+                    for (idx, val) in arr.iter().enumerate() {
+                        let new_pointer = format!("{}/{}", pointer, idx);
+                        check_refs(val, issues, &new_pointer);
+                    }
+                }
+            }
+            check_refs(doc, &mut issues, "#");
+            issues
+        }
+    }
+
+    // Tag rules
+    pub struct TagMissingName;
+
+    impl Rule for TagMissingName {
+        fn id(&self) -> &'static str { "OAS30.TAG.MISSING_NAME" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(tags) = obj.get("tags") {
+                    if let Some(tags_arr) = tags.as_array() {
+                        for (idx, tag) in tags_arr.iter().enumerate() {
+                            if let Some(tag_obj) = tag.as_object() {
+                                if !tag_obj.contains_key("name") {
+                                    issues.push(ValidationIssue::error(
+                                        self.id(),
+                                        &format!("#/tags/{}", idx),
+                                        "Tag Object MUST contain a name field"
+                                    ));
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    // Link rules
+    pub struct LinkMissingOperationRef;
+
+    impl Rule for LinkMissingOperationRef {
+        fn id(&self) -> &'static str { "OAS30.LINK.MISSING_OPERATION_REF" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            fn check_links(value: &Value, issues: &mut Vec<ValidationIssue>, pointer: &str) {
+                if let Some(obj) = value.as_object() {
+                    if obj.contains_key("operationRef") || obj.contains_key("operationId") {
+                        let has_ref = obj.contains_key("operationRef");
+                        let has_id = obj.contains_key("operationId");
+                        if !has_ref && !has_id {
+                            issues.push(ValidationIssue::error(
+                                "OAS30.LINK.MISSING_OPERATION_REF",
+                                pointer,
+                                "Link Object MUST contain either operationRef or operationId"
+                            ));
+                        }
+                    }
+                    for (key, val) in obj {
+                        let new_pointer = if pointer == "#" {
+                            format!("#/{}", escape_json_pointer(key))
+                        } else {
+                            format!("{}/{}", pointer, escape_json_pointer(key))
+                        };
+                        check_links(val, issues, &new_pointer);
+                    }
+                } else if let Some(arr) = value.as_array() {
+                    for (idx, val) in arr.iter().enumerate() {
+                        let new_pointer = format!("{}/{}", pointer, idx);
+                        check_links(val, issues, &new_pointer);
+                    }
+                }
+            }
+            check_links(doc, &mut issues, "#");
+            issues
+        }
+    }
+
+    // Callback rules
+    pub struct CallbackMissingRef;
+
+    impl Rule for CallbackMissingRef {
+        fn id(&self) -> &'static str { "OAS30.CALLBACK.MISSING_REF" }
+        fn validate(&self, _doc: &Value) -> Vec<ValidationIssue> {
+            // Callback validation is complex; for now return empty
+            vec![]
+        }
+    }
+
+    // Helper functions
+    fn is_http_method(method: &str) -> bool {
+        matches!(method, "get" | "put" | "post" | "delete" | "options" | "head" | "patch" | "trace")
+    }
+
+    fn escape_json_pointer(s: &str) -> String {
+        s.replace('~', "~0").replace('/', "~1")
+    }
+
+    fn get_type_name(value: &Value) -> &'static str {
+        match value {
+            Value::Null => "null",
+            Value::Bool(_) => "boolean",
+            Value::Number(_) => "number",
+            Value::String(_) => "string",
+            Value::Array(_) => "array",
+            Value::Object(_) => "object",
+        }
+    }
+
+    fn resolve_json_pointer(doc: &Value, pointer: &str) -> bool {
+        if pointer == "" || pointer == "#" {
+            return true;
+        }
+        let mut current = doc;
+        let parts: Vec<&str> = pointer[1..].split('/').collect();
+        for part in parts {
+            let unescaped = part.replace("~1", "/").replace("~0", "~");
+            if let Some(obj) = current.as_object() {
+                if let Some(next) = obj.get(&unescaped) {
+                    current = next;
+                } else {
+                    return false;
+                }
+            } else if let Some(arr) = current.as_array() {
+                if let Ok(idx) = unescaped.parse::<usize>() {
+                    if idx < arr.len() {
+                        current = &arr[idx];
+                    } else {
+                        return false;
+                    }
+                } else {
+                    return false;
+                }
+            } else {
+                return false;
+            }
+        }
+        true
     }
 }

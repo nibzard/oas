@@ -441,6 +441,48 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 - Commit: 514945fbbdcb187a46982c65b405445fdb8d4bca
 - Phase 2 prerequisite satisfied: multi-version OAS support foundation ready for OAS 3.0 expansion
 
+**MILESTONE 2026-01-06: OAS 3.0 Rule Catalog Created - Phase 2 Expansion**
+- Created comprehensive OAS 3.0 rule catalog (oas-torture-suite/rules/oas30.rules.yaml)
+- 50+ rules covering all major OAS 3.0 validation areas:
+  * Structure: openapi field, info, paths, required fields
+  * Operations: responses, operationId, request body validation
+  * Parameters: name, in, required constraints
+  * Components: schemas, parameters, responses, security schemes
+  * References: $ref validation, cycle detection
+  * Security schemes: apiKey, http, oauth2, openIdConnect
+- All rules follow OAS30 prefix naming convention (OAS30.{AREA}.{RULE_NAME})
+- Version-specific differences documented:
+  * OAS 3.0 uses swagger: "2.0" vs OAS 3.1 openapi: "3.1.0"
+  * JSON Schema Draft 05 vs Draft 2020-12
+  * Different required field constraints
+- Updated oas30-missing-info test case to use OAS30.STRUCT.MISSING_INFO rule ID
+- All 102 Torture Suite tests pass (including 2 OAS 3.0 tests)
+- Commit: 0fabcd4
+
+**MILESTONE 2026-01-06: OAS 3.0 Rule Implementations Complete**
+- Implemented all OAS 3.0 rules in oas-verify with OAS30.* prefixed rule IDs
+- Created separate oas30 module with 40+ rule implementations
+- Rule categories implemented:
+  * Structure: OAS30.STRUCT.MISSING_OPENAPI, MISSING_INFO, MISSING_PATHS, INVALID_TYPE
+  * Info: OAS30.INFO.MISSING_TITLE, MISSING_VERSION
+  * Operations: OAS30.OPERATION.RESPONSES_REQUIRED, DUPLICATE_OPERATION_ID, DUPLICATE_PARAMETERS, REQUEST_BODY_WITH_GET_METHOD
+  * Parameters: OAS30.PARAMETER.MISSING_NAME, MISSING_IN, INVALID_IN_VALUE, PATH_REQUIRED_MUST_BE_TRUE
+  * Response: OAS30.RESPONSE.MISSING_DESCRIPTION
+  * RequestBody: OAS30.REQUESTBODY.CONTENT_REQUIRED
+  * MediaType: OAS30.MEDIA_TYPE.CONTENT_INVALID_TYPE, INVALID_SCHEMA_TYPE
+  * Components: OAS30.COMPONENTS.INVALID_KEY_FORMAT, INVALID_TYPE
+  * Security: OAS30.SEC.MISSING_TYPE, INVALID_TYPE, APIKEY_*, HTTP_*, OAUTH_*, OPENID_*
+  * References: OAS30.REF.MISSING_REF_FIELD, LOCAL_NOT_FOUND, CYCLE_DETECTED, SIBLING_NOT_ALLOWED, REMOTE_BLOCKED
+  * Tags: OAS30.TAG.MISSING_NAME
+  * Links: OAS30.LINK.MISSING_OPERATION_REF
+  * Callbacks: OAS30.CALLBACK.MISSING_REF
+- Updated RuleRegistry::new_oas30() to register OAS30 rules
+- All 249 unit tests passing
+- Torture Suite: 102/103 tests passing (1 failure is CASE_TEMPLATE, not a real test)
+- OAS 3.0 test cases passing: oas30-missing-info, valid-minimal-oas30
+- CLI supports -o 3.0 flag for OAS 3.0 validation
+- Next steps: Add comprehensive OAS 3.0 test coverage
+
 "Work without overlap" summary (who does what)
 	•	E1: Everything harness-related + suite infra checks + optional baseline adapters
 	•	E2: Structure/operation rule extraction + rule entries + matching PASS/FAIL cases
