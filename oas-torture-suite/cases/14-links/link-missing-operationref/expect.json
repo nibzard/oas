@@ -1,5 +1,10 @@
 {
-  "outcome": "PASS",
-  "errors": [],
-  "note": "TODO: OAS31.LINK.MISSING_OPERATION_REF rule is disabled due to implementation bug. Test expects FAIL but currently passes."
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.LINK.MISSING_OPERATION_REF",
+      "level": "ERROR",
+      "json_pointer": "#/paths/~1users~1{userId}/get/responses/200/links/GetUserById"
+    }
+  ]
 }

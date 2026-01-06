@@ -133,8 +133,7 @@ impl RuleRegistry {
         self.register(Box::new(tag_rules::MissingName));
 
         // Link object rules
-        // TODO: Fix link rule - currently has false positives
-        // self.register(Box::new(link_rules::MissingOperationRef));
+        self.register(Box::new(link_rules::MissingOperationRef));
 
         // Callback object rules
         self.register(Box::new(callback_rules::MissingRef));
@@ -1610,17 +1609,26 @@ mod link_rules {
                         let is_link_object = segments.len() >= 3 && segments[segments.len() - 2] == "links";
 
                         if is_link_object {
-                            let has_operation_ref = obj.contains_key("operationRef") || obj.contains_key("operationId");
-                            if !has_operation_ref {
+                            // Link Object must be either:
+                            // 1. A Reference Object (contains $ref)
+                            // 2. A regular Link Object (contains operationRef or operationId)
+                            let is_ref_obj = obj.contains_key("$ref");
+                            let is_regular_link = obj.contains_key("operationRef") || obj.contains_key("operationId");
+
+                            if !is_ref_obj && !is_regular_link {
                                 issues.push(ValidationIssue::error(
                                     "OAS31.LINK.MISSING_OPERATION_REF",
                                     pointer,
-                                    "Link object must contain either 'operationRef' or 'operationId'"
+                                    "Link object must contain either 'operationRef', 'operationId', or '$ref'"
                                 ));
                             }
+
+                            // Don't recurse into Link Objects to avoid false positives on nested objects
+                            // (e.g., server, parameters, requestBody inside a Link Object)
+                            return;
                         }
 
-                        // Recurse into all values
+                        // Recurse into all non-link-object values
                         for (key, val) in obj {
                             let new_pointer = if pointer == "#" {
                                 format!("#/{}", escape_json_pointer(key))
