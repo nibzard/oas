@@ -2,7 +2,7 @@
   "outcome": "FAIL",
   "errors": [
     {
-      "rule_id": "OAS31.STRUCT.MISSING_INFO",
+      "rule_id": "OAS30.STRUCT.MISSING_INFO",
       "json_pointer": "#",
       "level": "ERROR"
     }
