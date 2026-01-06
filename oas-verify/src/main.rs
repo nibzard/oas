@@ -71,6 +71,15 @@ enum Commands {
         /// Output path for attestation (.sigstore file)
         #[arg(long)]
         output: Option<String>,
+        /// Require valid attestation signature (fail if missing or invalid)
+        #[arg(long)]
+        require_signature: bool,
+        /// Path to attestation file (.sigstore) for verification
+        #[arg(long)]
+        attestation: Option<String>,
+        /// Path to trusted public key (PEM format) for signature verification
+        #[arg(long)]
+        trusted_key: Option<String>,
     },
     /// Output canonical JSON (RFC 8785)
     Canon {
@@ -146,7 +155,7 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output } => {
+        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output, require_signature, attestation, trusted_key } => {
             let path = Path::new(&path);
 
             // Helper function to output error result in suite-json format
@@ -397,6 +406,115 @@ fn main() {
                         std::process::exit(2);
                     }
                 }
+            }
+
+            // Handle signature verification if required
+            if require_signature {
+                // Determine attestation path
+                let attestation_path = if let Some(att_path) = attestation {
+                    PathBuf::from(att_path)
+                } else {
+                    // Default to document name with .sigstore extension
+                    let mut sig_path = path.to_path_buf();
+                    sig_path.set_extension("sigstore");
+                    sig_path
+                };
+
+                // Check if attestation file exists
+                if !attestation_path.exists() {
+                    eprintln!("✗ Signature requirement failed: attestation file not found at {}", attestation_path.display());
+                    eprintln!("  Use --attestation to specify the path, or ensure a .sigstore file exists");
+                    std::process::exit(1);
+                }
+
+                // Load attestation
+                let envelope = match attestation::load_attestation(&attestation_path) {
+                    Ok(e) => e,
+                    Err(e) => {
+                        eprintln!("✗ Signature requirement failed: error loading attestation: {}", e);
+                        std::process::exit(1);
+                    }
+                };
+
+                // Determine which key(s) to use for verification
+                let verifying_keys = if let Some(key_path) = trusted_key {
+                    // Load specific key
+                    let expanded = attestation::expand_tilde(&key_path);
+                    let path = PathBuf::from(expanded);
+                    match attestation::load_public_key(&path) {
+                        Ok(k) => vec![k],
+                        Err(e) => {
+                            eprintln!("✗ Signature requirement failed: error loading trusted key from {}: {}", key_path, e);
+                            std::process::exit(1);
+                        }
+                    }
+                } else {
+                    // Try trusted keys directory
+                    let trusted_dir_expanded = attestation::expand_tilde(DEFAULT_TRUSTED_KEY_DIR);
+                    let trusted_dir = PathBuf::from(trusted_dir_expanded);
+                    match attestation::find_trusted_keys(&trusted_dir) {
+                        Ok(keys) => {
+                            if keys.is_empty() {
+                                eprintln!("✗ Signature requirement failed: no trusted keys found in {}", trusted_dir.display());
+                                eprintln!("  Use --trusted-key to specify a public key, or place keys in {}", DEFAULT_TRUSTED_KEY_DIR);
+                                std::process::exit(1);
+                            }
+                            keys
+                        }
+                        Err(e) => {
+                            eprintln!("✗ Signature requirement failed: error reading trusted keys directory: {}", e);
+                            std::process::exit(1);
+                        }
+                    }
+                };
+
+                // Try to verify with each key
+                let mut verified_payload = None;
+                for verifying_key in &verifying_keys {
+                    match attestation::verify_attestation(&envelope, verifying_key) {
+                        Ok(payload) => {
+                            verified_payload = Some(payload);
+                            break;
+                        }
+                        Err(_) => {
+                            // Try next key
+                            continue;
+                        }
+                    }
+                }
+
+                let payload = match verified_payload {
+                    Some(p) => p,
+                    None => {
+                        eprintln!("✗ Signature requirement failed: invalid signature");
+                        eprintln!("  Tried {} key(s)", verifying_keys.len());
+                        std::process::exit(1);
+                    }
+                };
+
+                // Verify the attestation matches the current document
+                // Generate fingerprint for current document
+                let current_fingerprint = match oas_verify::fingerprint::fingerprint_output_from_path(path) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        eprintln!("✗ Signature requirement failed: error generating fingerprint: {}", e);
+                        std::process::exit(1);
+                    }
+                };
+
+                // Compare fingerprints
+                if payload.fingerprint.sha256 != current_fingerprint.document.sha256 {
+                    eprintln!("✗ Signature requirement failed: document fingerprint mismatch");
+                    eprintln!("  Attested:    {}", &payload.fingerprint.sha256[..16]);
+                    eprintln!("  Current:     {}", &current_fingerprint.document.sha256[..16]);
+                    eprintln!("  The document has changed since it was attested");
+                    std::process::exit(1);
+                }
+
+                // Signature verified successfully
+                eprintln!("✓ Valid signature from attestation: {}", attestation_path.display());
+                eprintln!("  Tool: {} v{}", payload.tool, payload.tool_version);
+                eprintln!("  Outcome: {}", payload.validation_report.outcome);
             }
 
             // Exit with appropriate error code
