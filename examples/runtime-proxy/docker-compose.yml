@@ -1,0 +1,78 @@
+version: '3.8'
+
+services:
+  # OpenAPI validation proxy
+  oas-verify-proxy:
+    image: oas-verify:latest
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    container_name: oas-verify-proxy
+    ports:
+      - "8080:8080"
+    environment:
+      - OAS_VERIFY_SPEC=/spec/openapi.yaml
+      - OAS_VERIFY_LISTEN=0.0.0.0:8080
+      - OAS_VERIFY_UPSTREAM=http://mock-api:3000
+      - OAS_VERIFY_LOG_LEVEL=info
+      - OAS_VERIFY_ENFORCE=false
+    volumes:
+      - ./spec:/spec:ro
+      - ./reports:/reports
+    command: ["proxy", "--spec", "/spec/openapi.yaml", "--listen", "0.0.0.0:8080", "--upstream", "http://mock-api:3000"]
+    depends_on:
+      - mock-api
+    networks:
+      - oas-network
+
+  # Mock API server for testing
+  mock-api:
+    image: mockserver/mockserver:latest
+    container_name: mock-api
+    ports:
+      - "3000:1080"
+    environment:
+      - MOCKSERVER_PROPERTY_FILE=/config/mockserver.properties
+    volumes:
+      - ./mock-api/config:/config:ro
+    networks:
+      - oas-network
+
+  # Traffic generator (for load testing)
+  traffic-generator:
+    image: oas-verify:latest
+    container_name: traffic-generator
+    environment:
+      - TARGET_URL=http://oas-verify-proxy:8080
+      - SPEC_PATH=/spec/openapi.yaml
+    volumes:
+      - ./spec:/spec:ro
+      - ./scripts:/scripts:ro
+    command: ["sh", "/scripts/generate-traffic.sh"]
+    depends_on:
+      - oas-verify-proxy
+    networks:
+      - oas-network
+    profiles:
+      - load-test
+
+  # Report viewer (optional)
+  report-viewer:
+    image: nginx:alpine
+    container_name: report-viewer
+    ports:
+      - "8081:80"
+    volumes:
+      - ./reports:/usr/share/nginx/html:ro
+    networks:
+      - oas-network
+    profiles:
+      - reports
+
+networks:
+  oas-network:
+    driver: bridge
+
+volumes:
+  spec:
+  reports:

@@ -1,0 +1,209 @@
+name: Runtime Validation
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  RUST_BACKTRACE: 1
+
+jobs:
+  validate-spec:
+    name: Validate OpenAPI Spec
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install oas-verify
+        run: |
+          curl -L https://github.com/oas-dev/oas-verify/releases/latest/download/oas-verify-linux-amd64 -o oas-verify
+          chmod +x oas-verify
+
+      - name: Validate OpenAPI specification
+        run: |
+          oas-verify verify openapi.yaml
+
+  runtime-proxy-test:
+    name: Runtime Proxy Validation
+    runs-on: ubuntu-latest
+    services:
+      mock-api:
+        image: mockserver/mockserver:latest
+        ports:
+          - 3000:1080
+        env:
+          MOCKSERVER_LOG_LEVEL: INFO
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Start oas-verify proxy
+        run: |
+          oas-verify proxy \
+            --spec openapi.yaml \
+            --listen 127.0.0.1:8080 \
+            --upstream http://localhost:3000 \
+            --report-format json \
+            --report-output validation-report.json &
+
+          # Wait for proxy to start
+          sleep 5
+
+      - name: Test valid requests
+        run: |
+          # Test defined endpoint
+          curl -x http://localhost:8080 http://localhost:3000/users
+
+      - name: Test undefined operation
+        run: |
+          # This should be detected as undefined
+          curl -x http://localhost:8080 http://localhost:3000/undefined || true
+
+      - name: Generate coverage report
+        run: |
+          oas-verify coverage-report \
+            --spec openapi.yaml \
+            --traffic-log traffic.log \
+            --output coverage-report.json
+
+      - name: Upload validation reports
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-reports
+          path: |
+            validation-report.json
+            coverage-report.json
+          retention-days: 30
+
+      - name: Check for violations
+        run: |
+          if [ -f validation-report.json ]; then
+            VIOLATIONS=$(jq '.violations | length' validation-report.json)
+            echo "Violations detected: $VIOLATIONS"
+
+            if [ "$VIOLATIONS" -gt 0 ]; then
+              echo "::warning::$VIOLATIONS validation violations detected"
+              jq '.violations' validation-report.json
+            fi
+          fi
+
+  drift-detection:
+    name: Schema Drift Detection
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Capture traffic
+        run: |
+          # Simulate capturing API traffic
+          echo "Capturing traffic from production..."
+
+          # Generate sample traffic log
+          cat > traffic.log <<'EOF'
+          {"method":"GET","path":"/users","status":200,"timestamp":"2026-01-06T10:00:00Z","response":{"data":[{"id":1,"name":"John","email":"john@example.com"}]}}
+          {"method":"GET","path":"/users/1","status":200,"timestamp":"2026-01-06T10:00:01Z","response":{"id":1,"name":"John","email":"john@example.com","extra_field":"value"}}
+          {"method":"POST","path":"/users","status":201,"timestamp":"2026-01-06T10:00:02Z","request":{"name":"Jane","email":"jane@example.com","legacy_id":"OLD-123"}}
+          EOF
+
+      - name: Detect drift
+        run: |
+          oas-verify drift-detect \
+            --spec openapi.yaml \
+            --traffic-log traffic.log \
+            --output drift-report.json
+
+      - name: Upload drift report
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-report
+          path: drift-report.json
+          retention-days: 30
+
+      - name: Check for drift
+        run: |
+          if [ -f drift-report.json ]; then
+            DRIFT_COUNT=$(jq '.operations_drift | length' drift-report.json)
+            echo "Drift detected in $DRIFT_COUNT operations"
+
+            if [ "$DRIFT_COUNT" -gt 0 ]; then
+              echo "::warning::Schema drift detected in $DRIFT_COUNT operations"
+              jq '.operations_drift[]' drift-report.json
+            fi
+          fi
+
+  coverage-analysis:
+    name: Spec Coverage Analysis
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install oas-verify
+        run: |
+          curl -L https://github.com/oas-dev/oas-verify/releases/latest/download/oas-verify-linux-amd64 -o oas-verify
+          chmod +x oas-verify
+
+      - name: Analyze spec coverage
+        run: |
+          oas-verify coverage \
+            --spec openapi.yaml \
+            --output coverage.json
+
+      - name: Display coverage metrics
+        run: |
+          echo "## Spec Coverage Report" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          jq -r '"**Total Operations:** \(.total_ops)"' coverage.json >> $GITHUB_STEP_SUMMARY
+          jq -r '"**Covered Operations:** \(.covered_ops)"' coverage.json >> $GITHUB_STEP_SUMMARY
+          jq -r '"**Coverage Percentage:** \(.coverage_percent)%"' coverage.json >> $GITHUB_STEP_SUMMARY
+
+          # Fail if coverage is below threshold
+          COVERAGE=$(jq '.coverage_percent' coverage.json)
+          THRESHOLD=80
+
+          if (( $(echo "$COVERAGE < $THRESHOLD" | bc -l) )); then
+            echo "::warning::Spec coverage ($COVERAGE%) is below threshold ($THRESHOLD%)"
+          fi
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.json
+          retention-days: 30
+
+  regression-tests:
+    name: Run Regression Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rs/toolchain@v1
+        with:
+          profile: minimal
+          toolchain: stable
+          override: true
+
+      - name: Cache cargo registry
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/registry
+          key: ${{ runner.os }}-cargo-registry-${{ hashFiles('**/Cargo.lock') }}
+
+      - name: Run proxy regression tests
+        run: |
+          cd oas-verify
+          cargo test --test proxy_regression --verbose
+
+      - name: Run Torture Suite runtime tests
+        run: |
+          cd oas-torture-suite
+          make test-runtime

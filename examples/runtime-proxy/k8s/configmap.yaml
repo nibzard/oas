@@ -1,0 +1,83 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: openapi-spec
+  namespace: default
+data:
+  openapi.yaml: |
+    openapi: 3.1.0
+    info:
+      title: Sample API for Runtime Validation Testing
+      version: 1.0.0
+    servers:
+      - url: http://api-service:3000
+        description: API server
+    paths:
+      /users:
+        get:
+          operationId: getUsers
+          summary: List all users
+          tags:
+            - users
+          parameters:
+            - name: limit
+              in: query
+              schema:
+                type: integer
+                minimum: 1
+                maximum: 100
+          responses:
+            '200':
+              description: Successful response
+              content:
+                application/json:
+                  schema:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        name:
+                          type: string
+                        email:
+                          type: string
+        post:
+          operationId: createUser
+          summary: Create a new user
+          requestBody:
+            required: true
+            content:
+              application/json:
+                schema:
+                  type: object
+                  required:
+                    - name
+                    - email
+                  properties:
+                    name:
+                      type: string
+                    email:
+                      type: string
+                    legacy_id:
+                      type: string
+                      deprecated: true
+          responses:
+            '201':
+              description: User created
+            '400':
+              description: Invalid request
+      /users/{userId}:
+        get:
+          operationId: getUserById
+          parameters:
+            - name: userId
+              in: path
+              required: true
+              schema:
+                type: integer
+          responses:
+            '200':
+              description: Successful response
+            '404':
+              description: User not found

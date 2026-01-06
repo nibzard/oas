@@ -1,0 +1,120 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: oas-verify-proxy
+  namespace: default
+  labels:
+    app: oas-verify-proxy
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: oas-verify-proxy
+  template:
+    metadata:
+      labels:
+        app: oas-verify-proxy
+    spec:
+      containers:
+      - name: oas-verify-proxy
+        image: oas-verify:latest
+        imagePullPolicy: IfNotPresent
+        args:
+          - "proxy"
+          - "--spec"
+          - "/spec/openapi.yaml"
+          - "--listen"
+          - "0.0.0.0:8080"
+          - "--upstream"
+          - "http://api-service:3000"
+        ports:
+          - name: http
+            containerPort: 8080
+            protocol: TCP
+        env:
+          - name: OAS_VERIFY_SPEC
+            value: "/spec/openapi.yaml"
+          - name: OAS_VERIFY_LISTEN
+            value: "0.0.0.0:8080"
+          - name: OAS_VERIFY_UPSTREAM
+            value: "http://api-service:3000"
+          - name: OAS_VERIFY_LOG_LEVEL
+            value: "info"
+          - name: OAS_VERIFY_ENFORCE
+            value: "false"
+          - name: RUST_LOG
+            value: "info,oas_verify=debug"
+        volumeMounts:
+          - name: spec
+            mountPath: /spec
+            readOnly: true
+          - name: reports
+            mountPath: /reports
+        livenessProbe:
+          httpGet:
+            path: /__health__
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 30
+        readinessProbe:
+          httpGet:
+            path: /__health__
+            port: http
+          initialDelaySeconds: 5
+          periodSeconds: 10
+        resources:
+          requests:
+            cpu: 100m
+            memory: 128Mi
+          limits:
+            cpu: 500m
+            memory: 512Mi
+      volumes:
+      - name: spec
+        configMap:
+          name: openapi-spec
+      - name: reports
+        emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: oas-verify-proxy
+  namespace: default
+  labels:
+    app: oas-verify-proxy
+spec:
+  type: ClusterIP
+  ports:
+    - port: 80
+      targetPort: http
+      protocol: TCP
+      name: http
+  selector:
+    app: oas-verify-proxy
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: oas-verify-proxy-hpa
+  namespace: default
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: oas-verify-proxy
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
