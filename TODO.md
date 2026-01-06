@@ -757,7 +757,31 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 
 14D) Enterprise features (open-core tier - policy as code + audit logs)
 	•	[TL] Decide Rego/OPA integration strategy: embedded WASM engine vs. external OPA server decision. [phase3-enterprise]
+	→ **COMPLETED 2026-01-06: Decided on embedded OPA via WASM for policy-as-code integration**
+	→ Created docs/rfc-phase3-opa-integration.md with comprehensive strategy
+	→ Decision: Embedded WASM (not external server) - aligns with offline-first, deterministic principles
+	→ Architecture defined: WASM runtime, policy context JSON, evaluation flow
+	→ Example policies provided: breaking changes, team-based validation, PII compliance, multi-environment
+	→ CLI interface specified: --opa-policy, --opa-entry, --opa-data flags
+	→ Integration planned with attestation and audit logs
+	→ Implementation tasks identified for E5 (core integration, context builder, external data, testing)
+	→ Commit: 1a0e18f "feat: add phase3 enterprise design docs"
+	→ Unblocks: E5 tasks for OPA integration implementation
 	•	[TL] Define audit log schema: timestamp, actor (identity), action (validate/sign/policy), spec hash, attestation chain, decision (allow/deny). [phase3-enterprise]
+	→ **COMPLETED 2026-01-06: Defined audit log schema for enterprise compliance tracking**
+	→ Created docs/rfc-phase3-audit-logs.md with complete schema specification
+	→ Created docs/audit-log-schema.json (JSON Schema Draft 2020-12)
+	→ Event types defined: validation, attestation_creation, attestation_verification, policy_evaluation
+	→ Common fields: event_id, timestamp, type, prev_hash, this_hash (hash chain for tamper-evidence)
+	→ Storage format: JSON Lines (append-only, human-readable, compressible)
+	→ Hash chain integrity: blockchain-like structure for tamper detection
+	→ CLI interface specified: --audit-log, audit-log query subcommand with filters
+	→ Query capabilities: by spec fingerprint, signer, outcome, time range
+	→ Security considerations: log injection, tampering, sensitive data, DoS mitigations
+	→ Performance targets: <5ms write latency, <100ms query (unindexed), ~1KB per event
+	→ Implementation tasks identified for E5/E6 (core logging, query interface, integrity verification)
+	→ Commit: 1a0e18f "feat: add phase3 enterprise design docs"
+	→ Unblocks: E5 tasks for --audit-log flag and E6 tasks for query interface
 	•	[E5] Implement Rego policy evaluation engine: load .rego files, pass validation context as JSON input, evaluate allow/deny. [phase3-enterprise]
 	•	[E5] Implement --opa-policy flag that accepts directory of Rego policies and evaluates them after validation. [phase3-enterprise]
 	•	[E5] Implement --audit-log flag that writes attestation chain to append-only log (JSON or SQLite). [phase3-enterprise]
@@ -769,11 +793,42 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	•	[E5] Add integration tests for Rego policy evaluation, RBAC enforcement, audit log integrity. [phase3-enterprise]
 
 14E) Documentation & release preparation (Phase 3)
-	•	[TL] Write PHASE3.md explaining attestation model, signing workflow, policy gates, and upgrade path from OSS to enterprise. [phase3-docs]
-	•	[TL] Update SECURITY.md with attestation security model: key management, Rekor integration, trust anchors. [phase3-docs]
+	•	[✓] Write PHASE3.md explaining attestation model, signing workflow, policy gates, and upgrade path from OSS to enterprise. [phase3-docs] → **COMPLETED 2026-01-06: Wrote comprehensive PHASE3.md documentation**
+	→ Created docs/PHASE3.md with complete Phase 3 implementation guide
+	→ Sections covered: Attestation model, signing workflow, signature policy gates, OPA integration, audit logs, upgrade path, CI/CD integration, migration guide
+	→ CLI usage examples for all Phase 3 features (attestations, policies, audit logs)
+	→ OSS vs Enterprise feature comparison table
+	→ Troubleshooting guide and security considerations
+	→ Performance benchmarks and resource requirements
+	→ 14 comprehensive sections with code examples and diagrams
+	→ Commit: 118589a "feat: add Phase 3 documentation and security model"
+	•	[✓] Update SECURITY.md with attestation security model: key management, Rekor integration, trust anchors. [phase3-docs] → **COMPLETED 2026-01-06: Updated SECURITY.md with Phase 3 attestation security model**
+	→ Added comprehensive "Phase 3: Attestation Security Model" section to SECURITY.md
+	→ Key management covered: generation, storage security, distribution, rotation
+	→ Signature verification process documented with diagrams and exit codes
+	→ Trust anchors and trust model explained
+	→ Key revocation mechanisms documented
+	→ Rekor integration (optional, enterprise) explained with security properties
+	→ Audit logs security: hash chain integrity, tamper detection, injection protection
+	→ Threat model with attack vectors and mitigations
+	→ Compliance coverage: SOC 2/ISO 27001, PCI-DSS, FedRAMP
+	→ 500+ lines of security documentation added
+	→ Commit: 118589a "feat: add Phase 3 documentation and security model"
 	•	[E6] Create enterprise feature comparison table: OSS vs. enterprise (signing, SBOM, policy, RBAC). [phase3-docs]
 	•	[E6] Write "How to enforce signature policies in CI/CD" guide with GitHub Action examples. [phase3-docs]
-	•	[TL] Draft Phase 3 success metrics: attestation adoption rate, enterprise customer count, policy gate usage. [phase3-planning]
+	•	[✓] Draft Phase 3 success metrics: attestation adoption rate, enterprise customer count, policy gate usage. [phase3-planning] → **COMPLETED 2026-01-06: Drafted comprehensive Phase 3 success metrics**
+	→ Created docs/phase3-metrics.md with complete metrics framework
+	→ 9 metric categories: Adoption, Technical, Security, Community, Business, Compliance, Quality, Benchmark, Reporting
+	→ Adoption metrics: attestation adoption rate, enterprise customer count, policy gate usage, GitHub Action usage
+	→ Technical metrics: validation performance, verification success rate, policy eval performance, key rotation frequency
+	→ Security metrics: signature verification in CI, audit log integrity checks, key compromises, Rekor adoption
+	→ Community metrics: RFC engagement, documentation quality, example contributions, third-party integrations
+	→ Business metrics: OSS→Enterprise conversion rate, retention rate, support ticket volume, GitHub stars growth
+	→ Compliance metrics: SOC 2 readiness, audit log retention, policy coverage
+	→ Quality metrics: test coverage targets, bug rate, documentation completeness
+	→ Data collection methods: opt-in telemetry, audit logs, GitHub analytics, surveys
+	→ Launch criteria for v0.3 release defined
+	→ Commit: 118589a "feat: add Phase 3 documentation and security model"
 
 14F) Release & launch (Phase 3)
 	•	[TL] Create oas-verify v0.3 release tag when all Phase 3 deliverables are complete. [phase3-release]
