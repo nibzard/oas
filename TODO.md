@@ -1330,8 +1330,13 @@ Parse Arazzo workflow descriptions into internal validation model.
 	→ Detailed runtime expressions and validation requirements
 	→ Provided implementation recommendations and suggested OAS31.WORKFLOW.* rule catalog
 	→ Commit: 8f2df74 "docs: add Phase 5 tasks and Arazzo research (task 16A.1)"
-•	[E1] Design Arazzo AST model: workflow, step, dependency, parameter mapping, auth scope. [phase5-design]
+•	[E1] ~~Design Arazzo AST model: workflow, step, dependency, parameter mapping, auth scope.~~ [phase5-design] ✅ [COMPLETED 2026-01-06]
 	→ Acceptance: ADR documenting internal representation, mapping from Arazzo YAML/JSON to Rust structs
+	→ Created docs/ADR-002-arazzo-ast-model.md with complete AST design
+	→ Defined all core structs (ArazzoDocument, Workflow, Step, Dependency, Parameter, AuthScope)
+	→ Specified YAML/JSON to Rust mapping with serde annotations
+	→ Documented validation layer and trait-based architecture
+	→ Commit: ab7f1c9 "docs: add ADR-002 for Arazzo AST model design"
 •	[E2] Create oas-verify/src/arazzo/ crate with serde models for Arazzo 1.0 spec. [phase5-arazzo-core]
 	→ Acceptance: New crate with Workflow, Step, Dependency, Parameter, Auth objects, YAML/JSON parsing
 •	[E2] Implement Arazzo 1.0 parser: load workflow descriptions, validate against schema. [phase5-arazzo-core]

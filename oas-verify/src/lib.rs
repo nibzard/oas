@@ -18,6 +18,7 @@ pub mod sbom;
 pub mod audit;
 pub mod rbac;
 pub mod proxy;
+pub mod arazzo;
 
 /// Re-exports of common types
 pub use rules::{ValidationIssue, RuleRegistry};
@@ -42,6 +43,15 @@ pub use policy::opa::{
     EnvironmentInfo, UserInfo, DiffInfo,
 };
 pub use rbac::{RbacEngine, Role, Permission, RoleConfig, UserEntry, RbacError};
+pub use arazzo::{
+    ArazzoDescription, Info, SourceDescription, Workflow, Step,
+    OperationTarget, Parameter, ParameterLocation, RequestBody, Replacement,
+    Criterion, CriterionType, SuccessAction, FailureAction, Outputs, Components,
+    RuntimeExpression, RuntimeExpressionPart, ExpressionParseError,
+    parse_expression, validate_expression, contains_expression,
+    NormalizedArazzo, ArazzoVersion, DependencyGraph, WorkflowNode, DependencyEdge,
+    NormalizationError, DependencyError,
+};
 
 /// oas-verify version
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

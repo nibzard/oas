@@ -1,0 +1,15 @@
+//! Arazzo 1.0.1 workflow description AST models
+//!
+//! This module provides serde-based Rust structures for parsing and representing
+//! Arazzo workflow descriptions. Arazzo is the OpenAPI Initiative's specification
+//! for describing API workflows as sequences of calls with dependencies.
+//!
+//! See: https://spec.openapis.org/arazzo/latest.html
+
+mod types;
+mod expression;
+mod normalized;
+
+pub use types::*;
+pub use expression::*;
+pub use normalized::*;
