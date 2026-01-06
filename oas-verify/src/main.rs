@@ -111,12 +111,37 @@ fn main() {
         Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level } => {
             let path = Path::new(&path);
 
+            // Helper function to output error result in suite-json format
+            let output_error_result = |rule_id: &str, message: &str| {
+                if format == "suite-json" {
+                    let result = SuiteResult {
+                        passed: false,
+                        errors: vec![SuiteError {
+                            rule_id: rule_id.to_string(),
+                            level: "ERROR".to_string(),
+                            json_pointer: "/".to_string(),
+                            message: message.to_string(),
+                        }],
+                    };
+                    match serde_json::to_string(&result) {
+                        Ok(json) => println!("{}", json),
+                        Err(e) => {
+                            eprintln!("Error serializing output: {}", e);
+                            std::process::exit(2);
+                        }
+                    }
+                } else {
+                    eprintln!("{}", message);
+                }
+                std::process::exit(1);
+            };
+
             // Load the document
             let doc = match load_file(path) {
                 Ok(doc) => doc,
                 Err(e) => {
-                    eprintln!("Error loading OpenAPI document: {}", e);
-                    std::process::exit(2); // Configuration error: file not found or invalid
+                    output_error_result("PARSE.ERROR", &format!("Error loading OpenAPI document: {}", e));
+                    return;
                 }
             };
 
@@ -128,17 +153,17 @@ fn main() {
                     Err(e) => {
                         let msg = match e {
                             ParseVersionError::MissingOpenApiField => {
-                                "OAS version detection failed: root 'openapi' field is missing. Specify --oas-version or add the openapi field.".to_string()
+                                "root 'openapi' field is missing. Specify --oas-version or add the openapi field.".to_string()
                             }
                             ParseVersionError::InvalidFieldType => {
-                                "OAS version detection failed: root 'openapi' field must be a string.".to_string()
+                                "root 'openapi' field must be a string.".to_string()
                             }
                             ParseVersionError::UnknownVersion(v) => {
-                                format!("OAS version detection failed: unsupported version '{}'. Supported versions are 3.0, 3.1, 3.2.", v)
+                                format!("unsupported version '{}'. Supported versions are 3.0, 3.1, 3.2.", v)
                             }
                         };
-                        eprintln!("{}", msg);
-                        std::process::exit(2); // Configuration error
+                        output_error_result("OAS31.STRUCT.MISSING_OPENAPI", &msg);
+                        return;
                     }
                 }
             } else {
@@ -146,8 +171,8 @@ fn main() {
                 match OasVersion::from_str(&oas_version) {
                     Ok(v) => v,
                     Err(_) => {
-                        eprintln!("Invalid --oas-version '{}'. Supported versions are 3.0, 3.1, 3.2, or 'auto'.", oas_version);
-                        std::process::exit(2); // Configuration error
+                        output_error_result("CLI.INVALID_VERSION", &format!("Invalid --oas-version '{}'. Supported versions are 3.0, 3.1, 3.2, or 'auto'.", oas_version));
+                        return;
                     }
                 }
             };
@@ -164,8 +189,8 @@ fn main() {
                 match Policy::from_file(policy_path) {
                     Ok(p) => p,
                     Err(e) => {
-                        eprintln!("Error loading policy file: {}", e);
-                        std::process::exit(2);
+                        output_error_result("POLICY.INVALID", &format!("Error loading policy file: {}", e));
+                        return;
                     }
                 }
             } else {
@@ -185,8 +210,8 @@ fn main() {
                     "warn" => MinSeverity::Warn,
                     "info" => MinSeverity::Info,
                     _ => {
-                        eprintln!("Invalid --severity-level '{}'. Use 'error', 'warn', or 'info'.", level_str);
-                        std::process::exit(2);
+                        output_error_result("CLI.INVALID_SEVERITY", &format!("Invalid --severity-level '{}'. Use 'error', 'warn', or 'info'.", level_str));
+                        return;
                     }
                 };
                 policy = policy.min_severity(level);
