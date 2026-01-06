@@ -1108,9 +1108,9 @@ Ensure runtime validation is itself validated and documented.
 			- traffic_generator.rs: Traffic generation engine with configurable load patterns, rates, scenarios
 			- scenarios.rs: Test scenario definitions (valid requests, schema violations, auth failures, etc.)
 			- Comprehensive README with architecture diagrams, usage examples, and test workflows
-	•	[E2] ~~Add Torture Suite test cases for runtime validation (50+ cases).~~ ✅ [phase4-tests]
+	•	[E2] ~~Add Torture Suite test cases for runtime validation (50+ cases).~~ ✅ [phase4-tests] [COMPLETED 2026-01-06]
 		→ Acceptance: cases/20-runtime/ with PASS/FAIL cases for operation matching, schema validation, drift detection
-		→ Implementation (commit 69d6fb2):
+		→ Implementation (commits 69d6fb2, d88449a):
 			- 51 test cases in cases/20-runtime/
 			- 9 undefined operation tests (OAS31.RUNTIME.UNDEFINED_OPERATION)
 			- 10 schema drift tests (OAS31.RUNTIME.SCHEMA_DRIFT)
@@ -1118,6 +1118,8 @@ Ensure runtime validation is itself validated and documented.
 			- 5 status code mismatch tests (OAS31.RUNTIME.STATUS_CODE_MISMATCH)
 			- 23+ edge case tests (large payloads, concurrent requests, circular refs, polymorphism)
 			- Each case includes openapi.yaml, expect.json, tags.json, rationale.md
+			- Coverage across 5 categories: undefined operation, schema drift, deprecated usage, status mismatch, edge cases
+			- Integrates with runtime validation harness from task 15F.1
 	•	[E2] Create regression tests for proxy: correct forwarding, no data loss, concurrency safety. [phase4-tests]
 		→ Acceptance: Unit tests in oas-verify/src/proxy/tests/ covering load, concurrent requests, large payloads
 	•	[E6] Write PHASE4.md documentation: architecture, deployment, configuration, drift remediation. [phase4-docs]
