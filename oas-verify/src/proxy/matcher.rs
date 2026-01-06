@@ -55,18 +55,18 @@ pub struct OperationMatcher {
 
 /// A parsed path template from the OpenAPI spec
 #[derive(Debug, Clone)]
-struct PathTemplate {
+pub struct PathTemplate {
     /// Original path template string (e.g., "/users/{id}")
-    template: String,
+    pub template: String,
     /// Segments of the path (e.g., ["users", "{id}"])
-    segments: Vec<PathSegment>,
+    pub segments: Vec<PathSegment>,
     /// Available HTTP methods on this path
-    methods: HashMap<String, Value>,
+    pub methods: HashMap<String, Value>,
 }
 
 /// A segment in a path template
 #[derive(Debug, Clone, PartialEq)]
-enum PathSegment {
+pub enum PathSegment {
     /// Literal segment (e.g., "users")
     Literal(String),
     /// Parameter segment (e.g., "{id}")

@@ -15,7 +15,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
-use crate::proxy::{BufferedBody, ProxyConfig, RequestValidator, ViolationsReporter, TrafficProfiler};
+use crate::proxy::{BufferedBody, ProxyConfig, RequestValidator, ViolationsReporter, TrafficProfiler, CoverageReport};
 use serde_json::json;
 use std::collections::HashMap;
 
@@ -77,6 +77,26 @@ impl ProxyServer {
     /// Get a reference to the traffic profiler
     pub fn profiler(&self) -> &Arc<TrafficProfiler> {
         &self.profiler
+    }
+
+    /// Generate a coverage report comparing defined operations vs traffic
+    pub fn coverage_report(&self) -> Result<CoverageReport, String> {
+        let validator = self.validator.as_ref()
+            .ok_or_else(|| "No validator configured".to_string())?;
+
+        let analyzer = validator.coverage_analyzer();
+        let traffic_profile = self.profiler.generate_profile();
+        Ok(analyzer.analyze(&traffic_profile))
+    }
+
+    /// Generate coverage report as JSON
+    pub fn coverage_report_json(&self) -> Result<String, String> {
+        let validator = self.validator.as_ref()
+            .ok_or_else(|| "No validator configured".to_string())?;
+
+        let analyzer = validator.coverage_analyzer();
+        let traffic_profile = self.profiler.generate_profile();
+        analyzer.to_json(&traffic_profile).map_err(|e| e.to_string())
     }
 
     /// Start the proxy server

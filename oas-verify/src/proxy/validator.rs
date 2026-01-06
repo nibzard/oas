@@ -11,7 +11,7 @@
 //! - Response header validation
 //! - Response body schema validation
 
-use crate::proxy::{MatchError, MatchResult, OperationMatcher};
+use crate::proxy::{MatchError, MatchResult, OperationMatcher, CoverageAnalyzer};
 use hyper::body::Incoming;
 use hyper::{HeaderMap, Request, Response, StatusCode};
 use hyper::body::Bytes;
@@ -158,6 +158,16 @@ impl RequestValidator {
         Ok(Self {
             matcher: OperationMatcher::new(spec)?,
         })
+    }
+
+    /// Get a reference to the operation matcher
+    pub fn matcher(&self) -> &OperationMatcher {
+        &self.matcher
+    }
+
+    /// Create a coverage analyzer from this validator's spec
+    pub fn coverage_analyzer(&self) -> CoverageAnalyzer {
+        CoverageAnalyzer::new(self.matcher.path_templates())
     }
 
     /// Validate an incoming HTTP request
