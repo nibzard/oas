@@ -5,9 +5,11 @@
 
 mod event;
 mod writer;
+mod query;
 
 pub use event::*;
 pub use writer::*;
+pub use query::*;
 
 use sha2::{Digest, Sha256};
 use std::path::PathBuf;

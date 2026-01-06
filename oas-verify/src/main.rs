@@ -10,7 +10,7 @@ use oas_verify::{
     rules::{RuleRegistry, Severity},
     attestation::{self, AttestationPayload, SigningKeyPair, DEFAULT_KEY_PATH, DEFAULT_TRUSTED_KEY_DIR},
     sbom::{Sbom, SbomFormat},
-    audit::{AuditWriter, AuditEvent, SpecInfo, ValidationInfo, PolicyInfo, FingerprintInfo},
+    audit::{AuditWriter, AuditEvent, SpecInfo, ValidationInfo, PolicyInfo, FingerprintInfo, AuditQuery, OutputFormat, format_result, default_audit_log_path},
 };
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
@@ -157,6 +157,24 @@ enum Commands {
         /// OAS version (default: auto-detect)
         #[arg(short = 'v', long, default_value = "auto")]
         oas_version: String,
+    },
+    /// Query audit logs
+    AuditLog {
+        /// Query string (e.g., "spec-hash:<hash>" or "signer:<email>" or "type:validation cmd:verify")
+        #[arg(long)]
+        query: Option<String>,
+        /// Path to audit log file (default: ~/.oas-verify/audit.log)
+        #[arg(long)]
+        log: Option<String>,
+        /// Output format (text, json, jsonl)
+        #[arg(short, long, default_value = "text")]
+        format: String,
+        /// Maximum number of results
+        #[arg(short, long)]
+        limit: Option<usize>,
+        /// Reverse order (newest first)
+        #[arg(long)]
+        reverse: bool,
     },
 }
 
@@ -1325,6 +1343,66 @@ fn main() {
             } else {
                 println!("{}", sbom_json);
             }
+        }
+        Commands::AuditLog { query, log, format, limit, reverse } => {
+            // Determine log path
+            let log_path = if let Some(log) = log {
+                PathBuf::from(log)
+            } else {
+                default_audit_log_path()
+            };
+
+            // Check if log exists
+            if !log_path.exists() {
+                eprintln!("No audit log found at {}", log_path.display());
+                eprintln!("Enable audit logging with --audit-log when running other commands.");
+                std::process::exit(1);
+            }
+
+            // Parse output format
+            let output_format = match OutputFormat::from_str(&format) {
+                Ok(f) => f,
+                Err(e) => {
+                    eprintln!("Error: {}", e);
+                    std::process::exit(1);
+                }
+            };
+
+            // Build query
+            let mut audit_query = if let Some(query_str) = query {
+                match AuditQuery::parse_from_string(&query_str) {
+                    Ok(q) => q,
+                    Err(e) => {
+                        eprintln!("Error parsing query: {}", e);
+                        eprintln!("Valid query keys: type, cmd, spec, spec-hash, signer, outcome, after, before, limit");
+                        eprintln!("Example: --query 'type:validation cmd:verify'");
+                        std::process::exit(1);
+                    }
+                }
+            } else {
+                AuditQuery::new()
+            };
+
+            // Apply CLI overrides
+            if let Some(limit) = limit {
+                audit_query = audit_query.with_limit(limit);
+            }
+            if reverse {
+                audit_query = audit_query.with_reverse(true);
+            }
+
+            // Execute query
+            let result = match audit_query.execute(&log_path) {
+                Ok(r) => r,
+                Err(e) => {
+                    eprintln!("Error querying audit log: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Output results
+            let output = format_result(&result, &output_format);
+            println!("{}", output);
         }
     }
 }
