@@ -1100,7 +1100,7 @@ Advanced reporting, dashboards, and remediation for enterprise customers.
 
 Ensure runtime validation is itself validated and documented.
 
-	•	[E1] Create runtime validation test harness: mock HTTP server, proxy client, traffic generator. [phase4-test-infra]
+	•	[E1] ~~Create runtime validation test harness: mock HTTP server, proxy client, traffic generator.~~ ✅ [phase4-test-infra]
 		→ Acceptance: harness/rt-validate/ with mock server that serves valid/invalid traffic per test scenarios
 	•	[E2] Add Torture Suite test cases for runtime validation (50+ cases). [phase4-tests]
 		→ Acceptance: cases/20-runtime/ with PASS/FAIL cases for operation matching, schema validation, drift detection
