@@ -814,7 +814,16 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	→ Compliance coverage: SOC 2/ISO 27001, PCI-DSS, FedRAMP
 	→ 500+ lines of security documentation added
 	→ Commit: 118589a "feat: add Phase 3 documentation and security model"
-	•	[E6] Create enterprise feature comparison table: OSS vs. enterprise (signing, SBOM, policy, RBAC). [phase3-docs]
+	→ **COMPLETED 2026-01-06: Created enterprise feature comparison table**
+→ Created docs/enterprise-feature-comparison.md with detailed OSS vs. Enterprise comparison
+→ Feature matrix covering 10+ categories: Validation, Policy Gates, Attestations, SBOM, OPA policies, Audit Logs, RBAC, Rekor, Compliance, Support
+→ Deep dives for each enterprise feature with code examples
+→ Pricing tiers (Team/Business/Enterprise) with indicative pricing
+→ Migration path: OSS → Enterprise with 8-week gradual rollout plan
+→ FAQ section covering common questions about licensing, cancellation, on-prem, non-profits
+→ Pre-launch checklist for enterprise go-live
+→ 400+ lines of comparison documentation
+→ Commit: eb5fe5e "feat: add enterprise feature comparison document"
 	•	[E6] Write "How to enforce signature policies in CI/CD" guide with GitHub Action examples. [phase3-docs]
 	•	[✓] Draft Phase 3 success metrics: attestation adoption rate, enterprise customer count, policy gate usage. [phase3-planning] → **COMPLETED 2026-01-06: Drafted comprehensive Phase 3 success metrics**
 	→ Created docs/phase3-metrics.md with complete metrics framework
