@@ -27,7 +27,75 @@ For AI agents, **tool reliability is a first-order constraint for agent reliabil
 
 **Most standards-compliant OpenAPI validator**, backed by a public Torture Suite (objective, reproducible, versioned).
 
-Secondary leaderboards: fastest validator; parses the most real-world specs.
+### Hero Claim #2: Standards-Compliance Backed by Torture Suite
+
+We provide objective proof of standards compliance through a public, versioned Torture Suite. Anyone can reproduce our results.
+
+#### How to Verify Our Claim
+
+```bash
+# Clone the suite
+git clone https://github.com/your-org/oas-torture-suite
+cd oas-torture-suite
+
+# Run the harness against oas-verify
+cargo run --bin harness -- run --adapter oas-verify
+
+# Check the results
+cat reports/summary.json  # Pass rate, test counts
+cat reports/failures.json  # Detailed failures with diffs
+```
+
+#### What the Suite Tests
+
+Each test case includes:
+- **openapi.yaml** — Minimal spec that tests one rule
+- **expect.json** — Expected validation outcome (PASS/FAIL/ERROR)
+- **rationale.md** — Link to spec section (MUST/SHALL requirement)
+- **tags.json** — Category, rule ID, metadata
+
+#### Example: Missing `info` Field
+
+**Test case:** `cases/01-structure/missing-root-info/`
+
+**openapi.yaml:**
+```yaml
+openapi: 3.1.0
+paths: {}
+```
+
+**expect.json:**
+```json
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "code": "OAS31.STRUCT.MISSING_INFO",
+      "message": "Required root field 'info' is missing",
+      "location": "#"
+    }
+  ]
+}
+```
+
+**rationale.md:**
+> OAS 3.1 §4.8.1: "The root object MUST contain 'info' field"
+
+**Result:** Validator detects missing `info` → PASS
+
+#### Public Receipts
+
+- **Suite version:** `oas-torture-suite/suite.yaml`
+- **Harness source:** `oas-torture-suite/harness/`
+- **Nightly results:** `reports/nightly/summary.json`
+- **Rule catalog:** `oas-torture-suite/rules/oas31.rules.yaml`
+
+Anyone can fork, modify tests, and compare. No black-box "trust us."
+
+#### Secondary Leaderboards
+
+- **Fastest validator:** Benchmark via `reports/nightly/perf.json`
+- **Most real-world specs:** Corpus validation via `reports/nightly/corpus.json`
 
 ## Key Design Principles
 
@@ -100,6 +168,50 @@ We define compliance by:
 
 The Rule Catalog is extracted from the OpenAPI Specification text with stable IDs (e.g., `OAS31.STRUCT.MISSING_INFO`).
 
+### Normative Rules vs. Informational Schema Checks
+
+We distinguish between two sources of truth:
+
+#### Normative Spec Text (Authoritative)
+
+The OpenAPI Specification prose is the **source of truth**. When the spec says:
+
+> OAS 3.1 §4.8.1: "The root object MUST contain a field named 'openapi'"
+
+That's a **normative requirement**. Our validator enforces this via rule `OAS31.STRUCT.MISSING_OPENAPI`.
+
+**How we extract rules:**
+1. Read spec section-by-section
+2. Extract MUST/SHALL/SHOULD requirements
+3. Assign stable rule ID (e.g., `OAS31.OPERATION.RESPONSES_REQUIRED`)
+4. Write PASS/FAIL test cases with spec citations
+5. Implement rule in validator
+
+#### JSON Schema (Informational)
+
+OpenAPI provides JSON Schemas for validation, but these are **informational**. They may:
+- Validate syntax (e.g., "paths must be an object")
+- Miss semantic requirements (e.g., "operationId must be unique")
+- Conflict with the prose spec
+
+**Example:** The JSON Schema says `paths` is required, but doesn't validate that `paths` must be an object. Our rule engine enforces both.
+
+**Our approach:**
+- Run JSON Schema validation as a **baseline check** (fast, catches basic errors)
+- Run normative rule engine as **authoritative** (complete, spec-text-driven)
+- Report both, but rule engine errors are definitive
+
+#### Why This Matters
+
+Many validators rely solely on JSON Schema validation. This creates gaps:
+
+| Validator Type | Checks JSON Schema | Checks Spec Text | Example Gap |
+|----------------|-------------------|------------------|-------------|
+| Schema-only | ✓ | ✗ | Misses `operationId` uniqueness |
+| Hybrid | ✓ | ✓ | Catches both syntax and semantics |
+
+**oas-verify** is hybrid: Schema validation for speed + normative rules for correctness.
+
 ## Nightly Benchmarks
 
 Three automated nightly workflows track validator health:
@@ -159,6 +271,8 @@ All nightly runs are committed to `reports/nightly/`, providing historical track
 - [SPEC.md](SPEC.md) — Detailed project specification
 - [RFC.md](RFC.md) — Normative requirements and design decisions
 - [TODO.md](TODO.md) — Execution plan with atomic tasks
+- [ROADMAP.md](ROADMAP.md) — Project phases from v0.1 to agent integration
+- [WHY_AGENTS_CARE.md](WHY_AGENTS_CARE.md) — Tool reliability for AI agent workflows
 - [RULE_ID_FORMAT.md](RULE_ID_FORMAT.md) — Rule ID format specification (OAS31.AREA.NAME)
 - [SECURITY.md](SECURITY.md) — Security policy and model
 - [OAS_VERSION_TARGET.md](OAS_VERSION_TARGET.md) — OAS version support policy (v0.1 = OAS 3.1 only)
