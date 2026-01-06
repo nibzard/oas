@@ -284,6 +284,11 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	•	[E5] ~~Implement rule: components subsections must be objects (if active).~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.COMPONENTS.INVALID_KEY_FORMAT rule in src/rules/mod.rs. Validates that Components object keys match regex ^[a-zA-Z0-9\\.\\-_]+$ per OAS 3.1 spec.]
 	•	[E5] ~~Implement security scheme required fields rules for each scheme type (if active).~~ [rule-engine] [COMPLETED 2026-01-05: Implemented security scheme rules: OAS31.SEC.APIKEY_MISSING_NAME, OAS31.SEC.APIKEY_MISSING_IN, OAS31.SEC.HTTP_SCHEME_REQUIRED, OAS31.SEC.OAUTH_FLOWS_REQUIRED, OAS31.SEC.OPENID_URL_REQUIRED. All in src/rules/mod.rs with unit tests.]
 	•	[E5] ~~Implement tool rule: schema dialect mismatch detection (if active).~~ [rule-engine] [COMPLETED 2026-01-05: Implemented OAS31.SCHEMA.DIALECT_MISMATCH rule in oas-verify/src/rules/mod.rs. Added schema_rules module with DialectMismatch struct, supports drafts 2020-12/7/6/4, detects when schema declares older dialect but uses keywords from later drafts (dependentSchemas, prefixItems, etc.), registered in RuleRegistry, added 4 unit tests.]
+	•	[E5] ~~Implement rule: security scheme type required field.~~ [rule-engine] [COMPLETED 2026-01-06 (b985de3): Implemented OAS31.SEC.MISSING_TYPE rule in oas-verify/src/rules/mod.rs. Added MissingType struct to security_rules module, detects Security Scheme objects missing required 'type' field, registered in RuleRegistry::new_oas31(), added 2 unit tests (test_sec_missing_type, test_sec_valid_type).]
+	•	[E5] ~~Implement rule: security scheme type enumeration validation.~~ [rule-engine] [COMPLETED 2026-01-06 (b985de3): Implemented OAS31.SEC.INVALID_TYPE rule in oas-verify/src/rules/mod.rs. Added InvalidType struct to security_rules module, validates type field is one of: apiKey, http, mutualTLS, oauth2, openIdConnect per OAS 3.1 spec, registered in RuleRegistry::new_oas31(), added 3 unit tests (test_sec_invalid_type_unknown, test_sec_invalid_type_empty, test_sec_invalid_type_valid).]
+	•	[E5] ~~Implement rule: tag name required field.~~ [rule-engine] [COMPLETED 2026-01-06 (b985de3): Implemented OAS31.TAG.MISSING_NAME rule in oas-verify/src/rules/mod.rs. Added MissingName struct to tag_rules module, detects Tag objects missing required 'name' field, registered in RuleRegistry::new_oas31(), added 2 unit tests (test_tag_missing_name, test_tag_valid_name).]
+	•	[E5] ~~Implement rule: callback ref validation.~~ [rule-engine] [COMPLETED 2026-01-06 (b985de3): Implemented OAS31.CALLBACK.MISSING_REF rule in oas-verify/src/rules/mod.rs. Added MissingRef struct to callback_rules module, validates that Callback Object path items that are Reference Objects contain required '$ref' field, registered in RuleRegistry::new_oas31(), added 3 unit tests (test_callback_missing_ref, test_callback_valid_ref, test_callback_non_ref_path_item).]
+	•	[E5] ~~Implement rule: link operation ref validation.~~ [rule-engine] [COMPLETED 2026-01-06 (fc0a278): Implemented OAS31.LINK.MISSING_OPERATION_REF rule in oas-verify/src/rules/mod.rs. Added MissingOperationRef struct to link_rules module, validates that Link objects with operationRef use correct format (#/paths/{path}/{method}), registered in RuleRegistry::new_oas31(), added 4 unit tests. Fixed false positive bug: rule now correctly validates only Link objects that are Reference Objects (have $ref field), not inline Link objects with operationId. All 104 tests passing.]
 
 7C) Report formats
 	•	[E5] ~~Implement report JSON emission matching report.schema.json.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented full report JSON output in src/report/mod.rs with ReportIssue, ValidationReport structs. Output matches report.schema.json with all required fields (code, message, location, severity, pointer). CLI --output flag writes to file. Unit tests verify serialization and schema compliance.]
@@ -297,10 +302,26 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 		- ~~test_ref_cycle_detected - OAS31.REF.CYCLE_DETECTED not detecting $ref cycles~~ [FIXED]
 		All tests in Section 7B now pass. Rule implementations working correctly.
 
+	•	[COMPLETED 2026-01-06 (b985de3): Rule implementation batch - 4 new rules, 100/100 tests passing]
+		- Implemented OAS31.SEC.MISSING_TYPE - Security Scheme type required field validation
+		- Implemented OAS31.SEC.INVALID_TYPE - Security Scheme type enumeration (apiKey/http/mutualTLS/oauth2/openIdConnect)
+		- Implemented OAS31.TAG.MISSING_NAME - Tag name required field validation
+		- Implemented OAS31.CALLBACK.MISSING_REF - Callback ref validation
+		- Updated expect.json files for all test cases with new rule error codes
+		- Updated rule catalog tests_fail counts for all new rules
+		- All Torture Suite tests pass (100/100)
+
+	•	[FIXED 2026-01-06 (fc0a278): OAS31.LINK.MISSING_OPERATION_REF implementation bug]
+		- Previously had false positive bug (incorrectly flagged valid Link objects)
+		- Bug: Rule was validating ALL Link objects instead of only Link Reference Objects
+		- Fix: Rule now checks if Link object has $ref field before validating operationRef format
+		- Inline Link objects with operationId are no longer incorrectly flagged
+		- Rule now registered in RuleRegistry and all tests passing (104/104)
+
 
 
 8) Suite integration in oas-verify (E4 + E5, minimal overlap by file ownership)
-	•	[E4] ~~Implement suite command that runs the Torture Suite harness via library call or subprocess (choose one and document).~~ [suite-harness, validator-core] [COMPLETED 2026-01-06: Implemented suite command that invokes harness library.]
+	•	[E4] ~~Implement suite command that runs the Torture Suite harness via library call or subprocess (choose one and document).~~ [suite-harness, validator-core] [COMPLETED 2026-01-06 (fe47563a): Implemented suite command using **subprocess approach**. oas-verify calls harness binary and passes own path via --validator flag. Uses std::env::current_exe() to detect binary path. Passes 100/100 tests. Cleaned up redundant ad-hoc test scripts.]
 	•	[E5] ~~Implement an adapter output mode --format suite-json that emits exactly the normalized format the harness expects.~~ [rule-engine, suite-harness] [COMPLETED 2026-01-06]
 	•	[E4] Add determinism test that running suite twice produces identical summary.json and failures.json. [suite-harness, validator-core] [COMPLETED 2026-01-06]
 	•	[E5] Add exit code conventions: 0 when no ERRORs; nonzero when ERRORs exist; separate code for config failures. [rule-engine] [COMPLETED 2026-01-06]
