@@ -371,11 +371,12 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	- Cannot push release tags to remote repository
 	- Team lead must add git remote: `git remote add origin <repository-url>`
 	- All development work complete (103 test cases, all rules, CI/CD, docs)
-	- Local tags exist: oas-verify-v0.1, oas-torture-suite-v0.1
-	- Ready to release once remote configured
+	- Suite frozen: suite.yaml updated with frozen=true, release_date, status=released, and release metadata
+	- Test suite verified: 100/100 passing (3 skipped non-runnable schema tests)
+	- Ready to create release tag once remote configured
 
 	•	[TL] Create oas-torture-suite v0.1 release tag when rule catalog and ≥100 cases exist.
-	•	[TL] Freeze oas-torture-suite v0.1 by pinning suite version in suite.yaml.
+	•	[TL] Freeze oas-torture-suite v0.1 by pinning suite version in suite.yaml. [COMPLETED 2026-01-06: Added frozen=true, release_date="2026-01-06", status="released" fields to suite.yaml. Added release metadata section with test_cases=103, rules=58, categories=10, oas_version="3.1". Verified harness runs successfully: 100/100 tests passing (3 skipped non-runnable). Suite v0.1 is now frozen and ready for release tagging.]
 	•	[TL] Create oas-verify v0.1 release tag when it passes 100% of suite v0.1 for OAS 3.1. [COMPLETED 2026-01-06: Fixed all expect.json schema format issues (rule_id, level, json_pointer fields). Implemented OAS31.MEDIA_TYPE.CONTENT_INVALID_TYPE rule. Enhanced OAS31.REF.LOCAL_NOT_FOUND to detect nested refs in components/schemas. Test suite now shows 99/99 passing (100% pass rate for runnable tests). Changes committed in commit 574ce75.]
 	•	[TL] ~~Publish release notes for oas-verify listing supported OAS version and known limitations.~~ [COMPLETED 2026-01-06: Created oas-verify/RELEASE_NOTES.md with comprehensive v0.1 release notes including overview, supported OAS version (3.1), known limitations (JSON Schema validation, $ref resolution), installation, usage examples, test suite results (99/99 passing), architecture overview, and future roadmap.]
 	•	[TL] ~~Publish release notes for oas-torture-suite listing categories, rule count, and reproduction commands.~~ [COMPLETED 2026-01-06: Created oas-torture-suite/RELEASE_NOTES.md with comprehensive v0.1 release notes including overview (101 test cases across 12 categories), rule catalog breakdown, reproduction commands (using harness run-test.sh and verify-suite.sh), test case structure, contribution guidelines, and future roadmap.]

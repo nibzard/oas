@@ -1,6 +1,9 @@
 name: oas-torture-suite
 version: 0.1.0
 description: Public conformance test battery for OpenAPI documents
+frozen: true
+release_date: "2026-01-06"
+status: "released"
 
 supported_oas_versions:
   - "3.1"
@@ -14,3 +17,12 @@ rule_catalog:
   - rules/oas31.rules.yaml
 
 harness_version: 0.1.0
+
+# Release metadata for v0.1
+release:
+  version: "0.1.0"
+  test_cases: 103
+  rules: 58
+  categories: 10
+  oas_version: "3.1"
+  status: "frozen"
