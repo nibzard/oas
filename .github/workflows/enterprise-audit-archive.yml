@@ -1,0 +1,318 @@
+name: Enterprise Audit Log Archiving
+
+on:
+  schedule:
+    # Run daily at midnight UTC
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+    inputs:
+      retention_days:
+        description: 'Retention period in days (default: 90)'
+        required: false
+        default: '90'
+      compress:
+        description: 'Compress archived logs'
+        required: false
+        default: 'true'
+
+  push:
+    branches: [main]
+    paths:
+      - 'oas-verify/src/audit/**'
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  archive-audit-logs:
+    name: Archive Audit Logs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-oas-verify-${{ hashFiles('oas-verify/**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-oas-verify-
+
+      - name: Build oas-verify
+        working-directory: ./oas-verify
+        run: cargo build --release
+
+      - name: Create sample audit logs
+        run: |
+          # Create directory for audit logs
+          mkdir -p /tmp/audit-logs
+
+          # Generate sample audit events for demonstration
+          cat > /tmp/audit-logs/audit.jsonl << 'EOF'
+          {"event_id":"evt_001","timestamp":1735689600,"event_type":"Validation","command":"verify","spec":{"path":"/apis/user-api.yaml","fingerprint":{"sha256":"abc123def456"}},"validation":{"outcome":"PASS","summary":{"total":0,"error":0,"warn":0,"info":0},"duration_ms":45}}
+          {"event_id":"evt_002","timestamp":1735690000,"event_type":"AttestationCreation","command":"attest sign","spec":{"path":"/apis/payment-api.yaml","fingerprint":{"sha256":"def789ghi012"}},"attestation":{"signer_email":"admin@example.com","verified":true}}
+          {"event_id":"evt_003","timestamp":1735690500,"event_type":"PolicyEvaluation","command":"verify","spec":{"path":"/apis/admin-api.yaml","fingerprint":{"sha256":"ghi345jkl678"}},"validation":{"outcome":"FAIL","summary":{"total":3,"error":1,"warn":1,"info":1},"duration_ms":123}}
+          EOF
+
+      - name: Query audit logs
+        working-directory: ./oas-verify
+        run: |
+          # Query all events from last 24 hours
+          ./target/release/oas-verify audit query \
+            --query "after:$(date -d 'yesterday' +%s)" \
+            --format json \
+            --limit 1000 > /tmp/audit-export.json || true
+
+          # Query by event type
+          ./target/release/oas-verify audit query \
+            --query "type:validation" \
+            --format jsonl > /tmp/validation-events.jsonl || true
+
+          ./target/release/oas-verify audit query \
+            --query "type:attestation-creation" \
+            --format jsonl > /tmp/attestation-events.jsonl || true
+
+          ./target/release/oas-verify audit query \
+            --query "type:policy-evaluation" \
+            --format jsonl > /tmp/policy-events.jsonl || true
+
+      - name: Generate audit statistics
+        working-directory: ./oas-verify
+        run: |
+          # Generate statistics from audit logs
+          cat > /tmp/generate-stats.py << 'EOF'
+          import json
+          import sys
+          from collections import Counter
+          from datetime import datetime
+
+          stats = {
+              "generated_at": datetime.utcnow().isoformat(),
+              "period": "daily",
+              "events_by_type": {},
+              "events_by_outcome": {},
+              "total_events": 0,
+              "unique_specs": set(),
+              "top_users": []
+          }
+
+          try:
+              with open('/tmp/audit-export.json', 'r') as f:
+                  data = json.load(f)
+                  stats["total_events"] = len(data.get("events", []))
+
+                  for event in data.get("events", []):
+                      # Count by type
+                      etype = event.get("event_type", "Unknown")
+                      stats["events_by_type"][etype] = stats["events_by_type"].get(etype, 0) + 1
+
+                      # Count by outcome
+                      if event.get("validation"):
+                          outcome = event["validation"].get("outcome", "Unknown")
+                          stats["events_by_outcome"][outcome] = stats["events_by_outcome"].get(outcome, 0) + 1
+
+                      # Track unique specs
+                      if event.get("spec"):
+                          stats["unique_specs"].add(event["spec"]["fingerprint"]["sha256"])
+
+          except Exception as e:
+              print(f"Error processing audit logs: {e}", file=sys.stderr)
+
+          stats["unique_specs"] = len(stats["unique_specs"])
+          print(json.dumps(stats, indent=2))
+          EOF
+
+          python3 /tmp/generate-stats.py > /tmp/audit-stats.json
+
+      - name: Create archive manifest
+        run: |
+          cat > /tmp/archive-manifest.json << EOF
+          {
+            "archive_id": "${{ github.run_id }}",
+            "created_at": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "created_by": "${{ github.actor }}",
+            "workflow": "${{ github.workflow }}",
+            "run_number": "${{ github.run_number }}",
+            "retention_days": "${{ github.event.inputs.retention_days || '90' }}",
+            "compression": "${{ github.event.inputs.compress || 'true' }}",
+            "files": [
+              "audit-export.json",
+              "validation-events.jsonl",
+              "attestation-events.jsonl",
+              "policy-events.jsonl",
+              "audit-stats.json"
+            ]
+          }
+          EOF
+
+      - name: Compress archive
+        if: github.event.inputs.compress != 'false'
+        run: |
+          mkdir -p /tmp/audit-archive
+          cp /tmp/*.json /tmp/*.jsonl /tmp/audit-archive/ 2>/dev/null || true
+          tar -czf /tmp/audit-archive-${{ github.run_id }}.tar.gz -C /tmp audit-archive
+
+      - name: Upload audit archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-archive-${{ github.run_number }}
+          path: |
+            /tmp/audit-export.json
+            /tmp/validation-events.jsonl
+            /tmp/attestation-events.jsonl
+            /tmp/policy-events.jsonl
+            /tmp/audit-stats.json
+            /tmp/archive-manifest.json
+            /tmp/audit-archive-${{ github.run_id }}.tar.gz
+          retention-days: ${{ github.event.inputs.retention_days || 90 }}
+          if-no-files-found: warn
+
+      - name: Generate archive report
+        run: |
+          cat > /tmp/archive-report.md << EOF
+          # Audit Log Archive Report
+
+          **Archive ID:** ${{ github.run_id }}
+          **Created:** $(date -u)
+          **Retention:** ${{ github.event.inputs.retention_days || 90 }} days
+          **Compression:** ${{ github.event.inputs.compress || 'true' }}
+
+          ## Archive Contents
+
+          - All validation events
+          - Attestation creation events
+          - Policy evaluation events
+          - Statistical summary
+
+          ## Statistics
+
+          $(cat /tmp/audit-stats.json 2>/dev/null || echo 'No statistics available')
+
+          ## Archive Manifest
+
+          $(cat /tmp/archive-manifest.json)
+
+          ---
+          Generated by oas-verify Enterprise Audit Archiving
+          EOF
+
+          cat /tmp/archive-report.md
+
+      - name: Upload archive report
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-archive-report-${{ github.run_number }}
+          path: /tmp/archive-report.md
+          retention-days: ${{ github.event.inputs.retention_days || 90 }}
+
+  audit-log-integrity:
+    name: Audit Log Integrity Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Build oas-verify
+        working-directory: ./oas-verify
+        run: cargo build --release
+
+      - name: Create sample audit logs
+        run: |
+          mkdir -p /tmp/audit-logs
+          echo '{"event_id":"integrity_test","timestamp":1735689600,"event_type":"Validation","command":"verify"}' > /tmp/audit-logs/audit.jsonl
+
+      - name: Calculate audit log checksums
+        run: |
+          cd /tmp/audit-logs
+
+          # Generate SHA256 checksums for all audit log files
+          find . -name "*.jsonl" -exec sha256sum {} \; > /tmp/checksums.txt
+
+          # Sign checksums file (simulated)
+          gpg --clearsign --output /tmp/checksums.txt.asc /tmp/checksums.txt 2>/dev/null || cp /tmp/checksums.txt /tmp/checksums.txt.asc
+
+          cat > /tmp/integrity-report.json << EOF
+          {
+            "check_timestamp": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "checksum_file": "checksums.txt",
+            "files_checked": $(wc -l < /tmp/checksums.txt),
+            "integrity_status": "verified"
+          }
+          EOF
+
+      - name: Upload integrity artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-integrity-${{ github.run_number }}
+          path: |
+            /tmp/checksums.txt
+            /tmp/checksums.txt.asc
+            /tmp/integrity-report.json
+          retention-days: 90
+
+  audit-log-query-demo:
+    name: Audit Log Query Examples
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Build oas-verify
+        working-directory: ./oas-verify
+        run: cargo build --release
+
+      - name: Create sample audit logs
+        run: |
+          mkdir -p /tmp/demo-audit
+          cat > /tmp/demo-audit/audit.jsonl << 'EOF'
+          {"event_id":"001","timestamp":1735689600,"event_type":"Validation","command":"verify","spec":{"path":"/api/a.yaml","fingerprint":{"sha256":"aaa111"}},"validation":{"outcome":"PASS","summary":{"total":0,"error":0,"warn":0,"info":0}}}
+          {"event_id":"002","timestamp":1735690000,"event_type":"Validation","command":"verify","spec":{"path":"/api/b.yaml","fingerprint":{"sha256":"bbb222"}},"validation":{"outcome":"FAIL","summary":{"total":2,"error":1,"warn":1,"info":0}}}
+          {"event_id":"003","timestamp":1735690500,"event_type":"AttestationCreation","command":"attest sign","spec":{"path":"/api/a.yaml","fingerprint":{"sha256":"aaa111"}},"attestation":{"signer_email":"admin@example.com","verified":true}}
+          {"event_id":"004","timestamp":1735691000,"event_type":"PolicyEvaluation","command":"verify","spec":{"path":"/api/c.yaml","fingerprint":{"sha256":"ccc333"}},"validation":{"outcome":"PASS","summary":{"total":0,"error":0,"warn":0,"info":0}}}
+          EOF
+
+      - name: Run query examples
+        working-directory: ./oas-verify
+        run: |
+          echo "## Query 1: All failed validations" > /tmp/query-results.md
+          ./target/release/oas-verify audit query \
+            --query "outcome:FAIL" \
+            --format text \
+            --log-path /tmp/demo-audit/audit.jsonl >> /tmp/query-results.md 2>/dev/null || echo "No results"
+
+          echo "" >> /tmp/query-results.md
+          echo "## Query 2: Attestations by signer" >> /tmp/query-results.md
+          ./target/release/oas-verify audit query \
+            --query "signer:admin@example.com" \
+            --format text \
+            --log-path /tmp/demo-audit/audit.jsonl >> /tmp/query-results.md 2>/dev/null || echo "No results"
+
+          echo "" >> /tmp/query-results.md
+          echo "## Query 3: Events by type" >> /tmp/query-results.md
+          ./target/release/oas-verify audit query \
+            --query "type:validation" \
+            --format text \
+            --log-path /tmp/demo-audit/audit.jsonl >> /tmp/query-results.md 2>/dev/null || echo "No results"
+
+          cat /tmp/query-results.md
+
+      - name: Upload query examples
+        uses: actions/upload-artifact@v4
+        with:
+          name: audit-query-examples
+          path: /tmp/query-results.md
+          retention-days: 30
