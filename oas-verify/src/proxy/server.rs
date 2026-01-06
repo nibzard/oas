@@ -82,6 +82,7 @@ impl ProxyServer {
 
         let validator = self.validator.clone();
         let violations_reporter = self.violations_reporter.clone();
+        let enforce_mode = self.config.enforce_mode;
 
         loop {
             let (stream, _) = listener.accept().await?;
@@ -89,11 +90,13 @@ impl ProxyServer {
 
             let validator = validator.clone();
             let violations_reporter = violations_reporter.clone();
+            let enforce_mode = enforce_mode;
 
             tokio::task::spawn(async move {
                 let service = service_fn(move |req: Request<Incoming>| {
                     let validator = validator.clone();
                     let violations_reporter = violations_reporter.clone();
+                    let enforce_mode = enforce_mode;
                     async move {
                         // Validate the request if validator is configured
                         if let Some(v) = validator {
@@ -107,9 +110,16 @@ impl ProxyServer {
                             }
 
                             if !result.is_valid {
-                                // Validation failed - return 400 Bad Request with violations
+                                // Determine response code based on enforce mode
+                                let status_code = if enforce_mode { 503 } else { 400 };
+                                let error_msg = if enforce_mode {
+                                    "Service Not Compliant"
+                                } else {
+                                    "Request validation failed"
+                                };
+
                                 let error_body = serde_json::to_vec(&json!({
-                                    "error": "Request validation failed",
+                                    "error": error_msg,
                                     "violations": result.violations.iter().map(|v| {
                                         json!({
                                             "type": v.violation_type.to_string(),
@@ -122,7 +132,7 @@ impl ProxyServer {
                                 })).unwrap_or_default();
 
                                 return Ok::<_, hyper::Error>(Response::builder()
-                                    .status(400)
+                                    .status(status_code)
                                     .header("content-type", "application/json")
                                     .body(Full::new(Bytes::from(error_body)))
                                     .unwrap());
@@ -191,5 +201,56 @@ impl ProxyServer {
         let whole_body = resp.body_mut().collect().await?.to_bytes();
 
         Ok(BufferedBody::from_bytes(whole_body, max_size))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    #[test]
+    fn test_proxy_config_default_has_enforce_disabled() {
+        let config = ProxyConfig::default();
+        assert!(!config.enforce_mode, "Default enforce_mode should be false");
+    }
+
+    #[test]
+    fn test_proxy_config_with_enforce_enabled() {
+        let config = ProxyConfig {
+            bind_addr: "127.0.0.1:8080".to_string(),
+            max_buffer_size: 10 * 1024 * 1024,
+            enforce_mode: true,
+        };
+        assert!(config.enforce_mode, "enforce_mode should be true when set");
+    }
+
+    #[test]
+    fn test_proxy_config_with_enforce_disabled() {
+        let config = ProxyConfig {
+            bind_addr: "127.0.0.1:8080".to_string(),
+            max_buffer_size: 10 * 1024 * 1024,
+            enforce_mode: false,
+        };
+        assert!(!config.enforce_mode, "enforce_mode should be false when set");
+    }
+
+    #[test]
+    fn test_proxy_server_creation_with_enforce_mode() {
+        let config = ProxyConfig {
+            bind_addr: "127.0.0.1:8081".to_string(),
+            max_buffer_size: 5 * 1024 * 1024,
+            enforce_mode: true,
+        };
+        let server = ProxyServer::new(config);
+        assert!(server.config.enforce_mode, "Server should inherit enforce_mode from config");
+    }
+
+    #[test]
+    fn test_proxy_server_without_validator() {
+        let config = ProxyConfig::default();
+        let server = ProxyServer::new(config);
+        assert!(server.validator().is_none(), "Server without spec should have no validator");
+        assert!(!server.config.enforce_mode, "Default enforce_mode should be false");
     }
 }

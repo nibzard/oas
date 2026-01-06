@@ -213,6 +213,9 @@ enum Commands {
         /// Path to violations output file (default: violations.json)
         #[arg(long)]
         violations_output: Option<String>,
+        /// Enable enforce mode (block non-compliant requests with 503)
+        #[arg(long)]
+        enforce: bool,
     },
 }
 
@@ -1557,7 +1560,7 @@ fn main() {
             let output = format_result(&result, &output_format);
             println!("{}", output);
         }
-        Commands::Proxy { config, spec, port, host, max_body_size, violations_output } => {
+        Commands::Proxy { config, spec, port, host, max_body_size, violations_output, enforce } => {
             // Load config from file if provided
             let file_config = if let Some(config_path) = config {
                 eprintln!("Loading proxy config from: {}", config_path);
@@ -1596,6 +1599,7 @@ fn main() {
                 .unwrap_or(8080);
             let final_max_body_size = max_body_size.or_else(|| file_config.as_ref().map(|c| Some(c.get_max_body_size())).flatten())
                 .unwrap_or(10 * 1024 * 1024);
+            let final_enforce_mode = enforce || file_config.as_ref().map(|c| c.get_enforce()).unwrap_or(false);
 
             // Log configuration if file config was used
             if let Some(ref cfg) = file_config {
@@ -1665,6 +1669,7 @@ fn main() {
             let config = ProxyConfig {
                 bind_addr,
                 max_buffer_size: final_max_body_size,
+                enforce_mode: final_enforce_mode,
             };
 
             // Create violations reporter
@@ -1672,6 +1677,7 @@ fn main() {
             let violations_path = PathBuf::from(&violations_path);
             let reporter = ViolationsReporter::new(violations_path.clone(), Some(10 * 1024 * 1024)); // 10MB max
             eprintln!("Violations will be written to: {}", violations_path.display());
+            eprintln!("Enforce mode: {}", if final_enforce_mode { "enabled (blocking)" } else { "disabled (monitoring only)" });
 
             // Create proxy server with reporter
             let mut server = ProxyServer::new(config);

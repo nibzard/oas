@@ -25,6 +25,8 @@ pub struct ProxyConfig {
     pub bind_addr: String,
     /// Maximum request body size to buffer (default: 10MB)
     pub max_buffer_size: usize,
+    /// Enforce mode: block non-compliant requests with 503 (default: false)
+    pub enforce_mode: bool,
 }
 
 impl Default for ProxyConfig {
@@ -32,6 +34,7 @@ impl Default for ProxyConfig {
         Self {
             bind_addr: "127.0.0.1:8080".to_string(),
             max_buffer_size: 10 * 1024 * 1024, // 10MB
+            enforce_mode: false,
         }
     }
 }

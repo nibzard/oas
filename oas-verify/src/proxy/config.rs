@@ -72,6 +72,10 @@ pub struct ServerConfig {
     /// Maximum request/response body size to buffer in bytes (default: 10MB)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_body_size: Option<usize>,
+
+    /// Enforce mode: block non-compliant requests with 503 (default: false)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub enforce: Option<bool>,
 }
 
 impl Default for ServerConfig {
@@ -80,6 +84,7 @@ impl Default for ServerConfig {
             host: Some("127.0.0.1".to_string()),
             port: Some(8080),
             max_body_size: Some(10 * 1024 * 1024),
+            enforce: Some(false),
         }
     }
 }
@@ -280,5 +285,90 @@ impl ProxyFileConfig {
             .as_ref()
             .and_then(|u| u.keep_alive)
             .unwrap_or(true)
+    }
+
+    /// Get enforce mode setting
+    pub fn get_enforce(&self) -> bool {
+        self.server
+            .as_ref()
+            .and_then(|s| s.enforce)
+            .unwrap_or(false)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_server_config_default_has_enforce_disabled() {
+        let config = ServerConfig::default();
+        assert_eq!(config.enforce, Some(false), "Default enforce should be Some(false)");
+    }
+
+    #[test]
+    fn test_server_config_with_enforce_enabled() {
+        let config = ServerConfig {
+            host: Some("127.0.0.1".to_string()),
+            port: Some(8080),
+            max_body_size: Some(10 * 1024 * 1024),
+            enforce: Some(true),
+        };
+        assert_eq!(config.enforce, Some(true), "enforce should be Some(true)");
+    }
+
+    #[test]
+    fn test_proxy_file_config_get_enforce_when_set() {
+        let config = ProxyFileConfig {
+            spec: Some("spec.yaml".to_string()),
+            server: Some(ServerConfig {
+                host: None,
+                port: None,
+                max_body_size: None,
+                enforce: Some(true),
+            }),
+            ..Default::default()
+        };
+        assert!(config.get_enforce(), "get_enforce should return true when enforce is Some(true)");
+    }
+
+    #[test]
+    fn test_proxy_file_config_get_enforce_when_not_set() {
+        let config = ProxyFileConfig {
+            spec: Some("spec.yaml".to_string()),
+            server: Some(ServerConfig {
+                host: None,
+                port: None,
+                max_body_size: None,
+                enforce: None,
+            }),
+            ..Default::default()
+        };
+        assert!(!config.get_enforce(), "get_enforce should return false when enforce is None");
+    }
+
+    #[test]
+    fn test_proxy_file_config_get_enforce_when_no_server_config() {
+        let config = ProxyFileConfig {
+            spec: Some("spec.yaml".to_string()),
+            server: None,
+            ..Default::default()
+        };
+        assert!(!config.get_enforce(), "get_enforce should return false when no server config");
+    }
+
+    #[test]
+    fn test_proxy_file_config_get_enforce_when_explicitly_disabled() {
+        let config = ProxyFileConfig {
+            spec: Some("spec.yaml".to_string()),
+            server: Some(ServerConfig {
+                host: None,
+                port: None,
+                max_body_size: None,
+                enforce: Some(false),
+            }),
+            ..Default::default()
+        };
+        assert!(!config.get_enforce(), "get_enforce should return false when enforce is Some(false)");
     }
 }
