@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.SCHEMA.DIALECT_MISMATCH"],
+  "oas_version": "3.1",
+  "category": "schema",
+  "tags": ["schema-object", "json-schema", "dialect", "versioning", "warning"]
+}

@@ -1,0 +1,16 @@
+openapi: 3.1.0
+info:
+  title: Security Scheme Invalid Type Field Test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: List users
+      responses:
+        '200':
+          description: Success
+components:
+  securitySchemes:
+    InvalidType:
+      type: invalidType
+      description: This type is not allowed by the spec

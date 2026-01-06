@@ -1,0 +1,27 @@
+openapi: 3.1.0
+info:
+  title: Schema Dialect Mismatch Test
+  version: 1.0.0
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+paths:
+  /users:
+    get:
+      summary: List users
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                # This schema uses draft-07 syntax but document declares draft-2020-12
+                $schema: http://json-schema.org/draft-07/schema#
+                type: object
+                properties:
+                  name:
+                    type: string
+                  age:
+                    type: integer
+                required:
+                  - name
+                  - age
+                additionalProperties: false

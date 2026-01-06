@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.SEC.APIKEY_MISSING_IN",
+      "json_pointer": "#/components/securitySchemes/ApiKeyAuth",
+      "level": "ERROR"
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+openapi: 3.1.0
+info:
+  title: Reference Object Without $ref Field Test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: List users
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                # This is treated as a Reference Object (has no other schema properties)
+                # but is missing the required $ref field
+                summary: User schema

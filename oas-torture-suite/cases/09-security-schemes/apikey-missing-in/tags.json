@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.SEC.APIKEY_MISSING_IN"],
+  "oas_version": "3.1",
+  "category": "security-schemes",
+  "tags": ["security-scheme-object", "apikey", "required-fields", "in", "negative"]
+}

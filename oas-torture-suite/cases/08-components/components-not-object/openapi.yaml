@@ -1,0 +1,19 @@
+openapi: 3.1.0
+info:
+  title: Test API
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: Successful response
+components:
+  schemas:
+    - This is an array, not an object
+    User:
+      type: object
+      properties:
+        id:
+          type: string
