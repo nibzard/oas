@@ -86,6 +86,9 @@ enum Commands {
         /// Path to allowed signers file (JSON format with allowed_signers array)
         #[arg(long)]
         allowed_signers: Option<String>,
+        /// Path to attestation policy file (JSON format with signature trust rules)
+        #[arg(long)]
+        attestation_policy: Option<String>,
         /// Path to directory containing OPA policy (.wasm file)
         #[arg(long)]
         opa_policy: Option<String>,
@@ -147,6 +150,9 @@ enum Commands {
         /// Path to signature policy file with allowed signers
         #[arg(long)]
         allowed_signers: Option<String>,
+        /// Path to attestation policy file (JSON format with signature trust rules)
+        #[arg(long)]
+        attestation_policy: Option<String>,
         /// Show attestation payload details
         #[arg(long)]
         show_payload: bool,
@@ -209,7 +215,7 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output, require_signature, attestation, trusted_key, allowed_signers, opa_policy, opa_entry, opa_data, opa_continue_on_error, audit_log, rbac_config, require_role, user } => {
+        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output, require_signature, attestation, trusted_key, allowed_signers, attestation_policy, opa_policy, opa_entry, opa_data, opa_continue_on_error, audit_log, rbac_config, require_role, user } => {
             let path = Path::new(&path);
 
             // Helper function to output error result in suite-json format
@@ -579,8 +585,17 @@ fn main() {
 
             // Handle signature verification if required
             if require_signature {
-                // Load signature policy if provided
-                let signature_policy = if let Some(policy_path) = allowed_signers {
+                // Load signature policy from --attestation-policy or --allowed-signers
+                // --attestation-policy takes precedence if both provided
+                let signature_policy = if let Some(policy_path) = attestation_policy {
+                    match attestation::SignaturePolicy::from_file(&policy_path) {
+                        Ok(p) => Some(p),
+                        Err(e) => {
+                            eprintln!("✗ Signature requirement failed: error loading attestation policy: {}", e);
+                            std::process::exit(1);
+                        }
+                    }
+                } else if let Some(policy_path) = allowed_signers {
                     match attestation::SignaturePolicy::from_file(&policy_path) {
                         Ok(p) => Some(p),
                         Err(e) => {
@@ -1134,11 +1149,20 @@ fn main() {
                 }
             }
         }
-        Commands::VerifyAttestation { attestation, key, allowed_signers, show_payload, show_chain } => {
+        Commands::VerifyAttestation { attestation, key, allowed_signers, attestation_policy, show_payload, show_chain } => {
             let attestation_path = Path::new(&attestation);
 
-            // Load signature policy if provided
-            let signature_policy = if let Some(policy_path) = &allowed_signers {
+            // Load signature policy from --attestation-policy or --allowed-signers
+            // --attestation-policy takes precedence if both provided
+            let signature_policy = if let Some(policy_path) = &attestation_policy {
+                match attestation::SignaturePolicy::from_file(policy_path) {
+                    Ok(p) => Some(p),
+                    Err(e) => {
+                        eprintln!("Error loading attestation policy: {}", e);
+                        std::process::exit(2);
+                    }
+                }
+            } else if let Some(policy_path) = &allowed_signers {
                 match attestation::SignaturePolicy::from_file(policy_path) {
                     Ok(p) => Some(p),
                     Err(e) => {
