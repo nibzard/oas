@@ -370,9 +370,14 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	**BLOCKER: No git remote configured**
 	- Cannot push release tags to remote repository
 	- Team lead must add git remote: `git remote add origin <repository-url>`
-	- All development work complete (103 test cases, all rules, CI/CD, docs)
+	- All development work complete (103 test cases, 58 rules, CI/CD, docs all ready)
 	- Suite frozen: suite.yaml updated with frozen=true, release_date, status=released, and release metadata
 	- Test suite verified: 100/100 passing (3 skipped non-runnable schema tests)
+	- Documentation improvements committed while waiting for git remote configuration
+		- PR commenting documentation and expanded README in GitHub Action
+		- Agent guides: HOW_AGENTS_CARE.md, ROADMAP.md
+		- How-to guides for adding rules and test cases
+		- Complete release notes for both artifacts
 	- Ready to create release tag once remote configured
 
 	•	[TL] Create oas-torture-suite v0.1 release tag when rule catalog and ≥100 cases exist.
