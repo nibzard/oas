@@ -596,3 +596,112 @@ jobs:
             cat reports/nightly/baseline/comparison.json >> $GITHUB_STEP_SUMMARY
             echo '```' >> $GITHUB_STEP_SUMMARY
           fi
+  sign-outputs:
+    runs-on: ubuntu-latest
+    needs: nightly
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-sign-${{ hashFiles('oas-verify/**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-sign-
+
+      - name: Build oas-verify
+        run: |
+          cd oas-verify
+          cargo build --release
+
+      - name: Create signatures directory
+        run: mkdir -p signatures/nightly
+
+      - name: Import release signing key
+        run: |
+          echo "${{ secrets.RELEASE_SIGNING_KEY }}" | base64 -d > /tmp/release.key
+
+      - name: Sign Torture Suite validation outputs
+        run: |
+          cd oas-torture-suite
+          OAS_VERIFY_BIN="../oas-verify/target/release/oas-verify"
+          SIGNING_KEY=/tmp/release.key
+
+          # Find all openapi.yaml files in cases directory
+          find cases -name "openapi.yaml" -type f | sort | while read spec; do
+            case_dir=$(dirname "$spec")
+            case_name=$(basename "$case_dir")
+
+            # Skip if already signed
+            sig_file="$case_dir/openapi.dsse.json"
+            if [ -f "$sig_file" ]; then
+              echo "Skipping $case_name (already signed)"
+              continue
+            fi
+
+            echo "Signing $case_name..."
+
+            # Run validation with signing
+            if $OAS_VERIFY_BIN verify "$spec" \
+              --sign \
+              --key "$SIGNING_KEY" \
+              --output "$sig_file" 2>/dev/null; then
+              echo "  ✓ Signed successfully"
+            else
+              echo "  ✗ Failed to sign"
+            fi
+          done
+
+      - name: Collect all signatures
+        run: |
+          cd oas-torture-suite
+          find cases -name "openapi.dsse.json" -type f | while read sig; do
+            case_dir=$(dirname "$sig")
+            case_name=$(basename "$case_dir")
+            dest="../signatures/nightly/${case_name}.dsse.json"
+            cp "$sig" "$dest"
+          done
+
+          # Count signatures
+          count=$(find ../signatures/nightly -name "*.dsse.json" | wc -l)
+          echo "Collected $count signatures"
+
+      - name: Create signature manifest
+        run: |
+          cat > signatures/nightly/manifest.json << EOF
+          {
+            "run_date": "$(date -u +"%Y-%m-%dT%H:%M:%SZ")",
+            "run_id": "${{ github.run_id }}",
+            "run_number": "${{ github.run_number }}",
+            "sha": "${{ github.sha }}",
+            "signatures": $(find signatures/nightly -name "*.dsse.json" | wc -l)
+          }
+          EOF
+
+      - name: Upload signatures
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-signatures-${{ github.run_number }}
+          path: signatures/nightly/
+          retention-days: 90
+
+      - name: Report signature summary
+        run: |
+          echo "## Nightly Signatures - $(date -u +"%Y-%m-%d")" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "Total signatures created: $(find signatures/nightly -name "*.dsse.json" | wc -l)" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo '```json' >> $GITHUB_STEP_SUMMARY
+          cat signatures/nightly/manifest.json >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
