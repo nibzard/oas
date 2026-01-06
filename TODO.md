@@ -753,7 +753,7 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 		→ Completed: 2026-01-06
 		→ Commit: 3a5f7ca "feat: add signature verification policy enforcement to CI"
 	•	[E6] Add CI workflow templates for common scenarios: require signature on main branch, allow unsigned on feature branches. [phase3-ci]
-	•	[E5] Add integration tests for policy enforcement: unsigned blocked, wrong signer blocked, expired key blocked. [phase3-policy]
+	•	[E5] ~~Add integration tests for policy enforcement: unsigned blocked, wrong signer blocked, expired key blocked.~~ [phase3-policy] [COMPLETED 2026-01-06 (11b5b18): Created tests/signature_policy_integration.rs with 14 comprehensive tests. Covers --require-signature flag, --allowed-signers policy, key expiration, invalid signatures, and error handling. All tests pass successfully.]
 
 14D) Enterprise features (open-core tier - policy as code + audit logs)
 	•	[TL] Decide Rego/OPA integration strategy: embedded WASM engine vs. external OPA server decision. [phase3-enterprise]
@@ -782,7 +782,7 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	→ Implementation tasks identified for E5/E6 (core logging, query interface, integrity verification)
 	→ Commit: 1a0e18f "feat: add phase3 enterprise design docs"
 	→ Unblocks: E5 tasks for --audit-log flag and E6 tasks for query interface
-	•	[E5] Implement Rego policy evaluation engine: load .rego files, pass validation context as JSON input, evaluate allow/deny. [phase3-enterprise]
+	•	[x] [E5] Implement Rego policy evaluation engine - [phase3-enterprise] [2026-01-06] COMPLETED: OPA WASM integration, policy context builder, CLI flags added
 	•	[E5] Implement --opa-policy flag that accepts directory of Rego policies and evaluates them after validation. [phase3-enterprise]
 	•	[E5] Implement --audit-log flag that writes attestation chain to append-only log (JSON or SQLite). [phase3-enterprise]
 	•	[E5] Implement attestation chain tracking: spec hash → signature → policy evaluation → decision (full provenance). [phase3-enterprise]
