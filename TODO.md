@@ -483,6 +483,34 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 - CLI supports -o 3.0 flag for OAS 3.0 validation
 - Next steps: Add comprehensive OAS 3.0 test coverage
 
+**CODE CLEANUP 2026-01-06: Removed unused import warning**
+- Fixed unused import in oas-verify/src/main.rs
+- Removed redundant 'fingerprint' module import (used with fully qualified paths)
+- All 249 tests passing
+- Zero compilation warnings
+- Commit: 1b9c3ed
+
+**MILESTONE 2026-01-06: Expanded OAS 3.0 Test Coverage - Phase 2 Expansion Complete**
+- Added 30 new OAS 3.0 test cases (from 2 to 32 total tests)
+- Test categories covered:
+  * Structure: missing swagger, info, paths; invalid types
+  * Info: missing title/version; invalid license format
+  * Operations: missing responses; duplicate operationId; requestBody with GET
+  * Responses: missing description
+  * Parameters: missing name/in; invalid values; path required constraints
+  * RequestBody: missing content
+  * Media Types: invalid content type; invalid schema type
+  * Components: invalid key format; invalid subsection types
+  * Security Schemes: missing type; invalid types; apiKey/http/oauth2/openIdConnect required fields
+  * References: missing $ref; local not found; cycles; sibling not allowed; remote blocked
+  * Tags: missing name
+  * Servers: missing url
+- Updated rule catalog (oas30.rules.yaml) with accurate test counts for all rules
+- Torture Suite total: 131 tests (99 OAS 3.1 + 32 OAS 3.0)
+- 100% pass rate maintained (131/131 tests passing)
+- Commit: eb225da
+- Phase 2 OAS 3.0 expansion complete
+
 "Work without overlap" summary (who does what)
 	•	E1: Everything harness-related + suite infra checks + optional baseline adapters
 	•	E2: Structure/operation rule extraction + rule entries + matching PASS/FAIL cases
