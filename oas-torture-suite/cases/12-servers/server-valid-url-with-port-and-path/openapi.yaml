@@ -1,0 +1,8 @@
+openapi: 3.1.0
+info:
+  title: Test API
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Valid server with port and path
+paths: {}

@@ -147,6 +147,9 @@ impl RuleRegistry {
 
         // Callback object rules
         self.register(Box::new(callback_rules::MissingRef));
+
+        // Server object rules
+        self.register(Box::new(server_rules::InvalidUrlFormat));
     }
 
     /// Register all OAS 3.0 rules
@@ -4324,6 +4327,264 @@ mod tests {
         // All issues should now be ERROR or INFO
         assert!(!issues.iter().any(|i| i.level == Severity::Warn));
         assert!(issues.iter().filter(|i| i.level == Severity::Error).count() > 0);
+    }
+
+    #[test]
+    fn test_server_invalid_url_missing_scheme() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "servers": [
+                {"url": "api.example.com"}
+            ],
+            "paths": {}
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.SERVER.INVALID_URL_FORMAT"));
+    }
+
+    #[test]
+    fn test_server_invalid_url_not_a_url() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "servers": [
+                {"url": "not-a-url"}
+            ],
+            "paths": {}
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.SERVER.INVALID_URL_FORMAT"));
+    }
+
+    #[test]
+    fn test_server_invalid_url_invalid_scheme() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "servers": [
+                {"url": "ftp://api.example.com"}
+            ],
+            "paths": {}
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.SERVER.INVALID_URL_FORMAT"));
+    }
+
+    #[test]
+    fn test_server_valid_url_https() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "servers": [
+                {"url": "https://api.example.com"}
+            ],
+            "paths": {}
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.SERVER.INVALID_URL_FORMAT"));
+    }
+
+    #[test]
+    fn test_server_valid_url_with_port_and_path() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "servers": [
+                {"url": "http://localhost:8080/api/v1"}
+            ],
+            "paths": {}
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.iter().any(|i| i.rule_id == "OAS31.SERVER.INVALID_URL_FORMAT"));
+    }
+
+    #[test]
+    fn test_server_invalid_url_at_path_level() {
+        let doc = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test", "version": "1.0.0"},
+            "servers": [
+                {"url": "https://api.example.com"}
+            ],
+            "paths": {
+                "/users": {
+                    "get": {
+                        "summary": "Get users",
+                        "responses": {"200": {"description": "Success"}}
+                    },
+                    "servers": [
+                        {"url": "invalid-server-url"}
+                    ]
+                }
+            }
+        });
+
+        let registry = RuleRegistry::new_oas31();
+        let issues = registry.validate(&doc);
+
+        assert!(!issues.is_empty());
+        assert!(issues.iter().any(|i| i.rule_id == "OAS31.SERVER.INVALID_URL_FORMAT"));
+        let server_issue = issues.iter().find(|i| i.rule_id == "OAS31.SERVER.INVALID_URL_FORMAT").unwrap();
+        assert!(server_issue.json_pointer.contains("~1users"));
+    }
+}
+
+// Server Object rules module
+mod server_rules {
+    use super::{Rule, ValidationIssue};
+    use serde_json::Value;
+
+    pub struct InvalidUrlFormat;
+
+    impl Rule for InvalidUrlFormat {
+        fn id(&self) -> &'static str {
+            "OAS31.SERVER.INVALID_URL_FORMAT"
+        }
+
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+
+            if let Some(obj) = doc.as_object() {
+                // Check root-level servers
+                if let Some(servers) = obj.get("servers") {
+                    if let Some(servers_arr) = servers.as_array() {
+                        for (idx, server) in servers_arr.iter().enumerate() {
+                            validate_server_url(
+                                server,
+                                &format!("#/servers/{}", idx),
+                                &mut issues
+                            );
+                        }
+                    }
+                }
+
+                // Check path-level and operation-level servers
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        for (path_name, path_item) in paths_obj {
+                            let path_prefix = format!("#/paths/{}", escape_json_pointer(path_name));
+
+                            if let Some(path_obj) = path_item.as_object() {
+                                // Check path-level servers
+                                if let Some(servers) = path_obj.get("servers") {
+                                    if let Some(servers_arr) = servers.as_array() {
+                                        for (idx, server) in servers_arr.iter().enumerate() {
+                                            validate_server_url(
+                                                server,
+                                                &format!("{}/servers/{}", path_prefix, idx),
+                                                &mut issues
+                                            );
+                                        }
+                                    }
+                                }
+
+                                // Check operation-level servers
+                                for (method, operation) in path_obj {
+                                    if is_http_method(&method) {
+                                        if let Some(op_obj) = operation.as_object() {
+                                            if let Some(servers) = op_obj.get("servers") {
+                                                if let Some(servers_arr) = servers.as_array() {
+                                                    for (idx, server) in servers_arr.iter().enumerate() {
+                                                        validate_server_url(
+                                                            server,
+                                                            &format!("{}/{}/servers/{}", path_prefix, method, idx),
+                                                            &mut issues
+                                                        );
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            issues
+        }
+    }
+
+    fn validate_server_url(server: &Value, pointer: &str, issues: &mut Vec<ValidationIssue>) {
+        if let Some(server_obj) = server.as_object() {
+            if let Some(url_value) = server_obj.get("url") {
+                if let Some(url_str) = url_value.as_str() {
+                    if !is_valid_server_url(url_str) {
+                        issues.push(ValidationIssue::error(
+                            "OAS31.SERVER.INVALID_URL_FORMAT",
+                            pointer,
+                            &format!(
+                                "Server URL '{}' is not a valid URI format. Must include scheme (http, https, ws, wss) and host",
+                                url_str
+                            )
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    fn is_valid_server_url(url: &str) -> bool {
+        // Basic URL validation according to RFC 3986
+        // Must have scheme://host format
+
+        // Check if it has a scheme
+        let scheme_end = match url.find("://") {
+            Some(pos) => pos,
+            None => return false,
+        };
+
+        let scheme = &url[..scheme_end];
+
+        // Valid schemes for OpenAPI server URLs
+        if !matches!(scheme, "http" | "https" | "ws" | "wss") {
+            return false;
+        }
+
+        // Check if there's something after the scheme
+        let rest = &url[scheme_end + 3..];
+        if rest.is_empty() {
+            return false;
+        }
+
+        // Must have at least a host (can be localhost, domain, or IP)
+        // Allow empty host if there are variables (e.g., https://{username}.example.com)
+        if rest.contains('{') {
+            // URL with variables - minimal validation
+            return true;
+        }
+
+        // Basic check: should have at least one character for host
+        // More detailed validation could check for valid host format
+        !rest.starts_with('/') && !rest.starts_with('?') && !rest.starts_with('#')
+    }
+
+    fn is_http_method(method: &str) -> bool {
+        matches!(method, "get" | "put" | "post" | "delete" | "options" | "head" | "patch" | "trace")
+    }
+
+    fn escape_json_pointer(segment: &str) -> String {
+        segment.replace('~', "~0").replace('/', "~1")
     }
 }
 

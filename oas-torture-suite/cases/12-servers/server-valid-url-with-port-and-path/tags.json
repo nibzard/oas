@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.SERVER.INVALID_URL_FORMAT"],
+  "oas_version": "3.1",
+  "category": "servers",
+  "tags": ["server-object", "url", "port", "path", "validation"]
+}

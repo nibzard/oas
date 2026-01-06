@@ -363,6 +363,15 @@ rules:
     tests_fail: 0
 
   # Server Object rules
+  - id: OAS31.SERVER.INVALID_URL_FORMAT
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#server-object"
+    description: Server Object url field MUST be a valid URI format (RFC 3986) with scheme, host, and optional port/path
+    status: active
+    tests_pass: 2
+    tests_fail: 3
+
   - id: OAS31.SERVERS.VALID_VARIABLES
     oas_version: "3.1"
     level: MAY
