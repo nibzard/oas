@@ -1,0 +1,57 @@
+# oas-verify proxy configuration file example
+#
+# Usage: oas-verify proxy --config proxy.yaml
+#
+# The proxy validates HTTP traffic against OpenAPI specifications in real-time.
+# Configuration can be provided via YAML file or CLI flags (CLI flags take precedence).
+
+# Path to OpenAPI specification file (required)
+spec: "./openapi.yaml"
+
+# Server configuration
+server:
+  # Host to bind to (default: 127.0.0.1)
+  host: "127.0.0.1"
+
+  # Port to listen on (default: 8080)
+  port: 8080
+
+  # Maximum request/response body size to buffer in bytes (default: 10MB)
+  max_body_size: 10485760
+
+# Upstream configuration (where to proxy requests to)
+upstream:
+  # Upstream target (e.g., "api.example.com:8080" or "http://localhost:3000")
+  # This is used when the proxy acts as a forward proxy
+  target: "api.example.com:8080"
+
+  # Request timeout in seconds (default: 30)
+  timeout_secs: 30
+
+  # Whether to keep connections alive (default: true)
+  keep_alive: true
+
+# TLS configuration (optional)
+tls:
+  # Path to TLS certificate file (PEM format)
+  cert_path: "./certs/server.crt"
+
+  # Path to TLS private key file (PEM format)
+  key_path: "./certs/server.key"
+
+  # Path to CA certificate for client verification (optional)
+  ca_path: "./certs/ca.crt"
+
+  # Whether to verify client certificates (default: false)
+  verify_client: false
+
+# Logging configuration (optional)
+logging:
+  # Log level: error, warn, info, debug, trace (default: info)
+  level: "info"
+
+  # Log format: text, json (default: text)
+  format: "text"
+
+  # Path to log file (default: stdout)
+  # file: "./proxy.log"

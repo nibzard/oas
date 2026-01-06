@@ -12,7 +12,7 @@ use oas_verify::{
     sbom::{Sbom, SbomFormat},
     audit::{AuditWriter, AuditEvent, SpecInfo, ValidationInfo, PolicyInfo, FingerprintInfo, AuditQuery, OutputFormat, format_result, default_audit_log_path},
     rbac::{RbacEngine, Role, Permission},
-    proxy::{ProxyConfig, ProxyServer},
+    proxy::{ProxyConfig, ProxyServer, ProxyFileConfig},
 };
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
@@ -195,18 +195,21 @@ enum Commands {
     },
     /// Start runtime validation proxy
     Proxy {
+        /// Path to configuration file (YAML)
+        #[arg(short, long)]
+        config: Option<String>,
         /// Path to OpenAPI specification
         #[arg(long)]
-        spec: String,
+        spec: Option<String>,
         /// Port to listen on (default: 8080)
-        #[arg(long, default_value = "8080")]
-        port: u16,
+        #[arg(long)]
+        port: Option<u16>,
         /// Host to bind to (default: 127.0.0.1)
-        #[arg(long, default_value = "127.0.0.1")]
-        host: String,
+        #[arg(long)]
+        host: Option<String>,
         /// Maximum request/response body size to buffer (default: 10MB)
-        #[arg(long, default_value = "10485760")]
-        max_body_size: usize,
+        #[arg(long)]
+        max_body_size: Option<usize>,
     },
 }
 
@@ -1551,11 +1554,68 @@ fn main() {
             let output = format_result(&result, &output_format);
             println!("{}", output);
         }
-        Commands::Proxy { spec, port, host, max_body_size } => {
-            let spec_path = Path::new(&spec);
+        Commands::Proxy { config, spec, port, host, max_body_size } => {
+            // Load config from file if provided
+            let file_config = if let Some(config_path) = config {
+                eprintln!("Loading proxy config from: {}", config_path);
+                match ProxyFileConfig::from_file(&config_path) {
+                    Ok(cfg) => Some(cfg),
+                    Err(e) => {
+                        eprintln!("Error loading config file: {}", e);
+                        std::process::exit(2);
+                    }
+                }
+            } else {
+                None
+            };
+
+            // Determine final spec path (CLI arg overrides config file)
+            let spec_path = if let Some(spec_val) = spec {
+                spec_val
+            } else if let Some(ref cfg) = file_config {
+                match cfg.get_spec() {
+                    Ok(s) => s.clone(),
+                    Err(e) => {
+                        eprintln!("Error: {}", e);
+                        eprintln!("Spec must be provided via --spec or in config file");
+                        std::process::exit(2);
+                    }
+                }
+            } else {
+                eprintln!("Error: Spec path is required (use --spec or --config)");
+                std::process::exit(2);
+            };
+
+            // Determine final settings (CLI args override config file)
+            let final_host = host.or_else(|| file_config.as_ref().map(|c| c.get_host()))
+                .unwrap_or_else(|| "127.0.0.1".to_string());
+            let final_port = port.or_else(|| file_config.as_ref().map(|c| Some(c.get_port())).flatten())
+                .unwrap_or(8080);
+            let final_max_body_size = max_body_size.or_else(|| file_config.as_ref().map(|c| Some(c.get_max_body_size())).flatten())
+                .unwrap_or(10 * 1024 * 1024);
+
+            // Log configuration if file config was used
+            if let Some(ref cfg) = file_config {
+                if let Some(upstream) = cfg.get_upstream_target() {
+                    eprintln!("Upstream target: {}", upstream);
+                }
+                if let Some(ref tls) = cfg.tls {
+                    if tls.cert_path.is_some() {
+                        eprintln!("TLS enabled: cert={}, key={}",
+                            tls.cert_path.as_ref().unwrap(),
+                            tls.key_path.as_ref().unwrap());
+                    }
+                }
+                if let Some(ref logging) = cfg.logging {
+                    eprintln!("Logging: level={}, format={}",
+                        logging.level.as_ref().unwrap_or(&"info".to_string()),
+                        logging.format.as_ref().unwrap_or(&"text".to_string()));
+                }
+            }
 
             // Load and validate the OpenAPI spec
-            eprintln!("Loading OpenAPI spec from: {}", spec);
+            eprintln!("Loading OpenAPI spec from: {}", spec_path);
+            let spec_path = Path::new(&spec_path);
             let doc = match load_file(spec_path) {
                 Ok(doc) => doc,
                 Err(e) => {
@@ -1598,16 +1658,16 @@ fn main() {
             }
 
             // Create proxy config
-            let bind_addr = format!("{}:{}", host, port);
+            let bind_addr = format!("{}:{}", final_host, final_port);
             let config = ProxyConfig {
                 bind_addr,
-                max_buffer_size: max_body_size,
+                max_buffer_size: final_max_body_size,
             };
 
             // Create proxy server
             let server = ProxyServer::new(config);
 
-            eprintln!("Starting proxy server on {}:{}...", host, port);
+            eprintln!("Starting proxy server on {}:{}...", final_host, final_port);
             eprintln!("Press Ctrl+C to stop");
 
             // Setup signal handling for graceful shutdown
