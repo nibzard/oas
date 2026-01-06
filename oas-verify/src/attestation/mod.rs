@@ -86,7 +86,7 @@ pub struct ValidationReportAttestation {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub summary: Option<SummaryAttestation>,
     /// List of issues
-    #[serde(skip_serializing_if = "Vec::is_empty")]
+    #[serde(skip_serializing_if = "Vec::is_empty", default)]
     pub issues: Vec<IssueAttestation>,
 }
 
@@ -121,7 +121,7 @@ pub struct FingerprintAttestation {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub byte_length: Option<usize>,
     /// Per-operation hashes
-    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty", default)]
     pub operations: std::collections::BTreeMap<String, OperationAttestation>,
 }
 
@@ -284,7 +284,10 @@ impl SigningKeyPair {
 
     /// Load from PEM file
     pub fn from_pem_file(path: &Path) -> Result<Self, AttestationError> {
-        let pem_str = std::fs::read_to_string(path)?;
+        let mut pem_str = std::fs::read_to_string(path)?;
+
+        // Normalize line endings (handle Windows \r\n)
+        pem_str = pem_str.replace('\r', "");
 
         // Parse PEM
         let pem = pem::parse(&pem_str).map_err(|e| AttestationError::Key(e.to_string()))?;
@@ -399,7 +402,10 @@ pub fn expand_tilde(path: &str) -> String {
 
 /// Load public key from PEM file
 pub fn load_public_key(path: &Path) -> Result<VerifyingKey, AttestationError> {
-    let pem_str = std::fs::read_to_string(path)?;
+    let mut pem_str = std::fs::read_to_string(path)?;
+
+    // Normalize line endings (handle Windows \r\n)
+    pem_str = pem_str.replace('\r', "");
 
     // Parse PEM
     let pem = pem::parse(&pem_str).map_err(|e| AttestationError::Key(e.to_string()))?;
@@ -664,5 +670,119 @@ mod tests {
         let path = "/absolute/path/key.pem";
         let expanded = expand_tilde(path);
         assert_eq!(expanded, path);
+    }
+
+    #[test]
+    fn test_pem_with_windows_line_endings() {
+        // Generate a key pair
+        let key_pair = SigningKeyPair::generate();
+        let original_public = key_pair.verifying_key;
+
+        // Create a PEM string with Windows-style \r\n line endings
+        let pem = pem::Pem::new(
+            "OAS VERIFY PRIVATE KEY".to_string(),
+            key_pair.signing_key.to_bytes().to_vec(),
+        );
+        let pem_unix = pem::encode(&pem);
+        let pem_windows = pem_unix.replace('\n', "\r\n");
+
+        // Create a temp file with Windows line endings
+        let temp_dir = std::env::temp_dir();
+        let key_path = temp_dir.join("test-windows-lineendings.pem");
+        std::fs::write(&key_path, pem_windows.as_bytes()).unwrap();
+
+        // Load the key back - should work despite \r\n line endings
+        let loaded_pair = SigningKeyPair::from_pem_file(&key_path).unwrap();
+        assert_eq!(loaded_pair.verifying_key.to_bytes(), original_public.to_bytes());
+
+        // Clean up
+        std::fs::remove_file(&key_path).unwrap();
+    }
+
+    #[test]
+    fn test_load_public_key_with_windows_line_endings() {
+        // Generate a key pair
+        let key_pair = SigningKeyPair::generate();
+        let original_public = key_pair.verifying_key;
+
+        // Create a PEM string with Windows-style \r\n line endings
+        let pem = pem::Pem::new(
+            "OAS VERIFY PRIVATE KEY".to_string(),
+            key_pair.signing_key.to_bytes().to_vec(),
+        );
+        let pem_unix = pem::encode(&pem);
+        let pem_windows = pem_unix.replace('\n', "\r\n");
+
+        // Create a temp file with Windows line endings
+        let temp_dir = std::env::temp_dir();
+        let key_path = temp_dir.join("test-public-windows-lineendings.pem");
+        std::fs::write(&key_path, pem_windows.as_bytes()).unwrap();
+
+        // Load the public key back - should work despite \r\n line endings
+        let loaded_public = load_public_key(&key_path).unwrap();
+        assert_eq!(loaded_public.to_bytes(), original_public.to_bytes());
+
+        // Clean up
+        std::fs::remove_file(&key_path).unwrap();
+    }
+
+    #[test]
+    fn test_full_sign_verify_roundtrip_with_file_io() {
+        // This test simulates the full CLI flow:
+        // 1. Generate key and save to file
+        // 2. Load key from file
+        // 3. Sign with loaded key
+        // 4. Load public key from file
+        // 5. Verify signature
+
+        let temp_dir = std::env::temp_dir();
+        let key_path = temp_dir.join("test-roundtrip-key.pem");
+
+        // Generate and save key (this may use \r\n line endings)
+        let key_pair = generate_key(&key_path).unwrap();
+
+        // Create a test payload
+        let payload = AttestationPayload {
+            version: "0.1.0".to_string(),
+            tool: TOOL_NAME.to_string(),
+            tool_version: "0.3.0".to_string(),
+            suite_version: None,
+            timestamp: 1736123456,
+            subject: None,
+            validation_report: ValidationReportAttestation {
+                outcome: "PASS".to_string(),
+                oas_version: "3.1".to_string(),
+                summary: Some(SummaryAttestation {
+                    total: 0,
+                    error: 0,
+                    warn: 0,
+                    info: 0,
+                }),
+                issues: vec![],
+            },
+            fingerprint: FingerprintAttestation {
+                sha256: "a".repeat(64),
+                surface_sha256: "b".repeat(64),
+                byte_length: None,
+                operations: std::collections::BTreeMap::new(),
+            },
+            policy: None,
+        };
+
+        // Sign the payload
+        let envelope = sign_attestation(&payload, &key_pair, None).unwrap();
+
+        // Load public key from file (should handle \r\n if present)
+        let loaded_public = load_public_key(&key_path).unwrap();
+
+        // Verify the signature
+        let verified_payload = verify_attestation(&envelope, &loaded_public).unwrap();
+
+        // Check that payload matches
+        assert_eq!(verified_payload.version, payload.version);
+        assert_eq!(verified_payload.tool, payload.tool);
+
+        // Clean up
+        std::fs::remove_file(&key_path).unwrap();
     }
 }
