@@ -1055,8 +1055,12 @@ Identify discrepancies between spec and runtime behavior over time.
 		→ JSON export functionality, thread-safe with Arc<RwLock>
 		→ Integration with existing traffic profiling infrastructure, comprehensive unit tests
 		→ Commit: 118ca31 "feat(proxy): add deprecated field usage tracking (task 15C.4)"
-	•	[E2] Add drift detection rules to Torture Suite catalog (OAS31.RUNTIME.*). [phase4-rules]
+	•	[E2] Add drift detection rules to Torture Suite catalog (OAS31.RUNTIME.*). [phase4-rules] [COMPLETED 2026-01-06]
 		→ Acceptance: New rules: UNDEFINED_OPERATION, SCHEMA_DRIFT, DEPRECATED_USAGE, STATUS_CODE_MISMATCH
+		→ Implementation: Added OAS31.RUNTIME.* rule family to oas-torture-suite/rules/oas31.rules.yaml
+		→ Four runtime detection rules: undefined operations, schema drift, deprecated usage tracking, status code mismatches
+		→ All rules marked as level MAY, proxy-based traffic analysis rules with status active
+		→ Commit: fe9a82f "feat(torture-suite): add runtime detection rules (task 15C.5)"
 
 ---
 
