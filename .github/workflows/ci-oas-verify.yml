@@ -42,6 +42,57 @@ jobs:
         working-directory: ./oas-verify
         run: cargo test --all-features
 
+      - name: Generate SBOM
+        working-directory: ./oas-verify
+        run: |
+          cargo build --release
+          ./target/release/oas-verify --version
+
+          # Create test spec
+          cat > /tmp/test-spec.yaml << 'EOF'
+          openapi: 3.1.0
+          info:
+            title: Test API
+            version: 1.0.0
+          paths:
+            /users:
+              get:
+                summary: List users
+                responses:
+                  '200':
+                    description: Success
+                    content:
+                      application/json:
+                        schema:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/User'
+          components:
+            schemas:
+              User:
+                type: object
+                properties:
+                  id:
+                    type: string
+          EOF
+
+          # Test SBOM generation
+          ./target/release/oas-verify sbom /tmp/test-spec.yaml --format spdx > /tmp/sbom.spdx.json
+          ./target/release/oas-verify sbom /tmp/test-spec.yaml --format cyclonedx > /tmp/sbom.cyclonedx.json
+
+          # Validate JSON output
+          jq empty /tmp/sbom.spdx.json
+          jq empty /tmp/sbom.cyclonedx.json
+
+      - name: Upload SBOM artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sbom-ci-${{ github.run_number }}
+          path: |
+            /tmp/sbom.spdx.json
+            /tmp/sbom.cyclonedx.json
+          retention-days: 7
+
   check-harness:
     runs-on: ubuntu-latest
     steps:

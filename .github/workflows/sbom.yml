@@ -1,0 +1,148 @@
+name: SBOM Generation
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'oas-verify/**'
+      - '.github/workflows/sbom.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'oas-verify/**'
+      - '.github/workflows/sbom.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sbom:
+    name: Generate SBOMs
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-sbom-${{ hashFiles('oas-verify/**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-sbom-
+
+      - name: Build oas-verify
+        run: |
+          cd oas-verify
+          cargo build --release
+
+      - name: Create SBOM output directory
+        run: mkdir -p sbom
+
+      - name: Generate SBOM for sample OpenAPI specs
+        run: |
+          OAS_VERIFY_BIN="./oas-verify/target/release/oas-verify"
+
+          # Test with a simple spec
+          cat > /tmp/test-spec.yaml << 'EOF'
+          openapi: 3.1.0
+          info:
+            title: Test API
+            version: 1.0.0
+          paths:
+            /users:
+              get:
+                summary: List users
+                responses:
+                  '200':
+                    description: Success
+                    content:
+                      application/json:
+                        schema:
+                          type: array
+                          items:
+                            $ref: '#/components/schemas/User'
+          components:
+            schemas:
+              User:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  name:
+                    type: string
+          EOF
+
+          # Generate SPDX SBOM
+          $OAS_VERIFY_BIN sbom /tmp/test-spec.yaml --format spdx > sbom/test-spec.spdx.json
+
+          # Generate CycloneDX SBOM
+          $OAS_VERIFY_BIN sbom /tmp/test-spec.yaml --format cyclonedx > sbom/test-spec.cyclonedx.json
+
+      - name: Generate SBOMs for Torture Suite samples
+        run: |
+          OAS_VERIFY_BIN="./oas-verify/target/release/oas-verify"
+
+          # Generate SBOMs for a few test cases
+          find oas-torture-suite/cases -name "openapi.yaml" -type f | sort | head -10 | while read spec; do
+            case_dir=$(dirname "$spec")
+            case_name=$(basename "$case_dir")
+            echo "Generating SBOM for $case_name..."
+
+            # Generate SPDX format
+            $OAS_VERIFY_BIN sbom "$spec" --format spdx > "sbom/${case_name}.spdx.json" 2>/dev/null || true
+
+            # Generate CycloneDX format
+            $OAS_VERIFY_BIN sbom "$spec" --format cyclonedx > "sbom/${case_name}.cyclonedx.json" 2>/dev/null || true
+          done
+
+      - name: Validate SBOM structure
+        run: |
+          # Verify SBOMs are valid JSON
+          for sbom_file in sbom/*.json; do
+            if [ -f "$sbom_file" ]; then
+              echo "Validating $sbom_file..."
+              jq empty "$sbom_file" || echo "Warning: $sbom_file is not valid JSON"
+            fi
+          done
+
+          # Count SBOMs generated
+          SPDX_COUNT=$(find sbom -name "*.spdx.json" | wc -l)
+          CYCLONEDX_COUNT=$(find sbom -name "*.cyclonedx.json" | wc -l)
+
+          echo "Generated $SPDX_COUNT SPDX SBOMs"
+          echo "Generated $CYCLONEDX_COUNT CycloneDX SBOMs"
+
+      - name: Upload SBOM artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sboms-${{ github.run_number }}
+          path: sbom/
+          retention-days: 30
+
+      - name: Generate SBOM summary
+        if: always()
+        run: |
+          echo "## SBOM Generation Summary" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "- Run ID: ${{ github.run_id }}" >> $GITHUB_STEP_SUMMARY
+          echo "- SHA: ${{ github.sha }}" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+
+          # Count SBOMs
+          SPDX_COUNT=$(find sbom -name "*.spdx.json" 2>/dev/null | wc -l)
+          CYCLONEDX_COUNT=$(find sbom -name "*.cyclonedx.json" 2>/dev/null | wc -l)
+
+          echo "| Format | Count |" >> $GITHUB_STEP_SUMMARY
+          echo "|--------|-------|" >> $GITHUB_STEP_SUMMARY
+          echo "| SPDX | $SPDX_COUNT |" >> $GITHUB_STEP_SUMMARY
+          echo "| CycloneDX | $CYCLONEDX_COUNT |" >> $GITHUB_STEP_SUMMARY
