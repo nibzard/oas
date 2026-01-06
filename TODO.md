@@ -70,6 +70,7 @@ Suggested owners (rename to your team):
 	•	[E2] ~~Add a rule entry template including fields: id, level, spec_ref, description, status, tests_pass, tests_fail.~~ [rule-catalog] [COMPLETED 2026-01-05: Template schema exists in oas31.rules.yaml with all required fields (id, oas_version, level, spec_ref, description, status, tests_pass, tests_fail). Seven active rules already defined using this template.]
 	•	[E2] ~~Add a rule catalog linter script that validates required fields and unique IDs.~~ [rule-catalog] [COMPLETED 2026-01-05 (5c433ca): Created rules/lint-rules.sh bash script that validates rule catalog YAML files. Checks for duplicate rule IDs (format: OAS{MAJOR}{MINOR}.{AREA}.{RULE_NAME}), missing required fields (id, level, spec_ref, description, status), invalid level values (must be must/should/may/tool), invalid status values (active/proposed/deprecated), and malformed spec_ref URLs. Added Makefile with 'lint-rules' target. Validated with test cases covering duplicates, missing fields, and invalid formats. Exits with code 1 on validation failure.]
 	•	[E2] Add a CI check that fails if rule IDs are duplicated or missing required fields. [rule-catalog, ci-ops] [COMPLETED 2026-01-05 (2d5f593): GitHub Actions workflow (.github/workflows/lint-rules.yml) runs rules/lint-rules.sh on PRs. Fixed linter bugs: duplicate ID detection (was only checking adjacent duplicates, now checks all), YAML parsing (fixed yq query to properly extract all rule IDs), field validation (improved error messages).]
+	•	[E2] Synchronize rule catalog with actual test cases (update tests_pass/tests_fail counts, add missing rules). [rule-catalog] [COMPLETED 2026-01-06 (46b2226): Updated tests_pass/tests_fail for 37 rules based on actual test case counts. Added 17 missing rule entries referenced in test cases (INFO field requirements, OPERATION responses, PARAMETER rules, REQUEST_BODY/RESPONSE/MEDIA_TYPE rules, REF remote blocked, COMPONENTS invalid type, SECURITY scheme rules). Fixed YAML syntax issues. Linter passes with 0 errors, 0 warnings. Total: 54 rules in catalog with accurate test coverage tracking.]
 
 3B) Initial rule extraction (split ownership, minimal overlap)
 
@@ -122,7 +123,7 @@ Suggested owners (rename to your team):
 Rule of work: For every "active" rule, create one PASS and one FAIL test case directory.
 This is how we hit 100+ tests quickly without overlap.
 
-Milestone: 67/100 test cases created (40 baseline + 27 new 2026-01-06). 33 remaining for v0.1 launch.
+Milestone: 103/100+ test cases created. Target achieved and exceeded.
 
 4A) Shared mechanics
 	•	~~[E1] Add a case-lint script that checks each case dir has all required files. [suite-harness]~~ [COMPLETED 2026-01-05: Created cases/lint-cases.sh script (commit 3833f26)]
@@ -168,6 +169,7 @@ Milestone: 67/100 test cases created (40 baseline + 27 new 2026-01-06). 33 remai
 	•	[E3] Create FAIL case that attempts remote $ref fetch (expected tool-policy failure code). [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/11-refs/remote-ref-blocked/ with openapi.yaml (OAS doc with remote https $ref), expect.json (FAIL with OAS31.REF.REMOTE_BLOCKED), rationale.md documenting security policy: offline-by-default, SSRF prevention, requires --allow-remote-ref flag, tags.json, and added rule to catalog.]
 	•	[E3] ~~Create PASS case with all $ref local-only (no network needed).~~ [test-case-gen] [COMPLETED 2026-01-05: Test case exists at /home/niko/oas/oas-torture-suite/cases/11-refs/valid-all-local-refs/ with all required files.]
 	•	[E3] ~~Create PASS case for Components subsections being objects.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/08-components/valid-components-objects/ with openapi.yaml (all 9 standard subsections properly defined as objects), expect.json (PASS), tags.json (category: components, rules: OAS31.COMPONENTS.INVALID_KEY_FORMAT), and rationale.md documenting spec reference to OAS 3.1 §4.8.16.]
+	•	[E3] Create PASS case for valid component types (all 10 subsections as objects). [test-case-gen] [COMPLETED 2026-01-06: Created /home/niko/oas/oas-torture-suite/cases/08-components/valid-component-types/ with openapi.yaml (all 10 standard subsections including pathItems properly defined as objects with identifier-format keys), expect.json (PASS), tags.json (category: components, rules: OAS31.COMPONENTS.INVALID_TYPE), and rationale.md documenting spec reference to OAS 3.1 §4.8.16. Fixed in commit 601e19c to use identifier key format (UserById) instead of path template (/users/{id}) per OAS 3.1 spec requirement that component keys match regex ^[a-zA-Z0-9.\-_]+$.]
 	•	[E3] Create FAIL case where components.schemas is not an object (if active rule). [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/08-components/schemas-not-object/ with openapi.yaml (components.schemas as string), expect.json (FAIL with OAS31.COMPONENTS.INVALID_TYPE), rationale.md documenting OAS 3.1 §4.8.16 requirement, tags.json, and added OAS31.COMPONENTS.INVALID_TYPE rule to catalog.]
 	•	[E3] ~~Create FAIL case for components with invalid key format.~~ [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/08-components/components-invalid-key/ with openapi.yaml (schema key "Invalid Schema" containing space character), expect.json (FAIL with OAS31.COMPONENTS.INVALID_KEY_FORMAT), tags.json (category: components, tags: components-object, key-format, validation), and rationale.md documenting spec reference to OAS 3.1 §4.8.16.]
 	•	[E3] Create FAIL case for Schema dialect mismatch signal (tool rule) using a representative snippet. [test-case-gen] [COMPLETED 2026-01-05: Created /home/niko/oas/oas-torture-suite/cases/03-schema/schema-dialect-mismatch/ with openapi.yaml (schema declares Draft 7 but uses Draft 2020-12 keyword dependentSchemas), expect.json (FAIL with OAS31.SCHEMA.DIALECT_MISMATCH), rationale.md documenting JSON Schema version differences, and tags.json.]
@@ -216,6 +218,7 @@ Milestone: 67/100 test cases created (40 baseline + 27 new 2026-01-06). 33 remai
 	•	[E4] Implement parser error reporting with JSON pointer best-effort mapping for syntax errors. [validator-core] [COMPLETED 2026-01-05: Enhanced oas-verify/src/parse/mod.rs with Location struct (line, column, json_pointer), updated ParseError variants to include location, implemented extract_yaml_location() and extract_json_location(), added extract_json_pointer_from_error() for best-effort mapping, 12 unit tests.]
 
 5B) Normalization
+	•	[E4] Fix compilation warnings in oas-verify. [validator-core] [COMPLETED 2026-01-06: Fixed all 11 compilation warnings. All 239 tests pass. Cargo build produces zero warnings. Commit: 9d4c063]
 	•	[E4] Implement internal node type that preserves maps, arrays, scalars, and locations (if available). [validator-core] [COMPLETED 2026-01-05: Created oas-verify/src/node.rs with Location struct (line, column, json_pointer, byte_offset), Node enum with 6 variants (Null/Bool/Number/String/Array/Object), each preserving location metadata, type checking/accessor methods, serde_json::Value conversion (from_json/to_json), 11 unit tests. Updated lib.rs and parse/mod.rs to use new types.]
 	•	[E4] Implement normalization pass that preserves all x-... extension fields. [validator-core] [COMPLETED 2026-01-05: Implemented normalize_document() with normalize_value() recursive helper in oas-verify/src/normalize/mod.rs, count_extension_fields(), is_extension_field(), get_extension_fields(), all x- prefixed fields preserved at any nesting level, 16 unit tests covering root/nested/schema extension preservation.]
 	•	[E4] Implement normalization pass that preserves unknown fields without dropping them. [validator-core] [COMPLETED 2026-01-05: Updated normalize_document() documentation to clarify it preserves x- extensions, unknown/non-standard fields, and standard OAS fields. Added 3 unit tests: test_normalize_preserves_unknown_fields, test_normalize_preserves_unknown_nested_fields, test_normalize_mixed_standard_unknown_extensions. The normalize_document() function was already lossless.]
@@ -363,17 +366,19 @@ Milestone: 67/100 test cases created (40 baseline + 27 new 2026-01-06). 33 remai
 
 
 13) Release checklist (TL owns; atomic steps)
+
+	**BLOCKER: No git remote configured**
+	- Cannot push release tags to remote repository
+	- Team lead must add git remote: `git remote add origin <repository-url>`
+	- All development work complete (103 test cases, all rules, CI/CD, docs)
+	- Local tags exist: oas-verify-v0.1, oas-torture-suite-v0.1
+	- Ready to release once remote configured
+
 	•	[TL] Create oas-torture-suite v0.1 release tag when rule catalog and ≥100 cases exist.
 	•	[TL] Freeze oas-torture-suite v0.1 by pinning suite version in suite.yaml.
 	•	[TL] Create oas-verify v0.1 release tag when it passes 100% of suite v0.1 for OAS 3.1. [COMPLETED 2026-01-06: Fixed all expect.json schema format issues (rule_id, level, json_pointer fields). Implemented OAS31.MEDIA_TYPE.CONTENT_INVALID_TYPE rule. Enhanced OAS31.REF.LOCAL_NOT_FOUND to detect nested refs in components/schemas. Test suite now shows 99/99 passing (100% pass rate for runnable tests). Changes committed in commit 574ce75.]
 	•	[TL] ~~Publish release notes for oas-verify listing supported OAS version and known limitations.~~ [COMPLETED 2026-01-06: Created oas-verify/RELEASE_NOTES.md with comprehensive v0.1 release notes including overview, supported OAS version (3.1), known limitations (JSON Schema validation, $ref resolution), installation, usage examples, test suite results (99/99 passing), architecture overview, and future roadmap.]
 	•	[TL] ~~Publish release notes for oas-torture-suite listing categories, rule count, and reproduction commands.~~ [COMPLETED 2026-01-06: Created oas-torture-suite/RELEASE_NOTES.md with comprehensive v0.1 release notes including overview (101 test cases across 12 categories), rule catalog breakdown, reproduction commands (using harness run-test.sh and verify-suite.sh), test case structure, contribution guidelines, and future roadmap.]
-
-	**BLOCKER: No git remote configured**
-	- Cannot push commits/tags to remote repository
-	- Need to add git remote origin before tags can be shared
-	- Local tags created: oas-verify-v0.1, oas-torture-suite-v0.1
-	- Local commits ready to push: 2a7baf0, f9d7f65, 3019807
 
 
 "Work without overlap" summary (who does what)
