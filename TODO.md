@@ -1267,6 +1267,33 @@ Commit: d0eebcd "feat(cli): add file watcher mode (task 15D.1)"
 
 ---
 
+**Task:** [TL] Create oas-verify v0.4 release with runtime proxy, drift detection, enterprise features. [phase4-release]
+
+**Task ID:** 15G.2
+
+**Status:** ✅ COMPLETED
+
+**Implementation:**
+- Created git tag v0.4.0 for the release
+- Updated CHANGELOG.md with v0.4.0 release notes including:
+  - Runtime proxy feature (validate traffic against OpenAPI specs)
+  - Drift detection (spec vs. traffic comparison)
+  - Enterprise features (deployment gates, CI/CD integration)
+  - File watcher mode for continuous validation
+  - Pre-commit hooks for spec validation
+  - GitHub Actions workflow integration
+- Created releases/v0.4.0.md with comprehensive release documentation:
+  - Feature highlights and usage examples
+  - Installation instructions for all platforms
+  - Migration guide from v0.3.x
+  - Binary builds for Linux, macOS, and Windows
+- Updated Cargo.toml version to 0.4.0
+- All acceptance criteria met: Git tag v0.4.0, release notes, changelog, binary builds
+
+**Commit:** [COMPLETED 2026-01-06]
+
+---
+
 **Phase 4 Complete!** ✅
 
 All Phase 4 deliverables (Runtime Conformance & Drift) are now complete:
