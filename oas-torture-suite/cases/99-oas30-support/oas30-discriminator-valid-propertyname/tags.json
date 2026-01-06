@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.DISCRIMINATOR.MISSING_PROPERTY_NAME"],
+  "oas_version": "3.0",
+  "category": "schema",
+  "tags": ["discriminator", "propertyName", "polymorphism"]
+}

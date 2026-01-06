@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info:
+  title: Valid API Key Location Test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      security:
+        - HeaderAuth: []
+        - QueryAuth: []
+        - CookieAuth: []
+      responses:
+        '200':
+          description: User list
+components:
+  securitySchemes:
+    HeaderAuth:
+      type: apiKey
+      name: X-API-Key
+      in: header
+    QueryAuth:
+      type: apiKey
+      name: api_key
+      in: query
+    CookieAuth:
+      type: apiKey
+      name: session
+      in: cookie

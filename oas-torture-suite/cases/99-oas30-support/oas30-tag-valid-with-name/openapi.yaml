@@ -1,0 +1,20 @@
+openapi: 3.0.3
+info:
+  title: Valid Tag Names Test
+  version: 1.0.0
+tags:
+  - name: users
+    description: Operations about users
+  - name: posts
+    description: Operations about posts
+  - name: admin
+    description: Administrative operations
+paths:
+  /users:
+    get:
+      tags:
+        - users
+      operationId: getUsers
+      responses:
+        '200':
+          description: User list

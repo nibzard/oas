@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.REQUESTBODY.CONTENT_REQUIRED"],
+  "oas_version": "3.0",
+  "category": "request-body",
+  "tags": ["requestBody", "content", "required-field"]
+}

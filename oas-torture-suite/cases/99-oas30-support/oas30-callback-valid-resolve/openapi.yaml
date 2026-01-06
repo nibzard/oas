@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Valid Callback Resolve Test
+  version: 1.0.0
+paths:
+  /subscriptions:
+    post:
+      operationId: createSubscription
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                callbackUrl:
+                  type: string
+      responses:
+        '201':
+          description: Subscription created
+          callbacks:
+            subscriptionCallback:
+              '$request.body#/callbackUrl':
+                post:
+                  operationId: handleCallback
+                  requestBody:
+                    content:
+                      application/json:
+                        schema:
+                          type: object
+                          properties:
+                            event:
+                              type: string
+                  responses:
+                    '200':
+                      description: Callback processed

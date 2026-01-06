@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.SEC.OPENID_URL_REQUIRED"],
+  "oas_version": "3.0",
+  "category": "security",
+  "tags": ["securityScheme", "openIdConnect", "url"]
+}

@@ -1,0 +1,55 @@
+openapi: 3.0.3
+info:
+  title: Valid Path Item Property Names Test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: User list
+    post:
+      operationId: createUser
+      responses:
+        '201':
+          description: User created
+    put:
+      operationId: updateUser
+      responses:
+        '200':
+          description: User updated
+    delete:
+      operationId: deleteUser
+      responses:
+        '204':
+          description: User deleted
+    patch:
+      operationId: patchUser
+      responses:
+        '200':
+          description: User patched
+    options:
+      operationId: optionsUsers
+      responses:
+        '200':
+          description: Options
+    head:
+      operationId: headUsers
+      responses:
+        '200':
+          description: Head
+    trace:
+      operationId: traceUsers
+      responses:
+        '200':
+          description: Trace
+    summary: Users endpoint
+    description: Operations on users
+    servers:
+      - url: https://api.example.com
+    parameters:
+      - name: limit
+        in: query
+        schema:
+          type: integer

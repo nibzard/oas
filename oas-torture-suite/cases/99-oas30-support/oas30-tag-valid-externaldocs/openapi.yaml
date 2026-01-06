@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  title: Valid Tag External Docs Test
+  version: 1.0.0
+tags:
+  - name: users
+    description: User operations
+    externalDocs:
+      description: Find more about users here
+      url: https://docs.example.com/users
+  - name: posts
+    description: Post operations
+    externalDocs:
+      url: https://docs.example.com/posts
+paths:
+  /users:
+    get:
+      tags:
+        - users
+      operationId: getUsers
+      responses:
+        '200':
+          description: User list

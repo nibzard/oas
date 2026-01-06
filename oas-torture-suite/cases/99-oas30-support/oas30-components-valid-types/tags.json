@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.COMPONENTS.INVALID_TYPE"],
+  "oas_version": "3.0",
+  "category": "components",
+  "tags": ["components", "type-validation", "object-type"]
+}

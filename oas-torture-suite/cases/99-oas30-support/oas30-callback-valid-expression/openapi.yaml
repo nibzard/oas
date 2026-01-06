@@ -1,0 +1,43 @@
+openapi: 3.0.3
+info:
+  title: Valid Callback Expression Test
+  version: 1.0.0
+paths:
+  /subscriptions:
+    post:
+      operationId: createSubscription
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Subscription'
+      responses:
+        '201':
+          description: Subscription created
+          callbacks:
+            myEvent:
+              '{$url}':
+                post:
+                  operationId: handleEvent
+                  requestBody:
+                    content:
+                      application/json:
+                        schema:
+                          $ref: '#/components/schemas/Event'
+                  responses:
+                    '200':
+                      description: Event received
+components:
+  schemas:
+    Subscription:
+      type: object
+      properties:
+        url:
+          type: string
+    Event:
+      type: object
+      properties:
+        id:
+          type: string
+        data:
+          type: object

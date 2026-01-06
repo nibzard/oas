@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.TAG.MISSING_NAME"],
+  "oas_version": "3.0",
+  "category": "tags",
+  "tags": ["tag", "name", "required-field"]
+}

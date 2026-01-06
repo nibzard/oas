@@ -1,0 +1,40 @@
+openapi: 3.0.3
+info:
+  title: Valid Encoding Style Test
+  version: 1.0.0
+paths:
+  /search:
+    get:
+      operationId: searchItems
+      parameters:
+        - name: filters
+          in: query
+          style: form
+          explode: true
+          schema:
+            type: object
+            additionalProperties:
+              type: string
+      responses:
+        '200':
+          description: Search results
+  /items/{id}:
+    get:
+      operationId: getItem
+      parameters:
+        - name: id
+          in: path
+          style: simple
+          schema:
+            type: string
+        - name: fields
+          in: query
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        '200':
+          description: Item found

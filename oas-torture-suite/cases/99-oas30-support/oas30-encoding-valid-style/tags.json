@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.ENCODING.VALID_STYLE"],
+  "oas_version": "3.0",
+  "category": "encoding",
+  "tags": ["encoding", "style", "parameter-serialization"]
+}

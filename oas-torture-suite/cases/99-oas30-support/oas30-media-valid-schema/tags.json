@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.MEDIA_TYPE.INVALID_SCHEMA_TYPE"],
+  "oas_version": "3.0",
+  "category": "media-type",
+  "tags": ["mediaType", "schema", "validation"]
+}

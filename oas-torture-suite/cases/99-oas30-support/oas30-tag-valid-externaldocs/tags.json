@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.TAG.VALID_EXTERNALDOCS"],
+  "oas_version": "3.0",
+  "category": "tags",
+  "tags": ["tag", "externalDocs", "validation"]
+}

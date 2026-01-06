@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.PARAMETER.INVALID_IN_VALUE"],
+  "oas_version": "3.0",
+  "category": "parameters",
+  "tags": ["parameter", "in", "enum-values"]
+}

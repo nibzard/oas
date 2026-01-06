@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.CALLBACK.VALID_EXPRESSION"],
+  "oas_version": "3.0",
+  "category": "callbacks",
+  "tags": ["callback", "runtime-expression", "url"]
+}

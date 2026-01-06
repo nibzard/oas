@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.LINK.MISSING_OPERATION_REF"],
+  "oas_version": "3.0",
+  "category": "links",
+  "tags": ["link", "operationRef", "required-field"]
+}

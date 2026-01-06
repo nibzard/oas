@@ -1,0 +1,38 @@
+openapi: 3.0.3
+info:
+  title: Valid Encoding Headers Test
+  version: 1.0.0
+paths:
+  /upload:
+    post:
+      operationId: uploadFile
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                metadata:
+                  type: object
+              encoding:
+                metadata:
+                  contentType: application/json
+                  headers:
+                    X-Request-Id:
+                      description: Request identifier
+                      schema:
+                        type: string
+                    X-Custom-Header:
+                      $ref: '#/components/headers/CustomHeader'
+      responses:
+        '201':
+          description: File uploaded
+components:
+  headers:
+    CustomHeader:
+      description: Custom header definition
+      schema:
+        type: string

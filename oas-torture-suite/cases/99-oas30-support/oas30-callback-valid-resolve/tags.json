@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.CALLBACK.MISSING_REF"],
+  "oas_version": "3.0",
+  "category": "callbacks",
+  "tags": ["callback", "path-item", "resolution"]
+}

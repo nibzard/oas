@@ -1,0 +1,46 @@
+openapi: 3.0.3
+info:
+  title: Valid Link Server and Parameters Test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: User list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/User'
+              links:
+                GetUserById:
+                  operationId: getUserById
+                  server:
+                    url: https://api.example.com
+                  parameters:
+                    id: '$response.body#/0/id'
+                  requestBody: '$response.body#/0'
+  /users/{id}:
+    get:
+      operationId: getUserById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: User found
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string

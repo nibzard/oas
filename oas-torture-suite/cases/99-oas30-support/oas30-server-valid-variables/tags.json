@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.SERVERS.VALID_VARIABLES"],
+  "oas_version": "3.0",
+  "category": "servers",
+  "tags": ["server", "variables", "templating"]
+}

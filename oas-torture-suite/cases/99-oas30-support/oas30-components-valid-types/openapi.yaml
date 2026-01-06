@@ -1,0 +1,71 @@
+openapi: 3.0.3
+info:
+  title: Valid Component Types Test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: User list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+            application/xml:
+              schema:
+                $ref: '#/components/schemas/UserXml'
+components:
+  schemas:
+    User:
+      type: object
+    UserXml:
+      type: object
+  responses:
+    NotFound:
+      description: Resource not found
+    BadRequest:
+      description: Bad request
+  parameters:
+    LimitParam:
+      name: limit
+      in: query
+      schema:
+        type: integer
+    OffsetParam:
+      name: offset
+      in: query
+      schema:
+        type: integer
+  examples:
+    userExample:
+      value:
+        id: "123"
+        name: "Test User"
+  requestBodies:
+    CreateUserBody:
+      content:
+        application/json:
+          schema:
+            type: object
+  headers:
+    RateLimit:
+      description: Rate limit
+      schema:
+        type: integer
+  securitySchemes:
+    api_key:
+      type: apiKey
+      name: X-API-Key
+      in: header
+  links:
+    GetUserLink:
+      operationId: getUser
+  callbacks:
+    webhookCallback:
+      '{$url}':
+        post:
+          responses:
+            '200':
+              description: Callback received

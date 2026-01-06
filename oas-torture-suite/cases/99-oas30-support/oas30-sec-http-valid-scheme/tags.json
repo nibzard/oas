@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.SEC.HTTP_MISSING_SCHEME"],
+  "oas_version": "3.0",
+  "category": "security",
+  "tags": ["securityScheme", "http", "scheme"]
+}

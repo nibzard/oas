@@ -1,0 +1,38 @@
+openapi: 3.0.3
+info:
+  title: Valid OAuth2 Flows Test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      security:
+        - oauth2Auth:
+            - read:users
+            - write:users
+      responses:
+        '200':
+          description: User list
+components:
+  securitySchemes:
+    oauth2Auth:
+      type: oauth2
+      flows:
+        implicit:
+          authorizationUrl: https://example.com/oauth/authorize
+          scopes:
+            read:users: Read users
+            write:users: Write users
+        password:
+          tokenUrl: https://example.com/oauth/token
+          scopes:
+            read:users: Read users
+        clientCredentials:
+          tokenUrl: https://example.com/oauth/token
+          scopes:
+            read:users: Read users
+        authorizationCode:
+          authorizationUrl: https://example.com/oauth/authorize
+          tokenUrl: https://example.com/oauth/token
+          scopes:
+            read:users: Read users

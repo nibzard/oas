@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.REF.CYCLE_DETECTED"],
+  "oas_version": "3.0",
+  "category": "refs",
+  "tags": ["ref", "cycles", "validation"]
+}

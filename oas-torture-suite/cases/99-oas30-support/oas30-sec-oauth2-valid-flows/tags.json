@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.SEC.OAUTH_FLOWS_REQUIRED"],
+  "oas_version": "3.0",
+  "category": "security",
+  "tags": ["securityScheme", "oauth2", "flows"]
+}

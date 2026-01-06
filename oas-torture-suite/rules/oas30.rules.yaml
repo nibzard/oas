@@ -78,7 +78,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#reference-object"
     description: $ref cycles must be detected and reported
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   - id: OAS30.REF.LOCAL_NOT_FOUND
@@ -87,7 +87,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#reference-object"
     description: Local $ref JSON Pointer must resolve to an existing node
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.REF.SIBLING_NOT_ALLOWED
@@ -96,7 +96,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#reference-object"
     description: Reference Object MUST NOT contain sibling fields besides $ref in OAS 3.0
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.REF.REMOTE_BLOCKED
@@ -134,7 +134,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#operation-object"
     description: The `operationId` MUST be unique among all operations in the API
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.OPERATION.DUPLICATE_PARAMETERS
@@ -143,7 +143,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#operation-object"
     description: Operation parameters list MUST NOT contain duplicate (name, location) combinations
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.OPERATION.REQUEST_BODY_WITH_GET_METHOD
@@ -172,7 +172,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#parameter-object"
     description: The Parameter Object `name` field is REQUIRED
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.PARAMETER.MISSING_IN
@@ -181,7 +181,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#parameter-object"
     description: The Parameter Object `in` field is REQUIRED
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.PARAMETER.INVALID_IN_VALUE
@@ -190,7 +190,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#parameter-object"
     description: 'The Parameter Object `in` field MUST be one of: query, header, path, or cookie'
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.PARAMETER.PATH_REQUIRED_MUST_BE_TRUE
@@ -199,7 +199,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#parameter-object"
     description: 'For `in: path`, the Parameter Object `required` field is REQUIRED and MUST be true'
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 2
 
   # Request Body Object rules
@@ -209,7 +209,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#request-body-object"
     description: The RequestBody Object `content` field is REQUIRED
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   # Media Type Object rules
@@ -219,7 +219,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#media-type-object"
     description: The `content` field in RequestBody and Response Objects MUST be an object/map
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.MEDIA_TYPE.INVALID_SCHEMA_TYPE
@@ -228,7 +228,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#media-type-object"
     description: If Media Type Object `schema` is present, it must be a valid Schema Object
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   # Components Object rules (Note: OAS 3.0 uses "paths" and "definitions" vs OAS 3.1's "components")
@@ -238,7 +238,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#components-object"
     description: Component map keys MUST match the regex pattern ^[a-zA-Z0-9.\-_]+$
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.COMPONENTS.INVALID_TYPE
@@ -247,7 +247,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#components-object"
     description: Components subsections (schemas, parameters, responses, etc.) MUST be objects, not arrays, strings, or other types
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   # Security Scheme Object rules
@@ -266,7 +266,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#security-scheme-object"
     description: 'The Security Scheme Object `type` field MUST be one of: apiKey, http, mutualTLS, oauth2, openIdConnect'
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.SEC.APIKEY_MISSING_NAME
@@ -275,7 +275,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#security-scheme-object"
     description: 'For `type: apiKey`, the `name` field is REQUIRED'
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.SEC.APIKEY_MISSING_IN
@@ -284,7 +284,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#security-scheme-object"
     description: 'For `type: apiKey`, the `in` field is REQUIRED and MUST be one of: query, header, or cookie'
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   - id: OAS30.SEC.HTTP_MISSING_SCHEME
@@ -293,7 +293,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#security-scheme-object"
     description: 'For `type: http`, the `scheme` field is REQUIRED'
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   - id: OAS30.SEC.OAUTH_FLOWS_REQUIRED
@@ -302,7 +302,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#security-scheme-object"
     description: 'For `type: oauth2`, the `flows` field is REQUIRED'
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   - id: OAS30.SEC.OPENID_URL_REQUIRED
@@ -311,7 +311,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#security-scheme-object"
     description: 'For `type: openIdConnect`, the `openIdConnectUrl` field is REQUIRED'
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   # Path Item Object rules
@@ -321,7 +321,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#path-item-object"
     description: Path Item Object property names MUST NOT be $ref or any HTTP method name (get, put, post, delete, options, head, patch, trace)
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   # Tag Object rules
@@ -331,7 +331,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#tag-object"
     description: Tag Object MUST contain a name field
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 1
 
   - id: OAS30.TAG.VALID_EXTERNALDOCS
@@ -340,7 +340,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#tag-object"
     description: Tag Object may contain externalDocs following External Documentation Object structure
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   # Server Object rules
@@ -350,7 +350,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#server-object"
     description: Server URL variables must be properly defined with default values and valid enum/description
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   - id: OAS30.STRUCT.SERVER_MISSING_URL
@@ -369,7 +369,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#link-object"
     description: Link Object MUST contain either operationRef or operationId
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   - id: OAS30.LINK.VALID_SERVER_PARAMS
@@ -378,7 +378,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#link-object"
     description: Link Object server and parameters must reference valid definitions
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   # Callback Object rules
@@ -388,7 +388,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#callback-object"
     description: Callback Object expression must resolve to a Path Item Object
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   - id: OAS30.CALLBACK.VALID_EXPRESSION
@@ -397,7 +397,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#callback-object"
     description: Callback expression uses runtime expression syntax {$url#}
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   # Discriminator Object rules (OAS 3.0 specific)
@@ -407,7 +407,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#discriminator-object"
     description: When using discriminator, the `propertyName` field is REQUIRED
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   - id: OAS30.DISCRIMINATOR.INVALID_MAPPING
@@ -416,7 +416,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#discriminator-object"
     description: Discriminator mapping must reference valid schema names
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   # Encoding Object rules (OAS 3.0 specific)
@@ -426,7 +426,7 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#encoding-object"
     description: Encoding style must be valid for the parameter location
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0
 
   - id: OAS30.ENCODING.VALID_HEADERS
@@ -435,5 +435,5 @@ rules:
     spec_ref: "https://spec.openapis.org/oas/v3.0.3.html#encoding-object"
     description: Encoding headers must be valid Header Objects or references
     status: active
-    tests_pass: 0
+    tests_pass: 1
     tests_fail: 0

@@ -1,0 +1,28 @@
+openapi: 3.0.3
+info:
+  title: Valid Server Variables Test
+  version: 1.0.0
+servers:
+  - url: https://{username}.example.com:{port}/api
+    description: API server
+    variables:
+      username:
+        default: api
+        description: Subdomain for the API
+        enum:
+          - api
+          - api-staging
+          - api-dev
+      port:
+        default: "443"
+        description: Port number
+        enum:
+          - "443"
+          - "8443"
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: User list

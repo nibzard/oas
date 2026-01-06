@@ -1,0 +1,23 @@
+openapi: 3.0.3
+info:
+  title: Valid API Key Name Test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      security:
+        - ApiKeyAuth: []
+      responses:
+        '200':
+          description: User list
+components:
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      name: X-API-Key
+      in: header
+    CustomApiKey:
+      type: apiKey
+      name: custom_auth
+      in: query

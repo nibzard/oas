@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.PATHS.RESERVED_OPERATION_NAME"],
+  "oas_version": "3.0",
+  "category": "paths",
+  "tags": ["pathItem", "property-names", "reserved-words"]
+}

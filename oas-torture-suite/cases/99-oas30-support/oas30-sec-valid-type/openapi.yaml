@@ -1,0 +1,35 @@
+openapi: 3.0.3
+info:
+  title: Valid Security Scheme Types Test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: User list
+components:
+  securitySchemes:
+    api_key:
+      type: apiKey
+      name: X-API-Key
+      in: header
+    http_bearer:
+      type: http
+      scheme: bearer
+    http_basic:
+      type: http
+      scheme: basic
+    mutual_tls:
+      type: mutualTLS
+    oauth2:
+      type: oauth2
+      flows:
+        implicit:
+          authorizationUrl: https://example.com/oauth/authorize
+          scopes:
+            read:users: Read users
+    openid:
+      type: openIdConnect
+      openIdConnectUrl: https://example.com/.well-known/openid-configuration

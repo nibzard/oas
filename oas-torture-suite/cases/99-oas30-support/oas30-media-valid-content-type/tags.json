@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS30.MEDIA_TYPE.CONTENT_INVALID_TYPE"],
+  "oas_version": "3.0",
+  "category": "media-type",
+  "tags": ["mediaType", "content", "type-validation"]
+}

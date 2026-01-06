@@ -1,0 +1,29 @@
+openapi: 3.0.3
+info:
+  title: Valid Component Key Format Test
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      operationId: getUsers
+      responses:
+        '200':
+          description: User list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+components:
+  schemas:
+    User:
+      type: object
+    UserProfile:
+      $ref: '#/components/schemas/UserProfileExtended'
+    UserProfileExtended:
+      type: object
+    user-address:
+      type: object
+    _internal:
+      type: object
+    Api.Error:
+      type: object
