@@ -246,6 +246,21 @@ enum Commands {
         #[arg(long, default_value = "all")]
         hook_type: String,
     },
+    /// Detect schema drift from traffic logs
+    DriftDetect {
+        /// Path to OpenAPI specification
+        #[arg(long)]
+        spec: String,
+        /// Path to traffic log file (JSON lines)
+        #[arg(long)]
+        traffic_log: String,
+        /// Output path for drift report
+        #[arg(long)]
+        output: String,
+        /// Maximum allowed drift operations before failing (0 = no limit)
+        #[arg(long, default_value = "0")]
+        drift_threshold: usize,
+    },
 }
 
 /// Suite JSON output format (matches harness ValidationResult)
@@ -2134,6 +2149,107 @@ exit 0
                 eprintln!("No oas-verify hooks found to remove");
             } else {
                 eprintln!("\nUninstalled {} hook(s)", removed_count);
+            }
+        }
+        Commands::DriftDetect { spec, traffic_log, output, drift_threshold } => {
+            use oas_verify::proxy::DriftDetector;
+
+            let spec_path = Path::new(&spec);
+            let traffic_log_path = Path::new(&traffic_log);
+            let output_path = Path::new(&output);
+
+            // Load OpenAPI spec
+            let doc = match load_file(spec_path) {
+                Ok(doc) => doc,
+                Err(e) => {
+                    eprintln!("Error loading OpenAPI spec: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Create drift detector
+            let detector = DriftDetector::new();
+
+            // Read traffic log
+            let traffic_content = match std::fs::read_to_string(traffic_log_path) {
+                Ok(content) => content,
+                Err(e) => {
+                    eprintln!("Error reading traffic log: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Parse traffic log (JSON lines format)
+            let mut processed_count = 0;
+            for line in traffic_content.lines() {
+                let line = line.trim();
+                if line.is_empty() {
+                    continue;
+                }
+
+                // Parse traffic entry
+                if let Ok(entry) = serde_json::from_str::<serde_json::Value>(line) {
+                    let method = entry.get("method").and_then(|m| m.as_str()).unwrap_or("GET");
+                    let path = entry.get("path").and_then(|p| p.as_str()).unwrap_or("/");
+                    let status = entry.get("status").and_then(|s| s.as_u64()).unwrap_or(200) as u16;
+                    let operation_id = format!("{}_{}", method.to_lowercase(), path.replace("/", "_"));
+
+                    // Extract response body if available
+                    let response_body = entry.get("response").cloned();
+
+                    // Find operation in spec
+                    let response_schema = doc.pointer(&format!("/paths/{}/{}/responses/{}/content/application~1json/schema",
+                        path.replace("/", "~1"), method.to_lowercase(), status));
+
+                    detector.analyze_response(&operation_id, method, path, status, response_schema, response_body.as_ref());
+                    processed_count += 1;
+                }
+            }
+
+            eprintln!("Analyzed {} traffic entries", processed_count);
+
+            // Generate drift report
+            let report = detector.generate_report();
+
+            // Count operations with drift
+            let drifted_ops = report.operations.iter()
+                .filter(|op| op.drift_count > 0)
+                .count();
+
+            eprintln!("Drift detected in {} operation(s)", drifted_ops);
+
+            // Write report
+            let report_json = match serde_json::to_string_pretty(&report) {
+                Ok(json) => json,
+                Err(e) => {
+                    eprintln!("Error serializing report: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            if let Err(e) = std::fs::write(output_path, report_json) {
+                eprintln!("Error writing report: {}", e);
+                std::process::exit(2);
+            }
+
+            eprintln!("Report written to {}", output_path.display());
+
+            // Check drift threshold
+            if drift_threshold > 0 && drifted_ops > drift_threshold {
+                eprintln!("\n✗ Drift threshold exceeded: {} operations with drift (threshold: {})",
+                    drifted_ops, drift_threshold);
+                std::process::exit(1);
+            }
+
+            if drifted_ops > 0 {
+                eprintln!("\nWarning: Schema drift detected in {} operation(s)", drifted_ops);
+                for op in &report.operations {
+                    if op.drift_count > 0 {
+                        eprintln!("  - {} {} ({} drifts)", op.method, op.path, op.drift_count);
+                    }
+                }
+            } else {
+                eprintln!("\n✓ No schema drift detected");
             }
         }
     }

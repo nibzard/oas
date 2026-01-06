@@ -33,11 +33,11 @@ oas-verify suite --suite-path ../oas-torture-suite
 # Watch spec for changes and re-validate
 oas-verify watch openapi.yaml
 
-# Watch with Torture Suite on each change
-oas-verify watch --run-suite openapi.yaml
+# Detect schema drift from traffic logs
+oas-verify drift-detect --spec openapi.yaml --traffic-log traffic.log --output drift.json
 
-# Watch and exit on error
-oas-verify watch --fail-on-error openapi.yaml
+# Deployment gate: fail if any drift detected
+oas-verify drift-detect --spec openapi.yaml --traffic-log traffic.log --output drift.json --drift-threshold 0
 
 # Install git pre-commit hook for automatic validation
 oas-verify install-hook
@@ -45,6 +45,36 @@ oas-verify install-hook
 # Uninstall git hooks
 oas-verify uninstall-hook
 ```
+
+## Schema Drift Detection
+
+Detect when your actual API behavior deviates from the OpenAPI specification:
+
+```bash
+# Basic drift detection
+oas-verify drift-detect \
+  --spec openapi.yaml \
+  --traffic-log traffic.log \
+  --output drift-report.json
+
+# Deployment gate: fail if ANY drift detected
+oas-verify drift-detect \
+  --spec openapi.yaml \
+  --traffic-log traffic.log \
+  --output drift-report.json \
+  --drift-threshold 0
+
+# Allow some drift before failing
+oas-verify drift-detect \
+  --spec openapi.yaml \
+  --traffic-log traffic.log \
+  --output drift-report.json \
+  --drift-threshold 5
+```
+
+The command exits with code 1 when drift exceeds the threshold, making it ideal for CI/CD deployment gates.
+
+See [examples/ci-cd-deployment-gate.md](../examples/ci-cd-deployment-gate.md) for CI/CD integration examples.
 
 ## Git Hooks
 

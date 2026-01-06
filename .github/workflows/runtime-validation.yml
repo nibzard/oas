@@ -116,26 +116,16 @@ jobs:
           oas-verify drift-detect \
             --spec openapi.yaml \
             --traffic-log traffic.log \
-            --output drift-report.json
+            --output drift-report.json \
+            --drift-threshold 0
 
       - name: Upload drift report
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: drift-report
           path: drift-report.json
           retention-days: 30
-
-      - name: Check for drift
-        run: |
-          if [ -f drift-report.json ]; then
-            DRIFT_COUNT=$(jq '.operations_drift | length' drift-report.json)
-            echo "Drift detected in $DRIFT_COUNT operations"
-
-            if [ "$DRIFT_COUNT" -gt 0 ]; then
-              echo "::warning::Schema drift detected in $DRIFT_COUNT operations"
-              jq '.operations_drift[]' drift-report.json
-            fi
-          fi
 
   coverage-analysis:
     name: Spec Coverage Analysis
