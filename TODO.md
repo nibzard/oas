@@ -1310,10 +1310,111 @@ All Phase 4 deliverables (Runtime Conformance & Drift) are now complete:
 
 ---
 
-**Next Implementable Task (Phase 5):**
+16) Phase 5: Workflow/Tool Verification (Arazzo) — Target: Q1 2027
 
-**Phase 5 tasks not yet defined in TODO.md**
-- Refer to ROADMAP.md Phase 5 for planning
-- Arazzo spec support
-- Multi-spec validation
-- Workflow execution testing
+**Goal:** Validate API workflows and sequences, not just individual specs
+
+**OSS Tier:** Basic Arazzo validation + multi-spec support
+**Enterprise Tier:** Workflow execution testing + advanced analytics
+
+---
+
+16A) Arazzo spec parsing and model (E1/E2 - OSS tier)
+
+Parse Arazzo workflow descriptions into internal validation model.
+
+•	[E1] Research Arazzo specification: understand workflow description model, step dependencies, auth flows, source objects. [phase5-research]
+	→ Acceptance: Research document summarizing Arazzo 1.0 spec, key concepts, validation requirements
+•	[E1] Design Arazzo AST model: workflow, step, dependency, parameter mapping, auth scope. [phase5-design]
+	→ Acceptance: ADR documenting internal representation, mapping from Arazzo YAML/JSON to Rust structs
+•	[E2] Create oas-verify/src/arazzo/ crate with serde models for Arazzo 1.0 spec. [phase5-arazzo-core]
+	→ Acceptance: New crate with Workflow, Step, Dependency, Parameter, Auth objects, YAML/JSON parsing
+•	[E2] Implement Arazzo 1.0 parser: load workflow descriptions, validate against schema. [phase5-arazzo-core]
+	→ Acceptance: CLI command oas-verify parse-arazzo workflow.yaml, prints workflow summary (steps, deps, auth)
+•	[E1] Add basic Arazzo validation: required fields, valid step IDs, non-cyclic dependencies. [phase5-arazzo-validation]
+	→ Acceptance: Reports missing required fields, duplicate step IDs, circular dependency errors
+
+---
+
+16B) Arazzo-to-OpenAPI validation engine (E2/E3 - OSS tier)
+
+Validate that Arazzo workflows correctly reference OpenAPI operations.
+
+•	[E2] Implement workflow source resolution: load referenced OpenAPI specs from source objects. [phase5-multi-spec]
+	→ Acceptance: Loads multiple OpenAPI specs referenced by Arazzo workflow, handles relative/absolute paths
+•	[E3] Implement step-to-operation mapping: match workflow steps to OpenAPI operationIds. [phase5-arazzo-validation]
+	→ Acceptance: Validates each step's operationId exists in referenced spec, parameters map correctly
+•	[E3] Implement parameter mapping validation: workflow parameters → operation parameters. [phase5-arazzo-validation]
+	→ Acceptance: Checks that workflow parameters correctly map to operation path/query/header parameters, reports unmapped params
+•	[E3] Implement auth flow validation: security schemes, scopes, credential passing. [phase5-arazzo-validation]
+	→ Acceptance: Validates auth schemes defined in workflow match operation security requirements, scopes are valid
+•	[E2] Add cross-spec $ref resolution: resolve $refs across workflow and multiple OpenAPI specs. [phase5-multi-spec]
+	→ Acceptance: Resolves $refs that span Arazzo workflow and multiple OpenAPI documents, detects circular refs
+
+---
+
+16C) Multi-spec validation and dependency analysis (E3/E4 - OSS tier)
+
+Validate cross-spec references and detect version compatibility issues.
+
+•	[E3] Implement version compatibility checker: validate OpenAPI versions across referenced specs. [phase5-multi-spec]
+	→ Acceptance: Checks OAS 3.0/3.1/3.2 compatibility, reports incompatibilities (e.g., 3.1 features used with 3.0 spec)
+•	[E4] Implement cross-spec dependency graph: build dependency graph of all specs and workflows. [phase5-multi-spec]
+	→ Acceptance: Graph showing which specs reference which, visualization via dot/mermaid output
+•	[E4] Detect circular dependencies: identify circular $ref chains across specs. [phase5-multi-spec]
+	→ Acceptance: Reports circular reference paths (e.g., spec A → spec B → spec A), suggests refactoring
+•	[E4] Implement multi-spec Torture Suite runner: validate all specs in dependency order. [phase5-multi-spec]
+	→ Acceptance: CLI command oas-verify suite-multi --main spec.yaml --include-deps, runs suite on all specs
+•	[E3] Add cross-spec validation rules to Torture Suite (OAS31.MULTISPEC.*). [phase5-rules]
+	→ Acceptance: New rules: VERSION_MISMATCH, CIRCULAR_DEPENDENCY, MISSING_DEPENDENCY, INCOMPATIBLE_VERSION
+
+---
+
+16D) Mock server and workflow execution testing (E4/E5 - Enterprise tier)
+
+Generate mock servers from specs and test workflow execution.
+
+•	[E4] Design mock server architecture: generate OpenAPI mocks, capture traffic, support Arazzo workflows. [phase5-mock-design]
+	→ Acceptance: ADR documenting mock server design, state management, workflow replay
+•	[E4] Implement mock server generator: create HTTP mocks from OpenAPI specs. [phase5-mock-core]
+	→ Acceptance: CLI command oas-verify mock --spec openapi.yaml --port 8080, serves mock endpoints with example data
+•	[E5] Implement Arazzo workflow executor: execute workflows against mock servers. [phase5-workflow-exec]
+	→ Acceptance: CLI command oas-verify exec-workflow workflow.yaml, runs workflow, reports failures
+•	[E5] Add traffic capture and validation: capture workflow execution traffic, validate against specs. [phase5-workflow-exec]
+	→ Acceptance: Captures request/response pairs, validates each step against OpenAPI spec, reports violations
+•	[E5] Implement workflow regression testing: detect workflow breakage when specs change. [phase5-workflow-regression]
+	→ Acceptance: Stores baseline workflow executions, compares against current spec, reports breaking changes
+
+---
+
+16E) Integration testing and enterprise features (E5/E6 - Enterprise tier)
+
+Advanced testing, analytics, and CI/CD integration for workflows.
+
+•	[E5] Build workflow test harness: reusable test scenarios, setup/teardown, assertions. [phase5-test-harness]
+	→ Acceptance: Test framework for defining workflow test cases, setup/teardown hooks, assertion helpers
+•	[E6] Implement real traffic capture: proxy mode for capturing live API traffic for workflow validation. [phase5-traffic-capture]
+	→ Acceptance: Proxy that records traffic, generates Arazzo workflow from captured sequence
+•	[E6] Add workflow analytics dashboard: success rates, failure patterns, performance metrics. [phase5-enterprise]
+	→ Acceptance: Web UI showing workflow execution stats, failure breakdown, latency heatmap
+•	[E6] Implement workflow CI/CD gate: block deployments if workflow tests fail. [phase5-cicd]
+	→ Acceptance: GitHub Action workflow that runs workflow tests, fails PR if tests fail
+•	[E5] Add workflow Torture Suite cases (100+ cases): valid workflows, invalid dependencies, auth failures. [phase5-tests]
+	→ Acceptance: cases/30-arazzo/ with PASS/FAIL cases for workflow structure, cross-spec refs, auth flows
+
+---
+
+16F) Documentation and release (E1/E6 - all tiers)
+
+Documentation, examples, and v0.5 release.
+
+•	[E1] Write PHASE5.md documentation: Arazzo concepts, multi-spec validation, workflow testing. [phase5-docs]
+	→ Acceptance: Comprehensive guide covering Arazzo spec, workflow authoring, multi-spec setup, mock servers
+•	[E2] Create example workflows: real-world API sequences (auth, CRUD, pagination, webhooks). [phase5-examples]
+	→ Acceptance: examples/workflows/ directory with documented Arazzo workflows for common patterns
+•	[E6] Write "Multi-Spec Validation Guide" with best practices, dependency management. [phase5-docs]
+	→ Acceptance: Guide covering spec organization, dependency graphs, version compatibility, circular ref avoidance
+•	[E1] Add Arazzo rules to Torture Suite catalog (OAS31.WORKFLOW.*). [phase5-rules]
+	→ Acceptance: Rules for workflow structure, step dependencies, parameter mapping, auth flow correctness
+•	[E6] Create oas-verify v0.5 release: Arazzo support, multi-spec validation, workflow testing. [phase5-release]
+	→ Acceptance: Git tag v0.5.0, release notes, CHANGELOG.md, binary builds, documentation updates
