@@ -15,7 +15,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
-use crate::proxy::{BufferedBody, ProxyConfig, RequestValidator};
+use crate::proxy::{BufferedBody, ProxyConfig, RequestValidator, ViolationsReporter};
 use serde_json::json;
 
 /// Validation proxy server
@@ -26,6 +26,7 @@ use serde_json::json;
 pub struct ProxyServer {
     config: Arc<ProxyConfig>,
     validator: Option<Arc<RequestValidator>>,
+    violations_reporter: Option<Arc<ViolationsReporter>>,
 }
 
 impl ProxyServer {
@@ -34,6 +35,7 @@ impl ProxyServer {
         Self {
             config: Arc::new(config),
             validator: None,
+            violations_reporter: None,
         }
     }
 
@@ -43,6 +45,7 @@ impl ProxyServer {
         Ok(Self {
             config: Arc::new(config),
             validator: Some(Arc::new(validator)),
+            violations_reporter: None,
         })
     }
 
@@ -57,6 +60,16 @@ impl ProxyServer {
         self.validator.as_ref()
     }
 
+    /// Set the violations reporter for logging validation violations
+    pub fn set_violations_reporter(&mut self, reporter: Option<ViolationsReporter>) {
+        self.violations_reporter = reporter.map(Arc::new);
+    }
+
+    /// Get a reference to the violations reporter
+    pub fn violations_reporter(&self) -> Option<&Arc<ViolationsReporter>> {
+        self.violations_reporter.as_ref()
+    }
+
     /// Start the proxy server
     ///
     /// Binds to the configured address and begins accepting connections.
@@ -68,20 +81,30 @@ impl ProxyServer {
         println!("Proxy server listening on {}", addr);
 
         let validator = self.validator.clone();
+        let violations_reporter = self.violations_reporter.clone();
 
         loop {
             let (stream, _) = listener.accept().await?;
             let io = TokioIo::new(stream);
 
             let validator = validator.clone();
+            let violations_reporter = violations_reporter.clone();
 
             tokio::task::spawn(async move {
                 let service = service_fn(move |req: Request<Incoming>| {
                     let validator = validator.clone();
+                    let violations_reporter = violations_reporter.clone();
                     async move {
                         // Validate the request if validator is configured
                         if let Some(v) = validator {
                             let result = v.validate_request(&req).await;
+
+                            // Log violations if reporter is configured
+                            if let Some(ref reporter) = violations_reporter {
+                                if !result.is_valid {
+                                    let _ = reporter.record_violations(&result.violations);
+                                }
+                            }
 
                             if !result.is_valid {
                                 // Validation failed - return 400 Bad Request with violations

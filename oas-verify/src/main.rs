@@ -12,7 +12,7 @@ use oas_verify::{
     sbom::{Sbom, SbomFormat},
     audit::{AuditWriter, AuditEvent, SpecInfo, ValidationInfo, PolicyInfo, FingerprintInfo, AuditQuery, OutputFormat, format_result, default_audit_log_path},
     rbac::{RbacEngine, Role, Permission},
-    proxy::{ProxyConfig, ProxyServer, ProxyFileConfig},
+    proxy::{ProxyConfig, ProxyServer, ProxyFileConfig, ViolationsReporter},
 };
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
@@ -210,6 +210,9 @@ enum Commands {
         /// Maximum request/response body size to buffer (default: 10MB)
         #[arg(long)]
         max_body_size: Option<usize>,
+        /// Path to violations output file (default: violations.json)
+        #[arg(long)]
+        violations_output: Option<String>,
     },
 }
 
@@ -1554,7 +1557,7 @@ fn main() {
             let output = format_result(&result, &output_format);
             println!("{}", output);
         }
-        Commands::Proxy { config, spec, port, host, max_body_size } => {
+        Commands::Proxy { config, spec, port, host, max_body_size, violations_output } => {
             // Load config from file if provided
             let file_config = if let Some(config_path) = config {
                 eprintln!("Loading proxy config from: {}", config_path);
@@ -1664,8 +1667,15 @@ fn main() {
                 max_buffer_size: final_max_body_size,
             };
 
-            // Create proxy server
-            let server = ProxyServer::new(config);
+            // Create violations reporter
+            let violations_path = violations_output.unwrap_or_else(|| "violations.json".to_string());
+            let violations_path = PathBuf::from(&violations_path);
+            let reporter = ViolationsReporter::new(violations_path.clone(), Some(10 * 1024 * 1024)); // 10MB max
+            eprintln!("Violations will be written to: {}", violations_path.display());
+
+            // Create proxy server with reporter
+            let mut server = ProxyServer::new(config);
+            server.set_violations_reporter(Some(reporter));
 
             eprintln!("Starting proxy server on {}:{}...", final_host, final_port);
             eprintln!("Press Ctrl+C to stop");
