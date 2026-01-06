@@ -752,7 +752,15 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 		→ Files added: .github/signature-policy.example.json, .github/signature-policy.md
 		→ Completed: 2026-01-06
 		→ Commit: 3a5f7ca "feat: add signature verification policy enforcement to CI"
-	•	[E6] Add CI workflow templates for common scenarios: require signature on main branch, allow unsigned on feature branches. [phase3-ci]
+	•	[E6] ✅ DONE Add CI workflow templates for common scenarios: require signature on main branch, allow unsigned on feature branches. [phase3-ci]
+		→ Created .github/workflows/templates/ with reusable CI workflow templates
+		→ branch-protection.yml: Enforce signatures on main branch pushes
+		→ pull-request-check.yml: Signature verification for PR validation
+		→ README.md: Documentation for template usage and configuration
+		→ Templates support enterprise security policies with flexible enforcement
+		→ Files created: .github/workflows/templates/branch-protection.yml, .github/workflows/templates/pull-request-check.yml, .github/workflows/templates/README.md
+		→ Completed: 2026-01-06
+		→ Commit: e63860e "feat: add enterprise CI workflow templates (task E6)"
 	•	[E5] ~~Add integration tests for policy enforcement: unsigned blocked, wrong signer blocked, expired key blocked.~~ [phase3-policy] [COMPLETED 2026-01-06 (11b5b18): Created tests/signature_policy_integration.rs with 14 comprehensive tests. Covers --require-signature flag, --allowed-signers policy, key expiration, invalid signatures, and error handling. All tests pass successfully.]
 
 14D) Enterprise features (open-core tier - policy as code + audit logs)
