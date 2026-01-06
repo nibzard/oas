@@ -1108,8 +1108,16 @@ Ensure runtime validation is itself validated and documented.
 			- traffic_generator.rs: Traffic generation engine with configurable load patterns, rates, scenarios
 			- scenarios.rs: Test scenario definitions (valid requests, schema violations, auth failures, etc.)
 			- Comprehensive README with architecture diagrams, usage examples, and test workflows
-	•	[E2] Add Torture Suite test cases for runtime validation (50+ cases). [phase4-tests]
+	•	[E2] ~~Add Torture Suite test cases for runtime validation (50+ cases).~~ ✅ [phase4-tests]
 		→ Acceptance: cases/20-runtime/ with PASS/FAIL cases for operation matching, schema validation, drift detection
+		→ Implementation (commit 69d6fb2):
+			- 51 test cases in cases/20-runtime/
+			- 9 undefined operation tests (OAS31.RUNTIME.UNDEFINED_OPERATION)
+			- 10 schema drift tests (OAS31.RUNTIME.SCHEMA_DRIFT)
+			- 4 deprecated usage tests (OAS31.RUNTIME.DEPRECATED_USAGE)
+			- 5 status code mismatch tests (OAS31.RUNTIME.STATUS_CODE_MISMATCH)
+			- 23+ edge case tests (large payloads, concurrent requests, circular refs, polymorphism)
+			- Each case includes openapi.yaml, expect.json, tags.json, rationale.md
 	•	[E2] Create regression tests for proxy: correct forwarding, no data loss, concurrency safety. [phase4-tests]
 		→ Acceptance: Unit tests in oas-verify/src/proxy/tests/ covering load, concurrent requests, large payloads
 	•	[E6] Write PHASE4.md documentation: architecture, deployment, configuration, drift remediation. [phase4-docs]
@@ -1136,33 +1144,31 @@ Package and release Phase 4 features.
 
 **Next Implementable Task (Phase 4):**
 
-**Task:** [E2] Add Torture Suite test cases for runtime validation (50+ cases). [phase4-tests]
+**Task:** [E2] Create regression tests for proxy: correct forwarding, no data loss, concurrency safety. [phase4-tests]
 
-**Task ID:** 15F.2
+**Task ID:** 15F.3
 
-**Location:** Line 1111
+**Location:** Line 1121
 
 **Acceptance Criteria:**
-1. Create cases/20-runtime/ directory in oas-torture-suite
-2. Add 50+ test cases covering:
-   - Operation matching (exact path, path parameters, query parameters, ambiguous paths)
-   - Request validation (schema violations, type mismatches, missing required fields)
-   - Response validation (status codes, content-type, schema violations)
-   - Drift detection (undefined operations, unused operations, schema drift)
-3. Each case includes: openapi.yaml, expect.json, rationale.md, tags.json
-4. Mix of PASS and FAIL cases for each validation scenario
-5. Covers edge cases: large payloads, concurrent requests, malformed data
+1. Add unit tests in oas-verify/src/proxy/tests/
+2. Test coverage:
+   - Correct request/response forwarding under load
+   - No data loss for large payloads
+   - Concurrent request handling safety
+   - Connection pooling and reuse
+   - Error handling and recovery
+3. Include performance benchmarks
+4. Tests are deterministic and repeatable
 
 **Why this task next:**
-- Builds on completed test harness (15F.1 - just completed)
-- Validates runtime proxy implementation (tasks 15A-15C)
+- Builds on test infrastructure (15F.1, 15F.2 - just completed)
+- Validates proxy implementation quality
 - E2 tier (OSS tier) - no enterprise dependencies
-- Well-defined scope with clear acceptance criteria
-- Unlocks regression test development (15F.3)
-- Core to OSS hero claim: "Most standards-compliant validator backed by public Torture Suite"
+- Essential for production readiness
+- Unlocks documentation and deployment tasks
 
 **Dependencies:**
 - Test harness infrastructure (15F.1) ✅ DONE
+- Test cases (15F.2) ✅ DONE
 - Runtime proxy implementation (15A-15C) ✅ DONE
-- Torture Suite structure (Phase 1) ✅ DONE
-- No external dependencies
