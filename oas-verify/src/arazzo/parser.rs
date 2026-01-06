@@ -110,6 +110,9 @@ fn validate_arazzo(desc: &ArazzoDescription) -> ArazzoParseResult<()> {
         validate_workflow(workflow)?;
     }
 
+    // Check for circular dependencies between workflows
+    validate_workflow_dependencies(&desc.workflows)?;
+
     Ok(())
 }
 
@@ -125,16 +128,112 @@ fn validate_workflow(workflow: &super::types::Workflow) -> ArazzoParseResult<()>
         ));
     }
 
-    // Validate each step
-    for (idx, step) in workflow.steps.iter().enumerate() {
+    // Check for duplicate step IDs
+    let mut seen_step_ids = std::collections::HashSet::new();
+    for step in &workflow.steps {
         if step.step_id.is_empty() {
             return Err(ArazzoParseError::ValidationError(
-                format!("Workflow '{}', step {}: stepId is required", workflow.workflow_id, idx)
+                format!("Workflow '{}' contains a step with empty stepId", workflow.workflow_id)
+            ));
+        }
+        if !seen_step_ids.insert(&step.step_id) {
+            return Err(ArazzoParseError::ValidationError(
+                format!("Workflow '{}' contains duplicate stepId: '{}'", workflow.workflow_id, step.step_id)
             ));
         }
     }
 
     Ok(())
+}
+
+/// Validate workflow dependencies for cycles
+///
+/// Uses depth-first search to detect circular dependencies between workflows.
+/// A circular dependency occurs when workflow A depends on B, B depends on C,
+/// and C depends on A (directly or transitively).
+fn validate_workflow_dependencies(workflows: &[super::types::Workflow]) -> ArazzoParseResult<()> {
+    use std::collections::{HashMap, HashSet};
+
+    // Build adjacency map: workflow_id -> dependencies
+    let mut dep_map: HashMap<String, Vec<String>> = HashMap::new();
+    let mut workflow_ids: HashSet<String> = HashSet::new();
+
+    for wf in workflows {
+        workflow_ids.insert(wf.workflow_id.clone());
+        let deps = wf.depends_on.clone().unwrap_or_default();
+        if !deps.is_empty() {
+            dep_map.insert(wf.workflow_id.clone(), deps);
+        }
+    }
+
+    // Verify all dependencies reference valid workflows
+    for (wf_id, deps) in &dep_map {
+        for dep in deps {
+            if !workflow_ids.contains(dep) {
+                return Err(ArazzoParseError::ValidationError(
+                    format!("Workflow '{}' depends on non-existent workflow '{}'", wf_id, dep)
+                ));
+            }
+        }
+    }
+
+    // Detect cycles using DFS
+    let mut visiting = HashSet::new();
+    let mut visited = HashSet::new();
+
+    for wf_id in &workflow_ids {
+        if !visited.contains(wf_id) {
+            if let Some(cycle) = detect_cycle_dfs(wf_id, &dep_map, &mut visiting, &mut visited) {
+                return Err(ArazzoParseError::ValidationError(
+                    format!("Circular dependency detected in workflows: {}", cycle.join(" -> "))
+                ));
+            }
+        }
+    }
+
+    Ok(())
+}
+
+/// Depth-first search to detect cycles in dependency graph
+///
+/// Returns the cycle path if one is found, None otherwise.
+fn detect_cycle_dfs(
+    node: &str,
+    dep_map: &std::collections::HashMap<String, Vec<String>>,
+    visiting: &mut std::collections::HashSet<String>,
+    visited: &mut std::collections::HashSet<String>,
+) -> Option<Vec<String>> {
+    if visited.contains(node) {
+        return None;
+    }
+
+    if visiting.contains(node) {
+        // Found a cycle
+        return Some(vec![node.to_string()]);
+    }
+
+    visiting.insert(node.to_string());
+
+    if let Some(deps) = dep_map.get(node) {
+        for dep in deps {
+            if let Some(mut cycle) = detect_cycle_dfs(dep, dep_map, visiting, visited) {
+                cycle.push(node.to_string());
+                // Check if we've completed the cycle back to the start
+                if cycle.first() == cycle.last() {
+                    return Some(cycle);
+                }
+                // Otherwise continue building the path
+                if cycle.len() > 1 && cycle.first() == Some(&dep.to_string()) {
+                    return Some(cycle);
+                }
+            }
+        }
+    }
+
+    visiting.remove(node);
+    visited.insert(node.to_string());
+
+    None
 }
 
 /// Summary information about an Arazzo workflow description
@@ -431,5 +530,167 @@ workflows:
         assert_eq!(wf2.workflow_id, "authenticate");
         assert_eq!(wf2.step_count, 1);
         assert!(wf2.depends_on.is_empty());
+    }
+
+    #[test]
+    fn test_validate_duplicate_step_ids() {
+        let yaml = r#"
+arazzo: 1.0.1
+info:
+  title: Test
+  version: 1.0.0
+sourceDescriptions:
+  - name: test-api
+    url: openapi.yaml
+workflows:
+  - workflowId: testWorkflow
+    steps:
+      - stepId: step1
+        operationId: op1
+      - stepId: step1
+        operationId: op2
+"#;
+
+        let desc = parse_arazzo_yaml(yaml).unwrap();
+        let result = validate_arazzo(&desc);
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert!(err.to_string().contains("duplicate stepId"));
+        assert!(err.to_string().contains("step1"));
+    }
+
+    #[test]
+    fn test_validate_circular_workflow_dependencies() {
+        let yaml = r#"
+arazzo: 1.0.1
+info:
+  title: Test
+  version: 1.0.0
+sourceDescriptions:
+  - name: test-api
+    url: openapi.yaml
+workflows:
+  - workflowId: workflowA
+    dependsOn:
+      - workflowB
+    steps:
+      - stepId: step1
+        operationId: op1
+  - workflowId: workflowB
+    dependsOn:
+      - workflowC
+    steps:
+      - stepId: step1
+        operationId: op2
+  - workflowId: workflowC
+    dependsOn:
+      - workflowA
+    steps:
+      - stepId: step1
+        operationId: op3
+"#;
+
+        let desc = parse_arazzo_yaml(yaml).unwrap();
+        let result = validate_arazzo(&desc);
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert!(err.to_string().contains("Circular dependency"));
+    }
+
+    #[test]
+    fn test_validate_invalid_workflow_dependency() {
+        let yaml = r#"
+arazzo: 1.0.1
+info:
+  title: Test
+  version: 1.0.0
+sourceDescriptions:
+  - name: test-api
+    url: openapi.yaml
+workflows:
+  - workflowId: workflowA
+    dependsOn:
+      - nonexistentWorkflow
+    steps:
+      - stepId: step1
+        operationId: op1
+  - workflowId: workflowB
+    steps:
+      - stepId: step1
+        operationId: op2
+"#;
+
+        let desc = parse_arazzo_yaml(yaml).unwrap();
+        let result = validate_arazzo(&desc);
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert!(err.to_string().contains("non-existent workflow"));
+    }
+
+    #[test]
+    fn test_validate_valid_workflow_dependencies() {
+        let yaml = r#"
+arazzo: 1.0.1
+info:
+  title: Test
+  version: 1.0.0
+sourceDescriptions:
+  - name: test-api
+    url: openapi.yaml
+workflows:
+  - workflowId: workflowA
+    dependsOn:
+      - workflowB
+      - workflowC
+    steps:
+      - stepId: step1
+        operationId: op1
+  - workflowId: workflowB
+    steps:
+      - stepId: step1
+        operationId: op2
+  - workflowId: workflowC
+    dependsOn:
+      - workflowB
+    steps:
+      - stepId: step1
+        operationId: op3
+"#;
+
+        let desc = parse_arazzo_yaml(yaml).unwrap();
+        let result = validate_arazzo(&desc);
+        assert!(result.is_ok(), "Should validate valid DAG dependencies");
+    }
+
+    #[test]
+    fn test_validate_direct_circular_workflow_dependency() {
+        let yaml = r#"
+arazzo: 1.0.1
+info:
+  title: Test
+  version: 1.0.0
+sourceDescriptions:
+  - name: test-api
+    url: openapi.yaml
+workflows:
+  - workflowId: workflowA
+    dependsOn:
+      - workflowB
+    steps:
+      - stepId: step1
+        operationId: op1
+  - workflowId: workflowB
+    dependsOn:
+      - workflowA
+    steps:
+      - stepId: step1
+        operationId: op2
+"#;
+
+        let desc = parse_arazzo_yaml(yaml).unwrap();
+        let result = validate_arazzo(&desc);
+        assert!(result.is_err());
+        let err = result.unwrap_err();
+        assert!(err.to_string().contains("Circular dependency"));
     }
 }
