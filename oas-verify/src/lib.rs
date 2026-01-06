@@ -26,6 +26,7 @@ pub use ref_resolve::{RefCache, RefError, FetchConfig, RemoteRefAllowlist};
 pub use attestation::{
     AttestationPayload, DsseEnvelope, SigningKeyPair,
     AttestationError, sign_attestation, generate_key,
+    SignaturePolicy, AllowedSigner,
     DEFAULT_KEY_PATH, ATTESTATION_VERSION,
 };
 pub use sbom::{Sbom, SbomFormat, SbomError, RefDependency, RefType};

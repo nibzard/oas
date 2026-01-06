@@ -9,7 +9,8 @@ use ed25519::signature::Verifier;
 use ed25519::Signature;
 use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use thiserror::Error;
 
 // Import for base64 encoding
@@ -47,6 +48,117 @@ pub enum AttestationError {
 
     #[error("Invalid key format: {0}")]
     InvalidKeyFormat(String),
+
+    #[error("Policy error: {0}")]
+    Policy(String),
+}
+
+/// Signature policy for controlling which signers are trusted
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SignaturePolicy {
+    /// Policy version (semver)
+    pub version: String,
+    /// Minimum trust tier for signature verification
+    #[serde(default = "default_trust_level")]
+    pub trust_level: String,
+    /// List of trusted signers
+    #[serde(default)]
+    pub allowed_signers: Vec<AllowedSigner>,
+}
+
+fn default_trust_level() -> String {
+    "standard".to_string()
+}
+
+/// A trusted signer in the policy
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AllowedSigner {
+    /// Signer identity - either public key hex (64 hex chars) or email address
+    pub identity: String,
+    /// Public key in PEM format or hex (optional if identity is hex key fingerprint)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub public_key: Option<String>,
+    /// Email address for identity-based verification (optional)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    /// Human-readable signer name (optional)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    /// Roles assigned to this signer (for RBAC, optional)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roles: Option<Vec<String>>,
+    /// Expiration date for this signer trust (ISO 8601 format, optional)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub expires: Option<String>,
+}
+
+impl SignaturePolicy {
+    /// Load signature policy from a file
+    pub fn from_file(path: &str) -> Result<Self, AttestationError> {
+        let expanded_path = expand_tilde(path);
+        let path_buf = PathBuf::from(&expanded_path);
+
+        let content = std::fs::read_to_string(&path_buf)
+            .map_err(|e| AttestationError::Policy(format!("Failed to read policy file: {}", e)))?;
+
+        let policy: SignaturePolicy = serde_json::from_str(&content)
+            .map_err(|e| AttestationError::Policy(format!("Failed to parse policy JSON: {}", e)))?;
+
+        // Validate policy version
+        if policy.version != "0.1.0" {
+            return Err(AttestationError::Policy(format!(
+                "Unsupported policy version '{}'. Supported versions: 0.1.0",
+                policy.version
+            )));
+        }
+
+        Ok(policy)
+    }
+
+    /// Get set of allowed public key fingerprints (hex format)
+    pub fn allowed_key_fingerprints(&self) -> HashSet<String> {
+        let mut fingerprints = HashSet::new();
+        for signer in &self.allowed_signers {
+            // If identity is 64 hex chars, it's a public key fingerprint
+            if is_hex_fingerprint(&signer.identity) {
+                fingerprints.insert(signer.identity.to_lowercase());
+            }
+            // If public_key is provided and is hex, use that
+            if let Some(pk) = &signer.public_key {
+                if is_hex_fingerprint(pk) {
+                    fingerprints.insert(pk.to_lowercase());
+                }
+            }
+        }
+        fingerprints
+    }
+
+    /// Check if a public key fingerprint is allowed
+    pub fn is_key_allowed(&self, fingerprint: &str) -> bool {
+        let fingerprint_lower = fingerprint.to_lowercase();
+        self.allowed_key_fingerprints().contains(&fingerprint_lower)
+    }
+
+    /// Get signer name for a fingerprint (if available)
+    pub fn signer_name_for_fingerprint(&self, fingerprint: &str) -> Option<String> {
+        let fingerprint_lower = fingerprint.to_lowercase();
+        for signer in &self.allowed_signers {
+            if is_hex_fingerprint(&signer.identity) && signer.identity.to_lowercase() == fingerprint_lower {
+                return signer.name.clone();
+            }
+            if let Some(pk) = &signer.public_key {
+                if is_hex_fingerprint(pk) && pk.to_lowercase() == fingerprint_lower {
+                    return signer.name.clone();
+                }
+            }
+        }
+        None
+    }
+}
+
+/// Check if a string is a 64-character hex string (public key fingerprint)
+pub fn is_hex_fingerprint(s: &str) -> bool {
+    s.len() == 64 && s.chars().all(|c| c.is_ascii_hexdigit())
 }
 
 /// Attestation payload matching the schema in docs/attestation-schema.json
@@ -784,5 +896,198 @@ mod tests {
 
         // Clean up
         std::fs::remove_file(&key_path).unwrap();
+    }
+
+    #[test]
+    fn test_signature_policy_from_json() {
+        let policy_json = r#"{
+            "version": "0.1.0",
+            "trust_level": "standard",
+            "allowed_signers": [
+                {
+                    "identity": "d4a5e6f7890123456789012345678901234567890123456789012345678901234",
+                    "name": "Alice Engineer"
+                },
+                {
+                    "identity": "a1b2c3d4e5f6789012345678901234567890123456789012345678901234567890",
+                    "public_key": "a1b2c3d4e5f6789012345678901234567890123456789012345678901234567890",
+                    "name": "Bob Auditor",
+                    "roles": ["auditor"]
+                }
+            ]
+        }"#;
+
+        let policy: SignaturePolicy = serde_json::from_str(policy_json).unwrap();
+        assert_eq!(policy.version, "0.1.0");
+        assert_eq!(policy.trust_level, "standard");
+        assert_eq!(policy.allowed_signers.len(), 2);
+        assert_eq!(policy.allowed_signers[0].name, Some("Alice Engineer".to_string()));
+        assert_eq!(policy.allowed_signers[1].roles, Some(vec!["auditor".to_string()]));
+    }
+
+    #[test]
+    fn test_signature_policy_allowed_fingerprints() {
+        let policy = SignaturePolicy {
+            version: "0.1.0".to_string(),
+            trust_level: "standard".to_string(),
+            allowed_signers: vec![
+                AllowedSigner {
+                    identity: "aaaa1111222233334444aaaa1111222233334444aaaa1111222233334444aaaa".to_string(),
+                    public_key: None,
+                    email: None,
+                    name: Some("Key1".to_string()),
+                    roles: None,
+                    expires: None,
+                },
+                AllowedSigner {
+                    identity: "user@example.com".to_string(),
+                    public_key: Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".to_string()),
+                    email: Some("user@example.com".to_string()),
+                    name: Some("Key2".to_string()),
+                    roles: None,
+                    expires: None,
+                },
+            ],
+        };
+
+        let fingerprints = policy.allowed_key_fingerprints();
+        assert_eq!(fingerprints.len(), 2);
+        assert!(fingerprints.contains("aaaa1111222233334444aaaa1111222233334444aaaa1111222233334444aaaa"));
+        assert!(fingerprints.contains("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+    }
+
+    #[test]
+    fn test_signature_policy_is_key_allowed() {
+        let policy = SignaturePolicy {
+            version: "0.1.0".to_string(),
+            trust_level: "standard".to_string(),
+            allowed_signers: vec![
+                AllowedSigner {
+                    identity: "aaaa1111222233334444aaaa1111222233334444aaaa1111222233334444aaaa".to_string(),
+                    public_key: None,
+                    email: None,
+                    name: None,
+                    roles: None,
+                    expires: None,
+                },
+            ],
+        };
+
+        // Test case-insensitive matching
+        assert!(policy.is_key_allowed("AAAA1111222233334444AAAA1111222233334444AAAA1111222233334444AAAA"));
+        assert!(policy.is_key_allowed("aaaa1111222233334444aaaa1111222233334444aaaa1111222233334444aaaa"));
+        assert!(!policy.is_key_allowed("1111111111111111111111111111111111111111111111111111111111111111"));
+    }
+
+    #[test]
+    fn test_signature_policy_empty_allowed_signers() {
+        let policy = SignaturePolicy {
+            version: "0.1.0".to_string(),
+            trust_level: "none".to_string(),
+            allowed_signers: vec![],
+        };
+
+        assert_eq!(policy.allowed_key_fingerprints().len(), 0);
+        assert!(!policy.is_key_allowed("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"));
+    }
+
+    #[test]
+    fn test_signature_policy_signer_name_for_fingerprint() {
+        let policy = SignaturePolicy {
+            version: "0.1.0".to_string(),
+            trust_level: "standard".to_string(),
+            allowed_signers: vec![
+                AllowedSigner {
+                    identity: "aaaa1111222233334444aaaa1111222233334444aaaa1111222233334444aaaa".to_string(),
+                    public_key: None,
+                    email: None,
+                    name: Some("Alice Engineer".to_string()),
+                    roles: None,
+                    expires: None,
+                },
+                AllowedSigner {
+                    identity: "user@example.com".to_string(),
+                    public_key: Some("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef".to_string()),
+                    email: Some("user@example.com".to_string()),
+                    name: Some("Bob Auditor".to_string()),
+                    roles: None,
+                    expires: None,
+                },
+            ],
+        };
+
+        assert_eq!(
+            policy.signer_name_for_fingerprint("AAAA1111222233334444AAAA1111222233334444AAAA1111222233334444AAAA"),
+            Some("Alice Engineer".to_string())
+        );
+        assert_eq!(
+            policy.signer_name_for_fingerprint("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"),
+            Some("Bob Auditor".to_string())
+        );
+        assert!(policy.signer_name_for_fingerprint("fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210").is_none());
+    }
+
+    #[test]
+    fn test_signature_policy_from_file_invalid_version() {
+        let temp_dir = std::env::temp_dir();
+        let policy_path = temp_dir.join("test-policy-invalid-version.json");
+
+        let policy_json = r#"{
+            "version": "0.2.0",
+            "trust_level": "standard",
+            "allowed_signers": []
+        }"#;
+
+        std::fs::write(&policy_path, policy_json).unwrap();
+
+        let result = SignaturePolicy::from_file(policy_path.to_str().unwrap());
+        assert!(result.is_err());
+        assert!(result.unwrap_err().to_string().contains("Unsupported policy version"));
+
+        std::fs::remove_file(&policy_path).unwrap();
+    }
+
+    #[test]
+    fn test_is_hex_fingerprint() {
+        // Valid 64-char hex strings
+        assert!(is_hex_fingerprint(&"a".repeat(64)));
+        assert!(is_hex_fingerprint(&"0123456789abcdef".repeat(4)));
+
+        // Invalid: wrong length
+        assert!(!is_hex_fingerprint(&"a".repeat(32)));
+        assert!(!is_hex_fingerprint(&"a".repeat(65)));
+
+        // Invalid: non-hex characters
+        assert!(!is_hex_fingerprint(&"abcd1234567890abcdef1234567890abcdef1234567890abcdef123456789g"));
+        assert!(!is_hex_fingerprint("not-hex-at-all!!!"));
+
+        // Valid: mixed case (use proper 64-char string)
+        assert!(is_hex_fingerprint("AAAA1111222233334444AAAA1111222233334444AAAA1111222233334444AAAA"));
+    }
+
+    #[test]
+    fn test_signature_policy_from_file() {
+        let temp_dir = std::env::temp_dir();
+        let policy_path = temp_dir.join("test-policy.json");
+
+        let policy_json = r#"{
+            "version": "0.1.0",
+            "trust_level": "strict",
+            "allowed_signers": [
+                {
+                    "identity": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                    "name": "Test Signer"
+                }
+            ]
+        }"#;
+
+        std::fs::write(&policy_path, policy_json).unwrap();
+
+        let policy = SignaturePolicy::from_file(policy_path.to_str().unwrap()).unwrap();
+        assert_eq!(policy.version, "0.1.0");
+        assert_eq!(policy.trust_level, "strict");
+        assert_eq!(policy.allowed_signers.len(), 1);
+
+        std::fs::remove_file(&policy_path).unwrap();
     }
 }

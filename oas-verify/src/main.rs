@@ -80,6 +80,9 @@ enum Commands {
         /// Path to trusted public key (PEM format) for signature verification
         #[arg(long)]
         trusted_key: Option<String>,
+        /// Path to allowed signers file (JSON format with allowed_signers array)
+        #[arg(long)]
+        allowed_signers: Option<String>,
     },
     /// Output canonical JSON (RFC 8785)
     Canon {
@@ -155,7 +158,7 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output, require_signature, attestation, trusted_key } => {
+        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output, require_signature, attestation, trusted_key, allowed_signers } => {
             let path = Path::new(&path);
 
             // Helper function to output error result in suite-json format
@@ -410,6 +413,19 @@ fn main() {
 
             // Handle signature verification if required
             if require_signature {
+                // Load signature policy if provided
+                let signature_policy = if let Some(policy_path) = allowed_signers {
+                    match attestation::SignaturePolicy::from_file(&policy_path) {
+                        Ok(p) => Some(p),
+                        Err(e) => {
+                            eprintln!("✗ Signature requirement failed: error loading signature policy: {}", e);
+                            std::process::exit(1);
+                        }
+                    }
+                } else {
+                    None
+                };
+
                 // Determine attestation path
                 let attestation_path = if let Some(att_path) = attestation {
                     PathBuf::from(att_path)
@@ -470,10 +486,12 @@ fn main() {
 
                 // Try to verify with each key
                 let mut verified_payload = None;
+                let mut verifying_key_used = None;
                 for verifying_key in &verifying_keys {
                     match attestation::verify_attestation(&envelope, verifying_key) {
                         Ok(payload) => {
                             verified_payload = Some(payload);
+                            verifying_key_used = Some(verifying_key);
                             break;
                         }
                         Err(_) => {
@@ -491,6 +509,28 @@ fn main() {
                         std::process::exit(1);
                     }
                 };
+
+                // Check against signature policy allowlist if provided
+                if let Some(policy) = &signature_policy {
+                    let verifying_key = verifying_key_used.unwrap();
+                    let key_fingerprint = hex::encode(verifying_key.to_bytes());
+
+                    if !policy.is_key_allowed(&key_fingerprint) {
+                        let signer_name = policy.signer_name_for_fingerprint(&key_fingerprint);
+                        eprintln!("✗ Signature requirement failed: signer not in allowed_signers list");
+                        eprintln!("  Key fingerprint: {}", &key_fingerprint[..16]);
+                        if let Some(name) = signer_name {
+                            eprintln!("  Signer name: {}", name);
+                        }
+                        eprintln!("  Use --allowed-signers to specify a policy file with trusted signers");
+                        std::process::exit(1);
+                    }
+
+                    let signer_name = policy.signer_name_for_fingerprint(&key_fingerprint);
+                    if let Some(name) = signer_name {
+                        eprintln!("  Signer: {}", name);
+                    }
+                }
 
                 // Verify the attestation matches the current document
                 // Generate fingerprint for current document
