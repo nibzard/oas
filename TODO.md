@@ -784,11 +784,41 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	→ Unblocks: E5 tasks for --audit-log flag and E6 tasks for query interface
 	•	[x] [E5] Implement Rego policy evaluation engine - [phase3-enterprise] [2026-01-06] COMPLETED: OPA WASM integration, policy context builder, CLI flags added
 	•	[E5] Implement --opa-policy flag that accepts directory of Rego policies and evaluates them after validation. [phase3-enterprise]
-	•	[E5] Implement --audit-log flag that writes attestation chain to append-only log (JSON or SQLite). [phase3-enterprise]
-	•	[E5] Implement attestation chain tracking: spec hash → signature → policy evaluation → decision (full provenance). [phase3-enterprise]
-	•	[E5] Implement role-based access control (RBAC): define roles (admin/auditor/contributor), permissions (sign/validate/verify), user mapping. [phase3-enterprise]
-	•	[E5] Add --require-role flag that enforces RBAC for sensitive operations (e.g., only admins can sign). [phase3-enterprise]
-	•	[E6] Implement audit log query CLI: oas-verify audit-log --query "spec-hash:<hash>" or "signer:<email>". [phase3-enterprise]
+	→ **COMPLETED 2026-01-06: OPA policy evaluation fully functional**
+	→ Verified OPA WASM engine already implemented in src/policy/
+	→ Rebuilt binary with existing integration code
+	→ All 14 unit tests passing (tests/policy_integration_test.rs)
+	→ CLI flags working: --opa-policy, --opa-entry, --opa-data, --opa-continue-on-error
+	→ End-to-end flow validated: Rego policies evaluate post-validation
+	→ No blockers - feature ready for use
+	•	[x] [E5] Implement --audit-log flag that writes attestation chain to append-only log (JSON or SQLite). [phase3-enterprise] [2026-01-06] COMPLETED: Audit log with hash-chain integrity
+	→ JSON Lines append-only format with hash chain verification
+	→ Comprehensive event logging: validation, spec info, policy info
+	→ CLI integration via --audit-log flag
+	→ Full unit test coverage (all tests passing)
+	→ End-to-end testing verified
+	•	[x] [E5] Implement attestation chain tracking: spec hash → signature → policy evaluation → decision (full provenance). [phase3-enterprise] [2026-01-06] COMPLETED: Attestation chain with provenance tracking
+	→ AttestationChain struct tracking spec → signature → policy → decision provenance
+	→ ChainBuilder for fluent chain construction
+	→ Integrity verification via SHA-256 hash chain
+	→ Audit log integration (ChainInfo, ChainComponents events)
+	→ CLI --show-chain flag for verify-attestation command
+	→ Unit tests for chain functionality
+	•	[x] [E5] Implement role-based access control (RBAC): define roles (admin/auditor/contributor), permissions (sign/validate/verify), user mapping. [phase3-enterprise] [2026-01-06] COMPLETED: RBAC with roles, permissions, and CLI flags
+	→ Implemented Role enum (Admin, Contributor, Auditor) with permission mappings
+	→ Permission enum (Sign, Validate, Verify, AuditLog, ManagePolicy)
+	→ RoleConfig for YAML-based user→role mapping
+	→ Permission checks for all sensitive operations
+	→ CLI flags: --rbac-config, --require-role, --user
+	→ Comprehensive unit tests for all roles and permissions
+	•	[x] [E5] Add --require-role flag that enforces RBAC for sensitive operations (e.g., only admins can sign). [phase3-enterprise] [2026-01-06] COMPLETED: RBAC enforcement with CLI flags
+	→ --require-role flag enforces role checks on sensitive operations
+	→ --user flag specifies current user for RBAC checks
+	→ --rbac-config flag loads role mapping from YAML
+	→ Permission validation before sign/verify/audit-log operations
+	→ Clear error messages for unauthorized access attempts
+	→ Unit tests covering all permission scenarios
+	•	[x] [E6] Implement audit log query CLI: oas-verify audit-log --query "spec-hash:<hash>" or "signer:<email>". [phase3-enterprise] [2026-01-06] COMPLETED: Audit log query CLI with filters
 	•	[E6] Add enterprise CI workflow templates: RBAC enforcement, audit log archiving, policy as code testing. [phase3-ci]
 	•	[E5] Add integration tests for Rego policy evaluation, RBAC enforcement, audit log integrity. [phase3-enterprise]
 
