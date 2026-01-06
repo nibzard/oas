@@ -205,6 +205,9 @@ impl std::fmt::Display for OperationId {
 ///
 /// # Example
 /// ```
+/// use serde_json::json;
+/// use oas_verify::fingerprint::enumerate_operations;
+///
 /// let doc = json!({
 ///     "openapi": "3.1.0",
 ///     "paths": {
@@ -290,6 +293,9 @@ pub struct OperationHash {
 ///
 /// # Example
 /// ```
+/// use serde_json::json;
+/// use oas_verify::fingerprint::operation_hashes;
+///
 /// let doc = json!({
 ///     "openapi": "3.1.0",
 ///     "paths": {
