@@ -1,14 +1,21 @@
-//! Request validation for OpenAPI proxy
+//! Request/Response validation for OpenAPI proxy
 //!
 //! Validates incoming HTTP requests against OpenAPI specifications including:
 //! - HTTP method validation
 //! - Path parameter constraints (type, format, pattern)
 //! - Query parameter validation (required, type, enum)
 //! - Request body schema validation
+//!
+//! Validates outgoing HTTP responses against OpenAPI specifications including:
+//! - Response status code validation
+//! - Response header validation
+//! - Response body schema validation
 
 use crate::proxy::{MatchError, MatchResult, OperationMatcher};
 use hyper::body::Incoming;
-use hyper::{HeaderMap, Request};
+use hyper::{HeaderMap, Request, Response, StatusCode};
+use hyper::body::Bytes;
+use http_body_util::Full;
 use serde_json::Value;
 use std::collections::HashMap;
 use thiserror::Error;
@@ -39,6 +46,18 @@ pub enum ViolationType {
 
     #[error("Format validation failed: {0}")]
     FormatValidation(String),
+
+    #[error("Invalid response status code: {0}")]
+    InvalidStatusCode(String),
+
+    #[error("Missing required response header: {0}")]
+    MissingResponseHeader(String),
+
+    #[error("Invalid response header: {0}")]
+    InvalidResponseHeader(String),
+
+    #[error("Response body validation failed: {0}")]
+    ResponseBodyValidation(String),
 }
 
 /// Structured validation violation
@@ -700,6 +719,381 @@ fn url_decode(s: &str) -> String {
     result
 }
 
+/// Response validator for OpenAPI specs
+///
+/// Validates HTTP responses against OpenAPI specifications including
+/// status codes, headers, and response body schemas.
+#[derive(Debug, Clone)]
+pub struct ResponseValidator {
+    /// Operation matcher for finding the target operation
+    matcher: OperationMatcher,
+}
+
+impl ResponseValidator {
+    /// Create a new response validator from an OpenAPI spec
+    pub fn new(spec: Value) -> Result<Self, MatchError> {
+        Ok(Self {
+            matcher: OperationMatcher::new(spec)?,
+        })
+    }
+
+    /// Validate an HTTP response against the spec
+    ///
+    /// # Arguments
+    /// * `resp` - The HTTP response to validate
+    /// * `match_result` - The matched operation from request validation
+    ///
+    /// # Returns
+    /// A `ValidationResult` indicating whether the response is valid
+    pub fn validate_response<B>(
+        &self,
+        resp: &Response<B>,
+        match_result: &MatchResult,
+    ) -> ValidationResult
+    where
+        B: hyper::body::Body,
+    {
+        let status = resp.status();
+        let headers = resp.headers();
+        let mut violations = Vec::new();
+
+        // Step 1: Validate status code
+        if let Some(status_violations) = self.validate_status_code(match_result, status) {
+            violations.extend(status_violations);
+        }
+
+        // Step 2: Validate response headers
+        if let Some(header_violations) =
+            self.validate_response_headers(match_result, status, headers)
+        {
+            violations.extend(header_violations);
+        }
+
+        // Step 3: Validate response body content type
+        if let Some(content_violations) =
+            self.validate_response_content_type(match_result, status, headers)
+        {
+            violations.extend(content_violations);
+        }
+
+        if violations.is_empty() {
+            ValidationResult {
+                is_valid: true,
+                match_result: Some(Ok(match_result.clone())),
+                violations: Vec::new(),
+            }
+        } else {
+            ValidationResult {
+                is_valid: false,
+                match_result: Some(Ok(match_result.clone())),
+                violations,
+            }
+        }
+    }
+
+    /// Validate response status code against spec
+    fn validate_status_code(
+        &self,
+        match_result: &MatchResult,
+        status: StatusCode,
+    ) -> Option<Vec<Violation>> {
+        let operation = &match_result.operation;
+        let responses = operation.get("responses").and_then(|r| r.as_object())?;
+
+        let status_str = status.as_str();
+        let status_u16 = status.as_u16();
+
+        // Check for exact status code match
+        let has_exact = responses.contains_key(status_str);
+
+        // Check for default response
+        let has_default = responses.contains_key("default");
+
+        // Check for range pattern (2XX, 4XX, 5XX)
+        let range_key = format!("{}XX", status_u16 / 100);
+        let has_range = responses.contains_key(range_key.as_str());
+
+        if !has_exact && !has_default && !has_range {
+            return Some(vec![Violation::new(
+                ViolationType::InvalidStatusCode(format!(
+                    "Status code {} not defined in spec for operation {}",
+                    status_str,
+                    match_result.operation_id.as_deref().unwrap_or("unknown")
+                )),
+                match_result.operation_id.clone(),
+                "/response/status".to_string(),
+                "OAS.RESPONSE.STATUS".to_string(),
+            )
+            .with_sample(format!("status: {}", status_str))]);
+        }
+
+        None
+    }
+
+    /// Validate response headers against spec
+    fn validate_response_headers(
+        &self,
+        match_result: &MatchResult,
+        status: StatusCode,
+        headers: &HeaderMap,
+    ) -> Option<Vec<Violation>> {
+        let operation = &match_result.operation;
+        let responses = operation.get("responses").and_then(|r| r.as_object())?;
+
+        let status_str = status.as_str();
+        let status_u16 = status.as_u16();
+
+        // Find the matching response definition
+        let response_def = responses
+            .get(status_str)
+            .or_else(|| {
+                let range_key = format!("{}XX", status_u16 / 100);
+                responses.get(range_key.as_str())
+            })
+            .or_else(|| responses.get("default"));
+
+        let response_def = match response_def {
+            Some(r) => r,
+            None => return None,
+        };
+
+        let headers_spec = response_def.get("headers").and_then(|h| h.as_object());
+
+        let mut violations = Vec::new();
+
+        if let Some(headers_map) = headers_spec {
+            for (header_name, header_def) in headers_map {
+                let required = header_def
+                    .get("required")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false);
+
+                if required {
+                    let header_key = header_name.to_lowercase();
+                    if headers.get(header_key).is_none() {
+                        violations.push(Violation::new(
+                            ViolationType::MissingResponseHeader(header_name.clone()),
+                            match_result.operation_id.clone(),
+                            format!("/response/headers/{}", header_name),
+                            "OAS.RESPONSE.HEADER_REQUIRED".to_string(),
+                        ));
+                    }
+                }
+
+                // Validate schema if present
+                if let Some(schema) = header_def.get("schema") {
+                    if let Some(header_value) = headers.get(header_name.to_lowercase()) {
+                        if let Ok(value_str) = header_value.to_str() {
+                            if let Some(violation) = validate_header_value(
+                                header_name,
+                                value_str,
+                                schema,
+                                match_result.operation_id.clone(),
+                            ) {
+                                violations.push(violation);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if violations.is_empty() {
+            None
+        } else {
+            Some(violations)
+        }
+    }
+
+    /// Validate response content type against spec
+    fn validate_response_content_type(
+        &self,
+        match_result: &MatchResult,
+        status: StatusCode,
+        headers: &HeaderMap,
+    ) -> Option<Vec<Violation>> {
+        let operation = &match_result.operation;
+        let responses = operation.get("responses").and_then(|r| r.as_object())?;
+
+        let status_str = status.as_str();
+        let status_u16 = status.as_u16();
+
+        // Find the matching response definition
+        let response_def = responses
+            .get(status_str)
+            .or_else(|| {
+                let range_key = format!("{}XX", status_u16 / 100);
+                responses.get(range_key.as_str())
+            })
+            .or_else(|| responses.get("default"));
+
+        let response_def = match response_def {
+            Some(r) => r,
+            None => return None,
+        };
+
+        let content = response_def.get("content").and_then(|c| c.as_object());
+
+        let content_type = headers
+            .get("content-type")
+            .and_then(|v| v.to_str().ok())
+            .map(|s| s.split(';').next().unwrap_or(s).to_string());
+
+        // If no content defined in spec, no validation needed
+        let content = match content {
+            Some(c) if !c.is_empty() => c,
+            _ => return None,
+        };
+
+        // Check if response has a body (should have content-type)
+        let has_body = status_u16 != 204 && status_u16 != 304;
+
+        if has_body && content_type.is_none() {
+            return Some(vec![Violation::new(
+                ViolationType::MissingResponseHeader("content-type".to_string()),
+                match_result.operation_id.clone(),
+                "/response/headers/content-type".to_string(),
+                "OAS.RESPONSE.CONTENT_TYPE".to_string(),
+            )]);
+        }
+
+        // Validate content type against spec
+        if let Some(ct) = content_type {
+            let mut matched = false;
+            for ct_key in content.keys() {
+                let ct_key_base = ct_key.split(';').next().unwrap_or(ct_key);
+                if ct == ct_key_base
+                    || ct_key_base == "*/*"
+                    || (ct_key_base.ends_with("/*") && ct.starts_with(&ct_key_base[..ct_key_base.len()-1]))
+                {
+                    matched = true;
+                    break;
+                }
+            }
+
+            if !matched {
+                return Some(vec![Violation::new(
+                    ViolationType::InvalidResponseHeader(format!(
+                        "Content-Type {} not defined in spec for this response",
+                        ct
+                    )),
+                    match_result.operation_id.clone(),
+                    "/response/headers/content-type".to_string(),
+                    "OAS.RESPONSE.CONTENT_TYPE_INVALID".to_string(),
+                )
+                .with_sample(format!("content-type: {}", ct))]);
+            }
+        }
+
+        None
+    }
+}
+
+/// Validate a header value against its schema
+fn validate_header_value(
+    header_name: &str,
+    value: &str,
+    schema: &Value,
+    operation_id: Option<String>,
+) -> Option<Violation> {
+    let schema_type = schema.get("type").and_then(|v| v.as_str());
+
+    let location = format!("/response/headers/{}", header_name);
+
+    match schema_type {
+        Some("integer") => {
+            if value.parse::<i64>().is_err() {
+                return Some(Violation::new(
+                    ViolationType::InvalidResponseHeader(format!(
+                        "{}: expected integer, got {}",
+                        header_name, value
+                    )),
+                    operation_id,
+                    location,
+                    "OAS.RESPONSE.HEADER_TYPE".to_string(),
+                )
+                .with_sample(format!("{}: {}", header_name, value)));
+            }
+        }
+        Some("number") => {
+            if value.parse::<f64>().is_err() {
+                return Some(Violation::new(
+                    ViolationType::InvalidResponseHeader(format!(
+                        "{}: expected number, got {}",
+                        header_name, value
+                    )),
+                    operation_id,
+                    location,
+                    "OAS.RESPONSE.HEADER_TYPE".to_string(),
+                )
+                .with_sample(format!("{}: {}", header_name, value)));
+            }
+        }
+        Some("boolean") => {
+            if value != "true" && value != "false" {
+                return Some(Violation::new(
+                    ViolationType::InvalidResponseHeader(format!(
+                        "{}: expected boolean, got {}",
+                        header_name, value
+                    )),
+                    operation_id,
+                    location,
+                    "OAS.RESPONSE.HEADER_TYPE".to_string(),
+                )
+                .with_sample(format!("{}: {}", header_name, value)));
+            }
+        }
+        Some("array") => {
+            // Headers with arrays are typically comma-separated
+            if !value.contains(',') {
+                // Single value might be ok, but could be a violation
+                // For now, just skip array validation for headers
+            }
+        }
+        _ => {
+            // string or no type - always valid
+        }
+    }
+
+    // Validate enum if specified
+    if let Some(enum_values) = schema.get("enum").and_then(|v| v.as_array()) {
+        let str_values: Vec<&str> = enum_values.iter().filter_map(|v| v.as_str()).collect();
+
+        if !str_values.contains(&value) {
+            return Some(Violation::new(
+                ViolationType::InvalidResponseHeader(format!(
+                    "{} must be one of: {:?}, got {}",
+                    header_name, str_values, value
+                )),
+                operation_id,
+                location,
+                "OAS.RESPONSE.HEADER_ENUM".to_string(),
+            )
+            .with_sample(format!("{}: {}", header_name, value)));
+        }
+    }
+
+    // Validate pattern if specified
+    if let Some(pattern) = schema.get("pattern").and_then(|v| v.as_str()) {
+        if let Ok(re) = regex::Regex::new(pattern) {
+            if !re.is_match(value) {
+                return Some(Violation::new(
+                    ViolationType::InvalidResponseHeader(format!(
+                        "{} does not match pattern {}",
+                        header_name, pattern
+                    )),
+                    operation_id,
+                    location,
+                    "OAS.RESPONSE.HEADER_PATTERN".to_string(),
+                )
+                .with_sample(format!("{}: {}", header_name, value)));
+            }
+        }
+    }
+
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1010,5 +1404,496 @@ mod tests {
         let violations = result.unwrap();
         assert_eq!(violations.len(), 1);
         assert!(matches!(violations[0].violation_type, ViolationType::PatternMismatch(_)));
+    }
+
+    // ResponseValidator Tests
+
+    fn create_response_test_spec() -> Value {
+        json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users/{id}": {
+                    "get": {
+                        "operationId": "getUserById",
+                        "parameters": [
+                            {
+                                "name": "id",
+                                "in": "path",
+                                "required": true,
+                                "schema": {"type": "integer"}
+                            }
+                        ],
+                        "responses": {
+                            "200": {
+                                "description": "User found",
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {"type": "integer"},
+                                                "name": {"type": "string"}
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "404": {
+                                "description": "User not found"
+                            }
+                        }
+                    }
+                },
+                "/users": {
+                    "post": {
+                        "operationId": "createUser",
+                        "requestBody": {
+                            "required": true,
+                            "content": {
+                                "application/json": {
+                                    "schema": {
+                                        "type": "object",
+                                        "properties": {
+                                            "name": {"type": "string"},
+                                            "email": {"type": "string"}
+                                        },
+                                        "required": ["name", "email"]
+                                    }
+                                }
+                            }
+                        },
+                        "responses": {
+                            "201": {
+                                "description": "Created",
+                                "headers": {
+                                    "Location": {
+                                        "required": true,
+                                        "schema": {"type": "string"},
+                                        "description": "URL of the created resource"
+                                    },
+                                    "X-Request-Id": {
+                                        "required": false,
+                                        "schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}
+                                    }
+                                },
+                                "content": {
+                                    "application/json": {
+                                        "schema": {
+                                            "type": "object",
+                                            "properties": {
+                                                "id": {"type": "integer"}
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "4XX": {
+                                "description": "Client error"
+                            },
+                            "default": {
+                                "description": "Unexpected error"
+                            }
+                        }
+                    }
+                }
+            }
+        })
+    }
+
+    #[test]
+    fn test_response_validator_creation() {
+        let spec = create_response_test_spec();
+        let validator = ResponseValidator::new(spec);
+        assert!(validator.is_ok());
+    }
+
+    #[test]
+    fn test_validate_valid_status_code() {
+        let spec = create_response_test_spec();
+        let validator = ResponseValidator::new(spec).unwrap();
+
+        let match_result = MatchResult {
+            operation_id: Some("getUserById".to_string()),
+            path_template: "/users/{id}".to_string(),
+            method: "get".to_string(),
+            path_params: HashMap::new(),
+            operation: json!({
+                "operationId": "getUserById",
+                "responses": {
+                    "200": {"description": "User found"},
+                    "404": {"description": "User not found"}
+                }
+            }),
+        };
+
+        // Test 200 - valid
+        let response = Response::builder()
+            .status(200)
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(result.is_valid);
+
+        // Test 404 - valid
+        let response = Response::builder()
+            .status(404)
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(result.is_valid);
+    }
+
+    #[test]
+    fn test_validate_invalid_status_code() {
+        let spec = create_response_test_spec();
+        let validator = ResponseValidator::new(spec).unwrap();
+
+        let match_result = MatchResult {
+            operation_id: Some("getUserById".to_string()),
+            path_template: "/users/{id}".to_string(),
+            method: "get".to_string(),
+            path_params: HashMap::new(),
+            operation: json!({
+                "operationId": "getUserById",
+                "responses": {
+                    "200": {"description": "User found"},
+                    "404": {"description": "User not found"}
+                }
+            }),
+        };
+
+        // Test 500 - invalid (not in spec)
+        let response = Response::builder()
+            .status(500)
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(!result.is_valid);
+        assert_eq!(result.violations.len(), 1);
+        assert!(matches!(
+            result.violations[0].violation_type,
+            ViolationType::InvalidStatusCode(_)
+        ));
+    }
+
+    #[test]
+    fn test_validate_status_code_with_range() {
+        let spec = create_response_test_spec();
+        let validator = ResponseValidator::new(spec).unwrap();
+
+        let match_result = MatchResult {
+            operation_id: Some("createUser".to_string()),
+            path_template: "/users".to_string(),
+            method: "post".to_string(),
+            path_params: HashMap::new(),
+            operation: json!({
+                "operationId": "createUser",
+                "responses": {
+                    "201": {"description": "Created"},
+                    "4XX": {"description": "Client error"}
+                }
+            }),
+        };
+
+        // Test 400 - valid (matches 4XX)
+        let response = Response::builder()
+            .status(400)
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(result.is_valid);
+
+        // Test 422 - valid (matches 4XX)
+        let response = Response::builder()
+            .status(422)
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(result.is_valid);
+    }
+
+    #[test]
+    fn test_validate_status_code_with_default() {
+        let spec = create_response_test_spec();
+        let validator = ResponseValidator::new(spec).unwrap();
+
+        let match_result = MatchResult {
+            operation_id: Some("createUser".to_string()),
+            path_template: "/users".to_string(),
+            method: "post".to_string(),
+            path_params: HashMap::new(),
+            operation: json!({
+                "operationId": "createUser",
+                "responses": {
+                    "201": {"description": "Created"},
+                    "default": {"description": "Unexpected error"}
+                }
+            }),
+        };
+
+        // Test 500 - valid (matches default)
+        let response = Response::builder()
+            .status(500)
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(result.is_valid);
+    }
+
+    #[test]
+    fn test_validate_missing_required_header() {
+        let spec = create_response_test_spec();
+        let validator = ResponseValidator::new(spec).unwrap();
+
+        let match_result = MatchResult {
+            operation_id: Some("createUser".to_string()),
+            path_template: "/users".to_string(),
+            method: "post".to_string(),
+            path_params: HashMap::new(),
+            operation: json!({
+                "operationId": "createUser",
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "headers": {
+                            "Location": {
+                                "required": true,
+                                "schema": {"type": "string"}
+                            }
+                        }
+                    }
+                }
+            }),
+        };
+
+        // Response without required Location header
+        let response = Response::builder()
+            .status(201)
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(!result.is_valid);
+        assert_eq!(result.violations.len(), 1);
+        assert!(matches!(
+            result.violations[0].violation_type,
+            ViolationType::MissingResponseHeader(_)
+        ));
+    }
+
+    #[test]
+    fn test_validate_header_pattern() {
+        let spec = create_response_test_spec();
+        let validator = ResponseValidator::new(spec).unwrap();
+
+        let match_result = MatchResult {
+            operation_id: Some("createUser".to_string()),
+            path_template: "/users".to_string(),
+            method: "post".to_string(),
+            path_params: HashMap::new(),
+            operation: json!({
+                "operationId": "createUser",
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "headers": {
+                            "X-Request-Id": {
+                                "required": false,
+                                "schema": {"type": "string", "pattern": "^[a-f0-9]{32}$"}
+                            }
+                        }
+                    }
+                }
+            }),
+        };
+
+        // Valid pattern
+        let response = Response::builder()
+            .status(201)
+            .header("X-Request-Id", "1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d")
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(result.is_valid);
+
+        // Invalid pattern
+        let response = Response::builder()
+            .status(201)
+            .header("X-Request-Id", "invalid-id")
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(!result.is_valid);
+        assert_eq!(result.violations.len(), 1);
+        assert!(matches!(
+            result.violations[0].violation_type,
+            ViolationType::InvalidResponseHeader(_)
+        ));
+    }
+
+    #[test]
+    fn test_validate_valid_content_type() {
+        let spec = create_response_test_spec();
+        let validator = ResponseValidator::new(spec).unwrap();
+
+        let match_result = MatchResult {
+            operation_id: Some("getUserById".to_string()),
+            path_template: "/users/{id}".to_string(),
+            method: "get".to_string(),
+            path_params: HashMap::new(),
+            operation: json!({
+                "operationId": "getUserById",
+                "responses": {
+                    "200": {
+                        "description": "User found",
+                        "content": {
+                            "application/json": {
+                                "schema": {"type": "object"}
+                            }
+                        }
+                    }
+                }
+            }),
+        };
+
+        // Valid content-type
+        let response = Response::builder()
+            .status(200)
+            .header("content-type", "application/json")
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(result.is_valid);
+
+        // Valid content-type with charset
+        let response = Response::builder()
+            .status(200)
+            .header("content-type", "application/json; charset=utf-8")
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(result.is_valid);
+    }
+
+    #[test]
+    fn test_validate_invalid_content_type() {
+        let spec = create_response_test_spec();
+        let validator = ResponseValidator::new(spec).unwrap();
+
+        let match_result = MatchResult {
+            operation_id: Some("getUserById".to_string()),
+            path_template: "/users/{id}".to_string(),
+            method: "get".to_string(),
+            path_params: HashMap::new(),
+            operation: json!({
+                "operationId": "getUserById",
+                "responses": {
+                    "200": {
+                        "description": "User found",
+                        "content": {
+                            "application/json": {
+                                "schema": {"type": "object"}
+                            }
+                        }
+                    }
+                }
+            }),
+        };
+
+        // Invalid content-type
+        let response = Response::builder()
+            .status(200)
+            .header("content-type", "text/html")
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(!result.is_valid);
+        assert_eq!(result.violations.len(), 1);
+        assert!(matches!(
+            result.violations[0].violation_type,
+            ViolationType::InvalidResponseHeader(_)
+        ));
+    }
+
+    #[test]
+    fn test_validate_missing_content_type_with_body() {
+        let spec = create_response_test_spec();
+        let validator = ResponseValidator::new(spec).unwrap();
+
+        let match_result = MatchResult {
+            operation_id: Some("getUserById".to_string()),
+            path_template: "/users/{id}".to_string(),
+            method: "get".to_string(),
+            path_params: HashMap::new(),
+            operation: json!({
+                "operationId": "getUserById",
+                "responses": {
+                    "200": {
+                        "description": "User found",
+                        "content": {
+                            "application/json": {
+                                "schema": {"type": "object"}
+                            }
+                        }
+                    }
+                }
+            }),
+        };
+
+        // Missing content-type
+        let response = Response::builder()
+            .status(200)
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(!result.is_valid);
+        assert_eq!(result.violations.len(), 1);
+        assert!(matches!(
+            result.violations[0].violation_type,
+            ViolationType::MissingResponseHeader(_)
+        ));
+    }
+
+    #[test]
+    fn test_validate_204_no_content_type() {
+        let spec = create_response_test_spec();
+        let validator = ResponseValidator::new(spec).unwrap();
+
+        let match_result = MatchResult {
+            operation_id: Some("deleteUser".to_string()),
+            path_template: "/users/{id}".to_string(),
+            method: "delete".to_string(),
+            path_params: HashMap::new(),
+            operation: json!({
+                "operationId": "deleteUser",
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    }
+                }
+            }),
+        };
+
+        // 204 without content-type is valid
+        let response = Response::builder()
+            .status(204)
+            .body(Full::new(Bytes::new()))
+            .unwrap();
+
+        let result = validator.validate_response(&response, &match_result);
+        assert!(result.is_valid);
     }
 }

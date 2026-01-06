@@ -979,8 +979,15 @@ Match captured traffic against OpenAPI spec and report violations.
 		→ Supports path template matching (/users/{id}), parameter extraction, query param disambiguation
 		→ 10 comprehensive tests covering exact match, path params, multi-segment params, method matching, errors
 		→ Commit: b26e8b6 "feat(proxy): implement operation matching (task 15B)"
-	•	[E5] Implement request validation: method, path, parameters, request body schema. [phase4-validation]
+	•	[E5] ~~Implement request validation: method, path, parameters, request body schema.~~ [phase4-validation] [COMPLETED 2026-01-06]
 		→ Acceptance: Validates request against spec, reports schema violations, type mismatches, required fields
+		→ Implementation: Created RequestValidator in oas-verify/src/proxy/validator.rs
+		→ Validates path/query parameters against spec (type, required, format, pattern)
+		→ Validates request body content-type against spec-defined media types
+		→ Structured violation reporting: operation_id, location, rule_id, payload_sample
+		→ Integrated into proxy server with 400 error responses for violations
+		→ All tests pass (25 proxy tests)
+		→ Commit: 364c84e "feat(proxy): implement request validation (task 15B.2)"
 	•	[E5] Implement response validation: status code, headers, response body schema. [phase4-validation]
 		→ Acceptance: Validates 200/400/500 responses against spec, reports missing status codes, schema violations
 	•	[E5] Add violation reporting: JSON output with operationId, violation type, spec ref, payload sample. [phase4-reporting]

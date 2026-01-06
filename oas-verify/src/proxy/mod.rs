@@ -12,7 +12,7 @@ mod validator;
 pub use body::BufferedBody;
 pub use matcher::{MatchError, MatchResult, OperationMatcher};
 pub use server::ProxyServer;
-pub use validator::{RequestValidator, ValidationResult, Violation, ViolationType};
+pub use validator::{RequestValidator, ResponseValidator, ValidationResult, Violation, ViolationType};
 
 /// Configuration for the validation proxy
 #[derive(Debug, Clone)]
