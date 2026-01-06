@@ -640,9 +640,15 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 		→ RFC: docs/rfc-phase3-attestations.md
 		→ Rationale: Offline-first, simple, deterministic, OSS-friendly
 		→ Completed: 2026-01-06
-	•	[TL] 🔄 IN PROGRESS Define attestation JSON schema: validator output, fingerprint, suite version, oas-verify version, timestamp, policy metadata. [phase3-design]
-		→ Started: 2026-01-06
-	•	[E5] Implement --sign flag in verify command that generates attestation after successful validation. [phase3-sigstore]
+	•	[TL] ✅ DONE Define attestation JSON schema: validator output, fingerprint, suite version, oas-verify version, timestamp, policy metadata. [phase3-design]
+		→ Schema: docs/attestation-schema.json (JSON Schema Draft 2020-12)
+		→ Example: docs/attestation-example.json
+		→ Implementation: oas-verify/src/attestation/mod.rs
+		→ Completed: 2026-01-06
+	•	[E5] ✅ DONE Implement --sign flag in verify command that generates attestation after successful validation. [phase3-sigstore]
+		→ Implemented CLI arg parsing, attestation generation on validation success, key loading from file
+		→ Outputs DSSE envelope to <spec>.dsse.json
+		→ Completed: 2026-01-06
 	•	[E5] Implement signing logic: load private key (or Keyless), sign validation report, output .sigstore/.dsse file. [phase3-sigstore]
 	•	[E5] Implement --verify-attestation flag that checks spec signature against public key or Rekor transparency log. [phase3-sigstore]
 	•	[E5] Add attestation verification to CI/CD workflows: block unsigned specs, enforce signature trust anchors. [phase3-sigstore]
