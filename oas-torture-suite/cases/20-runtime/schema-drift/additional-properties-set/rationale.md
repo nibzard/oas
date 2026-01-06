@@ -1,0 +1,1 @@
+Response has additional properties when forbidden

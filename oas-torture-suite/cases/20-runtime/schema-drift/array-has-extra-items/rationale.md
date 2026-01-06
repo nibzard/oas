@@ -1,0 +1,1 @@
+Array items contain extra fields not in schema

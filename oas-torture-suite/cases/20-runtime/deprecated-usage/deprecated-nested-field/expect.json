@@ -1,0 +1,6 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    "OAS31.RUNTIME.DEPRECATED_USAGE"
+  ]
+}

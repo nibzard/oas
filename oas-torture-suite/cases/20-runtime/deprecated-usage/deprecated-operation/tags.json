@@ -1,0 +1,12 @@
+{
+  "rules": [
+    "OAS31.RUNTIME.DEPRECATED_USAGE"
+  ],
+  "oas_version": "3.1",
+  "category": "runtime",
+  "tags": [
+    "runtime",
+    "deprecated",
+    "deprecation"
+  ]
+}

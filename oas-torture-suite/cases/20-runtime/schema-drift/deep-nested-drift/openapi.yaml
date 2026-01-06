@@ -1,0 +1,25 @@
+openapi: 3.1.0
+info:
+  title: Schema Drift Test API
+  version: 1.0.0
+paths:
+  /config:
+    get:
+      operationId: getConfig
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  app:
+                    type: object
+                    properties:
+                      settings:
+                        type: object
+                        properties:
+                          theme:
+                            type: string
+                            enum: [light, dark]

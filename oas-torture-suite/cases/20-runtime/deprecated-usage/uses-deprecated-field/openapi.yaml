@@ -1,0 +1,26 @@
+openapi: 3.1.0
+info:
+  title: Deprecated Usage Test API
+  version: 1.0.0
+paths:
+  /users:
+    post:
+      operationId: createUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                legacy_id:
+                  type: string
+                  deprecated: true
+                  description: Use 'id' field instead
+              required: [name]
+      responses:
+        '201':
+          description: Created

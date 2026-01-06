@@ -1,0 +1,1 @@
+OneOf schema validation passes

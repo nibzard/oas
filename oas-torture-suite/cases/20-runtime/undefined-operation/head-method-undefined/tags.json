@@ -1,0 +1,12 @@
+{
+  "rules": [
+    "OAS31.RUNTIME.UNDEFINED_OPERATION"
+  ],
+  "oas_version": "3.1",
+  "category": "runtime",
+  "tags": [
+    "runtime",
+    "undefined-operation",
+    "operation-matching"
+  ]
+}

@@ -1,0 +1,1 @@
+AllOf schema validation fails - missing required field

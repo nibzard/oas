@@ -1,0 +1,1 @@
+Array contains objects instead of strings

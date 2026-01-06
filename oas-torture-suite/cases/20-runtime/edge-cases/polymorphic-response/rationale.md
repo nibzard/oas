@@ -1,0 +1,1 @@
+Polymorphic response with discriminator

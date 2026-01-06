@@ -1,0 +1,12 @@
+{
+  "rules": [
+    "OAS31.RUNTIME.STATUS_CODE_MISMATCH"
+  ],
+  "oas_version": "3.1",
+  "category": "runtime",
+  "tags": [
+    "runtime",
+    "status-code",
+    "response"
+  ]
+}

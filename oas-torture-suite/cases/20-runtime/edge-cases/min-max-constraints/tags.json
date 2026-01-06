@@ -1,0 +1,12 @@
+{
+  "rules": [
+    "OAS31.RUNTIME.*"
+  ],
+  "oas_version": "3.1",
+  "category": "runtime",
+  "tags": [
+    "runtime",
+    "edge-cases",
+    "stress-test"
+  ]
+}

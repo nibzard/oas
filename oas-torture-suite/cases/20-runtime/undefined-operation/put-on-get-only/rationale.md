@@ -1,0 +1,1 @@
+Undefined PUT operation on GET-only path

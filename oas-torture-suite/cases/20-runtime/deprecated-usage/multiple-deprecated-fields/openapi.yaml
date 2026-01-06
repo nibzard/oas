@@ -1,0 +1,26 @@
+openapi: 3.1.0
+info:
+  title: Deprecated Usage Test API
+  version: 1.0.0
+paths:
+  /users:
+    post:
+      operationId: createUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                old_field1:
+                  type: string
+                  deprecated: true
+                old_field2:
+                  type: string
+                  deprecated: true
+              required: [name]
+      responses:
+        '201':
+          description: Created

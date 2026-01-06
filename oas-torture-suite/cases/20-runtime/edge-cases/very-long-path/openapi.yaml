@@ -1,0 +1,32 @@
+openapi: 3.1.0
+info:
+  title: Edge Cases Test API
+  version: 1.0.0
+paths:
+  /api/v1/orgs/{orgId}/teams/{teamId}/projects/{projectId}/tasks/{taskId}:
+    get:
+      operationId: getTask
+      parameters:
+        - name: orgId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OK

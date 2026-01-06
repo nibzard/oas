@@ -1,0 +1,26 @@
+openapi: 3.1.0
+info:
+  title: Edge Cases Test API
+  version: 1.0.0
+paths:
+  /data:
+    post:
+      operationId: postData
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                items:
+                  type: array
+                  items:
+                    type: object
+                    properties:
+                      id:
+                        type: integer
+                      value:
+                        type: string
+      responses:
+        '201':
+          description: Created

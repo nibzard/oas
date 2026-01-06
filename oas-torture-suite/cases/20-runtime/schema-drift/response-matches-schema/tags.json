@@ -1,0 +1,12 @@
+{
+  "rules": [
+    "OAS31.RUNTIME.SCHEMA_DRIFT"
+  ],
+  "oas_version": "3.1",
+  "category": "runtime",
+  "tags": [
+    "runtime",
+    "schema-drift",
+    "validation"
+  ]
+}

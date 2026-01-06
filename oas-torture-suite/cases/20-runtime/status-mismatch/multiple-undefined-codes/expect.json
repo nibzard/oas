@@ -1,0 +1,6 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    "OAS31.RUNTIME.STATUS_CODE_MISMATCH"
+  ]
+}

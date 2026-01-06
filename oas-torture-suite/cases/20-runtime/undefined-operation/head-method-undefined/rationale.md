@@ -1,0 +1,1 @@
+HEAD method not defined (GET is defined)

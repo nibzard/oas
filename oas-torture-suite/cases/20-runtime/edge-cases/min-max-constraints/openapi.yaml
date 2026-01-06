@@ -1,0 +1,26 @@
+openapi: 3.1.0
+info:
+  title: Edge Cases Test API
+  version: 1.0.0
+paths:
+  /users:
+    post:
+      operationId: createUser
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                age:
+                  type: integer
+                  minimum: 0
+                  maximum: 150
+                score:
+                  type: number
+                  minimum: 0.0
+                  maximum: 100.0
+              required: [age, score]
+      responses:
+        '201':
+          description: Created

@@ -1102,6 +1102,12 @@ Ensure runtime validation is itself validated and documented.
 
 	•	[E1] ~~Create runtime validation test harness: mock HTTP server, proxy client, traffic generator.~~ ✅ [phase4-test-infra]
 		→ Acceptance: harness/rt-validate/ with mock server that serves valid/invalid traffic per test scenarios
+		→ Implementation (commits 3ec6720, 8d69368):
+			- mock_server.rs: HTTP mock server with configurable endpoints, responses, and error injection
+			- proxy_client.rs: Client to interact with proxy, capture requests/responses, measure latency
+			- traffic_generator.rs: Traffic generation engine with configurable load patterns, rates, scenarios
+			- scenarios.rs: Test scenario definitions (valid requests, schema violations, auth failures, etc.)
+			- Comprehensive README with architecture diagrams, usage examples, and test workflows
 	•	[E2] Add Torture Suite test cases for runtime validation (50+ cases). [phase4-tests]
 		→ Acceptance: cases/20-runtime/ with PASS/FAIL cases for operation matching, schema validation, drift detection
 	•	[E2] Create regression tests for proxy: correct forwarding, no data loss, concurrency safety. [phase4-tests]
@@ -1130,27 +1136,33 @@ Package and release Phase 4 features.
 
 **Next Implementable Task (Phase 4):**
 
-**Task:** [E5] Implement operation matching: method + path + parameters → operationId. [phase4-validation]
+**Task:** [E2] Add Torture Suite test cases for runtime validation (50+ cases). [phase4-tests]
+
+**Task ID:** 15F.2
+
+**Location:** Line 1111
 
 **Acceptance Criteria:**
-1. Match incoming HTTP requests to OpenAPI operations by:
-   - HTTP method (GET/POST/PUT/DELETE/etc.)
-   - Path template matching (/users/{id}, /products, etc.)
-   - Path parameter extraction (id=123 from /users/123)
-   - Query parameter parsing
-2. Handle path ambiguity: longest-match wins (/users vs /users/{id})
-3. Return operationId for matched operation or None if no match
-4. Log unmatched operations for drift detection (task 15C)
-5. Unit tests covering: exact matches, path params, query params, ambiguous paths, 404s
+1. Create cases/20-runtime/ directory in oas-torture-suite
+2. Add 50+ test cases covering:
+   - Operation matching (exact path, path parameters, query parameters, ambiguous paths)
+   - Request validation (schema violations, type mismatches, missing required fields)
+   - Response validation (status codes, content-type, schema violations)
+   - Drift detection (undefined operations, unused operations, schema drift)
+3. Each case includes: openapi.yaml, expect.json, rationale.md, tags.json
+4. Mix of PASS and FAIL cases for each validation scenario
+5. Covers edge cases: large payloads, concurrent requests, malformed data
 
 **Why this task next:**
-- Builds on completed proxy infrastructure (15A)
-- Unblocks request/response validation (15B)
-- Core requirement for spec-to-traffic validation
-- Well-defined inputs (HTTP request) and outputs (operationId)
-- Can be implemented incrementally with test-driven approach
+- Builds on completed test harness (15F.1 - just completed)
+- Validates runtime proxy implementation (tasks 15A-15C)
+- E2 tier (OSS tier) - no enterprise dependencies
+- Well-defined scope with clear acceptance criteria
+- Unlocks regression test development (15F.3)
+- Core to OSS hero claim: "Most standards-compliant validator backed by public Torture Suite"
 
 **Dependencies:**
-- Phase 3 complete (attestation, SBOM, policy gates) ✅ DONE
-- Existing oas-verify validation engine (Phase 1) ✅ DONE
-- No external dependencies (pure design task)
+- Test harness infrastructure (15F.1) ✅ DONE
+- Runtime proxy implementation (15A-15C) ✅ DONE
+- Torture Suite structure (Phase 1) ✅ DONE
+- No external dependencies
