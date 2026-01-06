@@ -173,6 +173,11 @@ impl<'a> RefCache<'a> {
         self.cache.len()
     }
 
+    /// Check if the cache is empty
+    pub fn is_empty(&self) -> bool {
+        self.cache.is_empty()
+    }
+
     /// Clear the cache
     pub fn clear(&mut self) {
         self.cache.clear();
@@ -490,7 +495,7 @@ pub fn parse_ref(ref_value: &str) -> Result<ParsedRef, RefError> {
         // Split on # to separate document URI from fragment
         let parts: Vec<&str> = ref_value.splitn(2, '#').collect();
 
-        let uri = parts.get(0).filter(|s| !s.is_empty()).map(|s| s.to_string());
+        let uri = parts.first().filter(|s| !s.is_empty()).map(|s| s.to_string());
         let fragment = parts.get(1).copied().unwrap_or("");
         let fragment_str = if fragment.is_empty() { None } else { Some(fragment.to_string()) };
 

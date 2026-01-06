@@ -1,6 +1,7 @@
 //! Normalization module - version detection and document normalization
 
 use serde_json::Value;
+use std::str::FromStr;
 use thiserror::Error;
 
 /// Detected OAS version
@@ -11,9 +12,10 @@ pub enum OasVersion {
     V3_2,
 }
 
-impl OasVersion {
-    /// Parse version string from the `openapi` field
-    pub fn from_str(s: &str) -> Result<Self, ParseVersionError> {
+impl FromStr for OasVersion {
+    type Err = ParseVersionError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
         let s = s.trim();
 
         // Handle "3.1.0", "3.1", "3.1.1", etc.
@@ -29,6 +31,9 @@ impl OasVersion {
 
         Err(ParseVersionError::UnknownVersion(s.to_string()))
     }
+}
+
+impl OasVersion {
 
     /// Get version as string
     pub fn as_str(&self) -> &'static str {
