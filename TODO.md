@@ -649,7 +649,12 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 		→ Implemented CLI arg parsing, attestation generation on validation success, key loading from file
 		→ Outputs DSSE envelope to <spec>.dsse.json
 		→ Completed: 2026-01-06
-	•	[E5] Implement signing logic: load private key (or Keyless), sign validation report, output .sigstore/.dsse file. [phase3-sigstore]
+	•	[E5] ✅ DONE Implement signing logic: load private key (or Keyless), sign validation report, output .sigstore/.dsse file. [phase3-sigstore]
+		→ Ed25519 key loading from PEM format
+		→ DSSE envelope generation with base64-encoded payload and signature
+		→ Outputs to <spec>.sigstore (or custom path via --output)
+		→ Auto-generates key if not found at specified path
+		→ Completed: 2026-01-06
 	•	[E5] Implement --verify-attestation flag that checks spec signature against public key or Rekor transparency log. [phase3-sigstore]
 	•	[E5] Add attestation verification to CI/CD workflows: block unsigned specs, enforce signature trust anchors. [phase3-sigstore]
 	•	[E6] Add nightly workflow that signs validation outputs with release key and publishes signatures to artifacts. [phase3-ci]
