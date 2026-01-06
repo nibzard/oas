@@ -1,0 +1,157 @@
+name: Verify Attestation Signatures
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '**.yaml'
+      - '**.yml'
+      - '**.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-attestations:
+    name: Verify spec signatures
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Cache Rust build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-verify-att-${{ hashFiles('oas-verify/**/Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-verify-att-
+
+      - name: Build oas-verify
+        run: |
+          cd oas-verify
+          cargo build --release
+
+      - name: Find OpenAPI specs
+        id: find-specs
+        run: |
+          # Find all OpenAPI specs in the repo
+          SPECS=$(find . -name "openapi.yaml" -o -name "openapi.yml" -o -name "openapi.json" | grep -v node_modules | grep -v target | sort)
+          SPEC_COUNT=$(echo "$SPECS" | grep -c '^' || echo "0")
+
+          if [ "$SPEC_COUNT" -eq 0 ]; then
+            echo "No OpenAPI specs found"
+            echo "specs=" >> $GITHUB_OUTPUT
+          else
+            # Save specs list to file
+            echo "$SPECS" > /tmp/specs.txt
+            echo "Found $SPEC_COUNT OpenAPI spec(s)"
+            echo "specs=$SPEC_COUNT" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Setup trusted keys
+        run: |
+          # Create trusted keys directory
+          mkdir -p ~/.oas-verify/trusted-keys
+
+          # Add CI public key from secrets (if available)
+          if [ -n "${{ secrets.OAS_VERIFY_TRUSTED_KEY }}" ]; then
+            echo "${{ secrets.OAS_VERIFY_TRUSTED_KEY }}" > ~/.oas-verify/trusted-keys/ci.pem
+            echo "Added CI trusted key"
+          fi
+
+          # Add development key for PR validation (optional, for testing)
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            # For PRs, we allow unsigned specs but warn about them
+            echo "PR mode: will warn on unsigned specs"
+          fi
+
+      - name: Verify attestation for each spec
+        id: verify
+        run: |
+          if [ ! -f /tmp/specs.txt ]; then
+            echo "No specs to verify"
+            exit 0
+          fi
+
+          VERIFY_BIN="./oas-verify/target/release/oas-verify"
+          FAILED=0
+          UNSIGNED=0
+          VERIFIED=0
+
+          echo "## Attestation Verification Results" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "| Spec | Status | Details |" >> $GITHUB_STEP_SUMMARY
+          echo "|------|--------|---------|" >> $GITHUB_STEP_SUMMARY
+
+          while IFS= read -r spec; do
+            # Check if attestation file exists
+            ATTESTATION="${spec%.*}.sigstore"
+
+            if [ ! -f "$ATTESTATION" ]; then
+              echo "| \`$spec\` | ⚠️ UNSIGNED | No attestation found |" >> $GITHUB_STEP_SUMMARY
+              UNSIGNED=$((UNSIGNED + 1))
+              continue
+            fi
+
+            # Try to verify the attestation
+            if VERIFY_OUTPUT=$($VERIFY_BIN verify-attestation "$ATTESTATION" 2>&1); then
+              echo "| \`$spec\` | ✅ VERIFIED | Valid signature |" >> $GITHUB_STEP_SUMMARY
+              VERIFIED=$((VERIFIED + 1))
+              echo "✓ $spec: Valid signature"
+            else
+              echo "| \`$spec\` | ❌ FAILED | $VERIFY_OUTPUT |" >> $GITHUB_STEP_SUMMARY
+              FAILED=$((FAILED + 1))
+              echo "✗ $spec: $VERIFY_OUTPUT"
+            fi
+          done < /tmp/specs.txt
+
+          echo "" >> $GITHUB_STEP_SUMMARY
+          echo "**Summary:** $VERIFIED verified, $FAILED failed, $UNSIGNED unsigned" >> $GITHUB_STEP_SUMMARY
+
+          # Export counts for next step
+          echo "verified=$VERIFIED" >> $GITHUB_OUTPUT
+          echo "failed=$FAILED" >> $GITHUB_OUTPUT
+          echo "unsigned=$UNSIGNED" >> $GITHUB_OUTPUT
+
+      - name: Enforce signature policy
+        run: |
+          # Get counts from previous step
+          FAILED="${{ steps.verify.outputs.failed }}"
+          UNSIGNED="${{ steps.verify.outputs.unsigned }}"
+
+          # For main branch merges, require signatures
+          if [ "${{ github.event_name }}" == "push" ] && [ "${{ github.ref }}" == "refs/heads/main" ]; then
+            if [ "$FAILED" -gt 0 ]; then
+              echo "❌ Blocking merge: $FAILED spec(s) with invalid signatures"
+              exit 1
+            fi
+
+            if [ "$UNSIGNED" -gt 0 ]; then
+              echo "❌ Blocking merge: $UNSIGNED unsigned spec(s) on main branch"
+              echo "All specs on main must have valid attestations"
+              exit 1
+            fi
+          fi
+
+          # For PRs, just warn about unsigned specs
+          if [ "${{ github.event_name }}" == "pull_request" ]; then
+            if [ "$FAILED" -gt 0 ]; then
+              echo "⚠️ Warning: $FAILED spec(s) with invalid signatures"
+              echo "Please fix signatures before merging to main"
+            fi
+
+            if [ "$UNSIGNED" -gt 0 ]; then
+              echo "⚠️ Warning: $UNSIGNED unsigned spec(s)"
+              echo "Consider adding attestations before merging to main"
+            fi
+          fi
+
+          echo "✓ Attestation check complete"

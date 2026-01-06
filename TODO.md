@@ -660,7 +660,10 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 		→ Loads public key from PEM file or trusted-keys directory
 		→ Verifies DSSE envelope signature using ed25519
 		→ Displays attestation payload details on success
-		→ Unit tests pass; CLI verification has known issue with key file encoding (line endings)
+		→ Fixed Windows line ending (\r\n) handling in PEM file reading by normalizing line endings
+		→ Fixed serde deserialization bug by adding `default` attribute to `issues` and `operations` fields
+		→ Added comprehensive unit tests for Windows line ending handling and full roundtrip sign/verify workflow
+		→ Manual verification test (test_manual_verify.sh) passes successfully
 		→ Completed: 2026-01-06
 	•	[E5] Add attestation verification to CI/CD workflows: block unsigned specs, enforce signature trust anchors. [phase3-sigstore]
 	•	[E6] Add nightly workflow that signs validation outputs with release key and publishes signatures to artifacts. [phase3-ci]

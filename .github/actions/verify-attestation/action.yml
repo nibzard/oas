@@ -1,0 +1,123 @@
+name: 'Verify OpenAPI Attestation'
+description: 'Verify DSSE attestation signatures for OpenAPI specs'
+inputs:
+  spec-path:
+    description: 'Path to OpenAPI spec file'
+    required: true
+  attestation-path:
+    description: 'Path to attestation file (.sigstore)'
+    required: false
+  trusted-key:
+    description: 'Trusted public key (PEM format)'
+    required: false
+  enforce:
+    description: 'Fail if signature verification fails (true) or just warn (false)'
+    required: false
+    default: 'true'
+  oas-verify-version:
+    description: 'Version of oas-verify to use'
+    required: false
+    default: 'latest'
+outputs:
+  verified:
+    description: 'Whether the signature was verified'
+    value: ${{ steps.verify.outputs.verified }}
+  outcome:
+    description: 'Verification outcome (verified/unsigned/failed)'
+    value: ${{ steps.verify.outputs.outcome }}
+  tool-version:
+    description: 'oas-verify version that created the attestation'
+    value: ${{ steps.verify.outputs.tool_version }}
+  validation-outcome:
+    description: 'Validation outcome from attestation'
+    value: ${{ steps.verify.outputs.validation_outcome }}
+runs:
+  using: composite
+  steps:
+    - name: Install oas-verify
+      shell: bash
+      run: |
+        if [ "${{ inputs.oas-verify-version }}" == "latest" ]; then
+          # Install from crates.io
+          cargo install oas-verify
+        else
+          # Install specific version
+          cargo install oas-verify --version ${{ inputs.oas-verify-version }}
+        fi
+
+    - name: Setup trusted key
+      shell: bash
+      if: inputs.trusted-key != ''
+      run: |
+        mkdir -p ~/.oas-verify/trusted-keys
+        echo "${{ inputs.trusted-key }}" > ~/.oas-verify/trusted-keys/action-key.pem
+
+    - name: Determine attestation path
+      shell: bash
+      id: attestation-path
+      run: |
+        SPEC="${{ inputs.spec-path }}"
+        if [ -n "${{ inputs.attestation-path }}" ]; then
+          ATT_PATH="${{ inputs.attestation-path }}"
+        else
+          # Default to spec with .sigstore extension
+          ATT_PATH="${SPEC%.*}.sigstore"
+        fi
+
+        echo "path=$ATT_PATH" >> $GITHUB_OUTPUT
+
+    - name: Check attestation exists
+      shell: bash
+      id: check-exists
+      run: |
+        ATT_PATH="${{ steps.attestation-path.outputs.path }}"
+
+        if [ ! -f "$ATT_PATH" ]; then
+          echo "outcome=unsigned" >> $GITHUB_OUTPUT
+          echo "verified=false" >> $GITHUB_OUTPUT
+          echo "⚠️ No attestation found at $ATT_PATH"
+
+          if [ "${{ inputs.enforce }}" == "true" ]; then
+            echo "Enforce mode enabled, failing..."
+            exit 1
+          fi
+        else
+          echo "exists=true" >> $GITHUB_OUTPUT
+        fi
+
+    - name: Verify attestation
+      shell: bash
+      id: verify
+      if: steps.check-exists.outputs.exists == 'true'
+      run: |
+        ATT_PATH="${{ steps.attestation-path.outputs.path }}"
+        VERIFY_CMD="$HOME/.cargo/bin/oas-verify verify-attestation"
+
+        if [ -n "${{ inputs.trusted-key }}" ]; then
+          VERIFY_CMD="$VERIFY_CMD --key ~/.oas-verify/trusted-keys/action-key.pem"
+        fi
+
+        # Run verification and capture output
+        if VERIFY_OUTPUT=$($VERIFY_CMD "$ATT_PATH" 2>&1); then
+          echo "verified=true" >> $GITHUB_OUTPUT
+          echo "outcome=verified" >> $GITHUB_OUTPUT
+
+          # Extract attestation details
+          TOOL_VERSION=$(echo "$VERIFY_OUTPUT" | grep "Tool:" | sed 's/.*oas-verify //' || echo "unknown")
+          VALIDATION_OUTCOME=$(echo "$VERIFY_OUTPUT" | grep "Outcome:" | sed 's/.*Outcome: //' || echo "unknown")
+
+          echo "tool_version=$TOOL_VERSION" >> $GITHUB_OUTPUT
+          echo "validation_outcome=$VALIDATION_OUTCOME" >> $GITHUB_OUTPUT
+
+          echo "✓ Valid signature from $TOOL_VERSION"
+        else
+          echo "verified=false" >> $GITHUB_OUTPUT
+          echo "outcome=failed" >> $GITHUB_OUTPUT
+
+          echo "✗ Signature verification failed"
+          echo "$VERIFY_OUTPUT"
+
+          if [ "${{ inputs.enforce }}" == "true" ]; then
+            exit 1
+          fi
+        fi
