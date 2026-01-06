@@ -595,3 +595,61 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	•	E5: Rule engine framework + rule implementations + report formats (JSON/text/SARIF)
 	•	E6: CI + releases + nightly leaderboards + GitHub Action + corpus plumbing
 	•	TL: Contracts, decisions, reviews, acceptance criteria, release ownership, positioning docs
+
+
+
+14) Phase 3: Attestations (Bridge to Enterprise) — Target: Q3 2026
+
+14A) Sigstore integration (OSS tier - signing + verification)
+	•	[TL] Decide attestation format: DSSE envelope with validation report payload, signing key strategy (local Keyless vs. local keypair). [phase3-design]
+	•	[TL] Define attestation JSON schema: validator output, fingerprint, suite version, oas-verify version, timestamp, policy metadata. [phase3-design]
+	•	[E5] Implement --sign flag in verify command that generates attestation after successful validation. [phase3-sigstore]
+	•	[E5] Implement signing logic: load private key (or Keyless), sign validation report, output .sigstore/.dsse file. [phase3-sigstore]
+	•	[E5] Implement --verify-attestation flag that checks spec signature against public key or Rekor transparency log. [phase3-sigstore]
+	•	[E5] Add attestation verification to CI/CD workflows: block unsigned specs, enforce signature trust anchors. [phase3-sigstore]
+	•	[E6] Add nightly workflow that signs validation outputs with release key and publishes signatures to artifacts. [phase3-ci]
+	•	[E5] Add integration tests for signing/verification round-trip (sign → verify → verify signature matches). [phase3-sigstore]
+
+14B) SBOM generation (OSS tier - dependency tracking)
+	•	[TL] Define SBOM schema: spec document hash, $ref resolution chain, remote URLs, component versions, policy metadata. [phase3-sbom]
+	•	[E4] Implement --sbom flag that outputs dependency graph in SPDX or CycloneDX format. [phase3-sbom]
+	•	[E4] Implement $ref chain extraction: track all local/remote refs, resolution order, source locations. [phase3-sbom]
+	•	[E4] Implement dependency metadata capture: component names, versions, licenses (from $ref targets if available). [phase3-sbom]
+	•	[E4] Add SBOM validation: ensure no circular $ref dependencies, all refs resolve, no blocked remote URLs. [phase3-sbom]
+	•	[E6] Add CI workflow that generates and uploads SBOMs as build artifacts for every validation run. [phase3-ci]
+	•	[E5] Add integration tests for SBOM generation covering single-file, multi-ref, and remote-ref scenarios. [phase3-sbom]
+
+14C) Policy enforcement (OSS tier - signature gates)
+	•	[TL] Define policy schema for signature requirements: allowed signers, key expiration, Rekor log integration, minimum trust level. [phase3-policy]
+	•	[E5] Implement --require-signature flag that fails validation if spec lacks valid attestation. [phase3-policy]
+	•	[E5] Implement --allowed-signers flag that accepts allowlist of trusted public keys or email identities. [phase3-policy]
+	•	[E5] Implement --attestation-policy flag that loads policy file with signature trust rules. [phase3-policy]
+	•	[E5] Add signature verification to GitHub Action: fail PR if spec is unsigned or signed by untrusted identity. [phase3-policy]
+	•	[E6] Add CI workflow templates for common scenarios: require signature on main branch, allow unsigned on feature branches. [phase3-ci]
+	•	[E5] Add integration tests for policy enforcement: unsigned blocked, wrong signer blocked, expired key blocked. [phase3-policy]
+
+14D) Enterprise features (open-core tier - policy as code + audit logs)
+	•	[TL] Decide Rego/OPA integration strategy: embedded WASM engine vs. external OPA server decision. [phase3-enterprise]
+	•	[TL] Define audit log schema: timestamp, actor (identity), action (validate/sign/policy), spec hash, attestation chain, decision (allow/deny). [phase3-enterprise]
+	•	[E5] Implement Rego policy evaluation engine: load .rego files, pass validation context as JSON input, evaluate allow/deny. [phase3-enterprise]
+	•	[E5] Implement --opa-policy flag that accepts directory of Rego policies and evaluates them after validation. [phase3-enterprise]
+	•	[E5] Implement --audit-log flag that writes attestation chain to append-only log (JSON or SQLite). [phase3-enterprise]
+	•	[E5] Implement attestation chain tracking: spec hash → signature → policy evaluation → decision (full provenance). [phase3-enterprise]
+	•	[E5] Implement role-based access control (RBAC): define roles (admin/auditor/contributor), permissions (sign/validate/verify), user mapping. [phase3-enterprise]
+	•	[E5] Add --require-role flag that enforces RBAC for sensitive operations (e.g., only admins can sign). [phase3-enterprise]
+	•	[E6] Implement audit log query CLI: oas-verify audit-log --query "spec-hash:<hash>" or "signer:<email>". [phase3-enterprise]
+	•	[E6] Add enterprise CI workflow templates: RBAC enforcement, audit log archiving, policy as code testing. [phase3-ci]
+	•	[E5] Add integration tests for Rego policy evaluation, RBAC enforcement, audit log integrity. [phase3-enterprise]
+
+14E) Documentation & release preparation (Phase 3)
+	•	[TL] Write PHASE3.md explaining attestation model, signing workflow, policy gates, and upgrade path from OSS to enterprise. [phase3-docs]
+	•	[TL] Update SECURITY.md with attestation security model: key management, Rekor integration, trust anchors. [phase3-docs]
+	•	[E6] Create enterprise feature comparison table: OSS vs. enterprise (signing, SBOM, policy, RBAC). [phase3-docs]
+	•	[E6] Write "How to enforce signature policies in CI/CD" guide with GitHub Action examples. [phase3-docs]
+	•	[TL] Draft Phase 3 success metrics: attestation adoption rate, enterprise customer count, policy gate usage. [phase3-planning]
+
+14F) Release & launch (Phase 3)
+	•	[TL] Create oas-verify v0.3 release tag when all Phase 3 deliverables are complete. [phase3-release]
+	•	[TL] Create oas-torture-suite v0.3 release tag if any new test cases added. [phase3-release]
+	•	[TL] Publish release notes for v0.3 highlighting attestations, SBOM, policy enforcement, enterprise features. [phase3-release]
+	•	[E6] Update README badges: add "Sigstore Integrated", "SBOM Generated", "Policy Enforced" badges. [phase3-ci]
