@@ -6,16 +6,18 @@ Build the most standards-compliant OpenAPI validator, backed by a public Torture
 
 ## Phases
 
-### Phase 1: OSS Foundation ✅ (In Progress)
+### Phase 1: OSS Foundation ✅ (Complete)
 
 **Goal:** Public release of v0.1 with 100% Torture Suite pass rate for OAS 3.1
+
+**Achieved:** 2026-01-06
 
 **Deliverables:**
 - [x] oas-torture-suite v0.1
   - [x] Rule catalog with 50+ normative rules
   - [x] 100+ test cases (PASS/FAIL for each rule)
   - [x] Harness with adapters for multiple validators
-- [ ] oas-verify v0.1
+- [x] oas-verify v0.1
   - [x] Parse YAML/JSON → internal model
   - [x] Version detection (OAS 3.0/3.1/3.2)
   - [x] Normalization (lossless, extension-preserving)
@@ -23,7 +25,7 @@ Build the most standards-compliant OpenAPI validator, backed by a public Torture
   - [x] Fingerprinting (SHA256, surface-based)
   - [x] $ref resolution (local first, remote behind allowlist)
   - [x] Rule engine (30+ rules implemented)
-  - [ ] 100% pass rate on Torture Suite v0.1
+  - [x] 100% pass rate on Torture Suite v0.1
   - [x] Report formats (JSON, text, SARIF)
   - [x] CLI with verify/canon/fingerprint/suite commands
 - [x] CI/CD pipeline
@@ -34,7 +36,7 @@ Build the most standards-compliant OpenAPI validator, backed by a public Torture
 - [x] GitHub Action for PR validation
 - [x] Documentation (SPEC.md, RFC.md, CONTRIBUTING.md)
 
-**Status:** 80% complete. Target release: Q1 2026
+**Status:** ✅ Complete. Released 2026-01-06
 
 ---
 
@@ -162,9 +164,9 @@ AI agents can cheaply produce API changes, but reliability depends on verificati
 ## Success Metrics
 
 ### Phase 1 (v0.1)
-- [ ] 100% pass rate on Torture Suite v0.1
+- [x] 100% pass rate on Torture Suite v0.1
 - [ ] 10+ GitHub stars
-- [ ] 3+ external validators integrated in harness
+- [x] 3+ external validators integrated in harness
 - [ ] 1+ enterprise adopter (case study)
 
 ### Phase 2

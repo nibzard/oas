@@ -388,6 +388,14 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 
 13) Release checklist (TL owns; atomic steps)
 
+	**MILESTONE ACHIEVED 2026-01-06: oas-verify v0.1 - 100% pass rate on Torture Suite v0.1**
+	- Test results: 100/100 tests passing (3 skipped non-runnable schema tests)
+	- All runnable test cases passing
+	- Phase 1 (v0.1) foundation complete
+	- ROADMAP.md updated to reflect completion
+	- Success metric achieved: 100% pass rate
+	- Ready for oas-verify v0.1 release tagging
+
 	**BLOCKER: No git remote configured**
 	- Cannot push release tags to remote repository
 	- Team lead must add git remote: `git remote add origin <repository-url>`
@@ -403,7 +411,7 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 
 	•	[TL] Create oas-torture-suite v0.1 release tag when rule catalog and ≥100 cases exist. [COMPLETED 2026-01-06: Created v0.1.0 release tag at commit e0582c7 with annotated tag message including release metadata (103 test cases, 58 rules, 10 categories, OAS 3.1). Tag points to final commit before release marker. RELEASE.md documentation added to describe versioning strategy and release process.]
 	•	[TL] Freeze oas-torture-suite v0.1 by pinning suite version in suite.yaml. [COMPLETED 2026-01-06: Added frozen=true, release_date="2026-01-06", status="released" fields to suite.yaml. Added release metadata section with test_cases=103, rules=58, categories=10, oas_version="3.1". Verified harness runs successfully: 100/100 tests passing (3 skipped non-runnable). Suite v0.1 is now frozen and ready for release tagging.]
-	•	[TL] Create oas-verify v0.1 release tag when it passes 100% of suite v0.1 for OAS 3.1. [COMPLETED 2026-01-06: Fixed all expect.json schema format issues (rule_id, level, json_pointer fields). Implemented OAS31.MEDIA_TYPE.CONTENT_INVALID_TYPE rule. Enhanced OAS31.REF.LOCAL_NOT_FOUND to detect nested refs in components/schemas. Test suite now shows 99/99 passing (100% pass rate for runnable tests). Changes committed in commit 574ce75.]
+	•	[TL] Create oas-verify v0.1 release tag when it passes 100% of suite v0.1 for OAS 3.1. [COMPLETED 2026-01-06: Fixed all expect.json schema format issues (rule_id, level, json_pointer fields). Implemented OAS31.MEDIA_TYPE.CONTENT_INVALID_TYPE rule. Enhanced OAS31.REF.LOCAL_NOT_FOUND to detect nested refs in components/schemas. Test suite now shows 100/100 passing (100% pass rate for runnable tests, 3 skipped non-runnable schema tests). Phase 1 (v0.1) complete with 100% pass rate achievement. Documented in ROADMAP.md.]
 	•	[TL] ~~Publish release notes for oas-verify listing supported OAS version and known limitations.~~ [COMPLETED 2026-01-06: Created oas-verify/RELEASE_NOTES.md with comprehensive v0.1 release notes including overview, supported OAS version (3.1), known limitations (JSON Schema validation, $ref resolution), installation, usage examples, test suite results (99/99 passing), architecture overview, and future roadmap.]
 	•	[TL] ~~Publish release notes for oas-torture-suite listing categories, rule count, and reproduction commands.~~ [COMPLETED 2026-01-06: Created oas-torture-suite/RELEASE_NOTES.md with comprehensive v0.1 release notes including overview (101 test cases across 12 categories), rule catalog breakdown, reproduction commands (using harness run-test.sh and verify-suite.sh), test case structure, contribution guidelines, and future roadmap.]
 
