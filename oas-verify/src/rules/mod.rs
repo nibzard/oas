@@ -159,6 +159,7 @@ impl RuleRegistry {
         self.register(Box::new(oas30::MissingInfo));
         self.register(Box::new(oas30::MissingPaths));
         self.register(Box::new(oas30::PathsInvalidType));
+        self.register(Box::new(oas30::ReservedOperationName));
 
         // Info object rules
         self.register(Box::new(oas30::MissingTitle));
@@ -4392,6 +4393,37 @@ pub mod oas30 {
                 if let Some(paths) = obj.get("paths") {
                     if !paths.is_object() {
                         issues.push(ValidationIssue::error(self.id(), "#/paths", "Root 'paths' field MUST be an object"));
+                    }
+                }
+            }
+            issues
+        }
+    }
+
+    pub struct ReservedOperationName;
+
+    impl Rule for ReservedOperationName {
+        fn id(&self) -> &'static str { "OAS30.PATHS.RESERVED_OPERATION_NAME" }
+        fn validate(&self, doc: &Value) -> Vec<ValidationIssue> {
+            let mut issues = Vec::new();
+            if let Some(obj) = doc.as_object() {
+                if let Some(paths) = obj.get("paths") {
+                    if let Some(paths_obj) = paths.as_object() {
+                        const HTTP_METHODS: &[&str] = &["get", "put", "post", "delete", "options", "head", "patch", "trace"];
+                        for (path_name, path_item) in paths_obj {
+                            if let Some(path_obj) = path_item.as_object() {
+                                let has_ref = path_obj.contains_key("$ref");
+                                let has_http_method = HTTP_METHODS.iter().any(|&m| path_obj.contains_key(m));
+                                if has_ref && has_http_method {
+                                    let pointer = format!("#/paths/{}", escape_json_pointer(path_name));
+                                    issues.push(ValidationIssue::error(
+                                        self.id(),
+                                        &pointer,
+                                        "Path Item Object MUST NOT mix $ref with HTTP method properties"
+                                    ));
+                                }
+                            }
+                        }
                     }
                 }
             }
