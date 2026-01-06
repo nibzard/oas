@@ -40,25 +40,27 @@ Build the most standards-compliant OpenAPI validator, backed by a public Torture
 
 ---
 
-### Phase 2: Compatibility Diffs + Policy Gates (Planned)
+### Phase 2: Compatibility Diffs + Policy Gates (In Progress)
 
 **Goal:** Help teams migrate and enforce standards with policy gates
 
 **Deliverables:**
-- Multi-version OAS support (3.0, 3.1 side-by-side)
-- Diff tool: `oas-verify diff old.yaml new.yaml`
+- [x] Multi-version OAS support (3.0, 3.1 side-by-side)
+- [x] Diff tool: `oas-verify diff old.yaml new.yaml`
   - Breaking changes detection
   - Added/removed operations
   - Fingerprint comparison
-- Policy gates (OSS tier)
+- [x] Migration guides
+  - OAS 3.0 → 3.1 upgrade paths
+  - Common pitfalls and fixes
+- [ ] Policy gates (OSS tier)
   - Custom rule sets (team-specific policies)
   - Allowlist/blocklist for patterns
   - Severity tuning (WARN → FAIL in strict mode)
-- Migration guides
-  - OAS 3.0 → 3.1 upgrade paths
-  - Common pitfalls and fixes
 
 **Target:** Q2 2026
+
+**Status:** Migration guide complete; policy gates pending
 
 ---
 

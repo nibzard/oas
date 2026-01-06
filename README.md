@@ -279,6 +279,12 @@ All nightly runs are committed to `reports/nightly/`, providing historical track
 - [STANDARDS_COMPLIANCE.md](STANDARDS_COMPLIANCE.md) — What "standards-compliant" means here
 - [CONTRIBUTING.md](CONTRIBUTING.md) — How to contribute (add rule → add tests → implement → green)
 
+### oas-verify Documentation
+
+- [Migrating 3.0 to 3.1](oas-verify/docs/migrating-3.0-to-3.1.md) — OAS 3.0 → 3.1 migration guide
+- [How to Add Rules](oas-verify/docs/how-to-add-rule.md) — 5-step guide for adding validation rules
+- [How to Add Test Cases](oas-verify/docs/how-to-add-test-case.md) — Test case creation guide
+
 ## License
 
 Apache-2.0 — See [LICENSE](LICENSE) for details.
