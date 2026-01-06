@@ -416,6 +416,17 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	•	[TL] ~~Publish release notes for oas-torture-suite listing categories, rule count, and reproduction commands.~~ [COMPLETED 2026-01-06: Created oas-torture-suite/RELEASE_NOTES.md with comprehensive v0.1 release notes including overview (101 test cases across 12 categories), rule catalog breakdown, reproduction commands (using harness run-test.sh and verify-suite.sh), test case structure, contribution guidelines, and future roadmap.]
 
 
+**MILESTONE 2026-01-06: Diff Tool Implementation - Phase 2 Deliverable Complete**
+- Breaking change detection: removed operations, parameters, request bodies
+- Additive change detection: new operations, optional parameters
+- Operation change analysis via surface hash comparison
+- Fingerprint comparison (document_sha256, surface_sha256)
+- Text and JSON output formats
+- 10 new unit tests added (all 259 total tests passing)
+- Torture Suite: 102/102 passing
+- Commit: 323aa2f
+- Enables API evolution tracking with semantic diff capabilities
+
 **MILESTONE 2026-01-06: OAS 3.0 Support Implementation - Phase 2 Prerequisite Complete**
 - Multi-version OAS support foundation established
 - RuleRegistry::new_oas30() created with version-appropriate rules (excludes schema dialect mismatch - OAS 3.0 uses JSON Schema Draft 05, not 2020-12)
