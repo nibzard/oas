@@ -369,6 +369,11 @@ Milestone: 67/100 test cases created (40 baseline + 27 new 2026-01-06). 33 remai
 	•	[TL] ~~Publish release notes for oas-verify listing supported OAS version and known limitations.~~ [COMPLETED 2026-01-06: Created oas-verify/RELEASE_NOTES.md with comprehensive v0.1 release notes including overview, supported OAS version (3.1), known limitations (JSON Schema validation, $ref resolution), installation, usage examples, test suite results (99/99 passing), architecture overview, and future roadmap.]
 	•	[TL] ~~Publish release notes for oas-torture-suite listing categories, rule count, and reproduction commands.~~ [COMPLETED 2026-01-06: Created oas-torture-suite/RELEASE_NOTES.md with comprehensive v0.1 release notes including overview (101 test cases across 12 categories), rule catalog breakdown, reproduction commands (using harness run-test.sh and verify-suite.sh), test case structure, contribution guidelines, and future roadmap.]
 
+	**BLOCKER: No git remote configured**
+	- Cannot push commits/tags to remote repository
+	- Need to add git remote origin before tags can be shared
+	- Local tags created: oas-verify-v0.1, oas-torture-suite-v0.1
+	- Local commits ready to push: 2a7baf0, f9d7f65, 3019807
 
 
 "Work without overlap" summary (who does what)
