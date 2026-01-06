@@ -15,6 +15,7 @@ pub mod report;
 pub mod diff;
 pub mod attestation;
 pub mod sbom;
+pub mod audit;
 
 /// Re-exports of common types
 pub use rules::{ValidationIssue, RuleRegistry};
@@ -30,10 +31,12 @@ pub use attestation::{
     DEFAULT_KEY_PATH, ATTESTATION_VERSION,
 };
 pub use sbom::{Sbom, SbomFormat, SbomError, RefDependency, RefType};
+pub use audit::{AuditEvent, AuditWriter, AuditError, EventType, SpecInfo, ValidationInfo, PolicyInfo, OpaPolicyInfo, SignerInfo, SummaryInfo};
+pub use audit::AttestationInfo as AuditAttestationInfo;
 pub use policy::opa::{
     OpaEngine, OpaConfig, OpaError, OpaResult,
     PolicyContext, PolicyDecision, PolicyViolation,
-    SpecMetadata, ValidationSummary, AttestationInfo,
+    SpecMetadata, ValidationSummary,
     EnvironmentInfo, UserInfo, DiffInfo,
 };
 

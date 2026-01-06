@@ -26,6 +26,7 @@ rand = "0.8"
 hex = "0.4"
 opa-wasm = "0.1"
 tokio = { version = "1.35", features = ["rt-multi-thread", "macros", "fs"] }
+gethostname = "0.4"
 
 [dev-dependencies]
 criterion = "0.5"

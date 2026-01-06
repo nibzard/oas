@@ -10,6 +10,7 @@ use oas_verify::{
     rules::{RuleRegistry, Severity},
     attestation::{self, AttestationPayload, SigningKeyPair, DEFAULT_KEY_PATH, DEFAULT_TRUSTED_KEY_DIR},
     sbom::{Sbom, SbomFormat},
+    audit::{AuditWriter, AuditEvent, SpecInfo, ValidationInfo, PolicyInfo, FingerprintInfo},
 };
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
@@ -96,6 +97,9 @@ enum Commands {
         /// Continue validation even if OPA policy evaluation fails
         #[arg(long)]
         opa_continue_on_error: bool,
+        /// Enable audit logging (optional path, default: ~/.oas-verify/audit.log)
+        #[arg(long)]
+        audit_log: Option<String>,
     },
     /// Output canonical JSON (RFC 8785)
     Canon {
@@ -174,7 +178,7 @@ fn main() {
     let cli = Cli::parse();
 
     match cli.command {
-        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output, require_signature, attestation, trusted_key, allowed_signers, opa_policy, opa_entry, opa_data, opa_continue_on_error } => {
+        Commands::Verify { path, oas_version, format, strict, max_ref_depth: _, max_ref_count: _, allow_remote_ref: _, policy, allow_rule, block_rule, severity_level, sign, key, output, require_signature, attestation, trusted_key, allowed_signers, opa_policy, opa_entry, opa_data, opa_continue_on_error, audit_log } => {
             let path = Path::new(&path);
 
             // Helper function to output error result in suite-json format
@@ -251,7 +255,10 @@ fn main() {
             };
 
             // Build policy from CLI flags
-            let mut policy = if let Some(policy_path) = policy {
+            // Save the policy file path before shadowing
+            let policy_file_path = policy.clone();
+
+            let mut policy = if let Some(ref policy_path) = policy {
                 match Policy::from_file(policy_path) {
                     Ok(p) => p,
                     Err(e) => {
@@ -264,13 +271,13 @@ fn main() {
             };
 
             // Apply CLI flags that override policy file settings
-            for pattern in allow_rule {
-                policy = policy.allow_rule(pattern);
+            for pattern in &allow_rule {
+                policy = policy.allow_rule(pattern.to_string());
             }
-            for pattern in block_rule {
-                policy = policy.block_rule(pattern);
+            for pattern in &block_rule {
+                policy = policy.block_rule(pattern.to_string());
             }
-            if let Some(level_str) = severity_level {
+            if let Some(ref level_str) = severity_level {
                 let level = match level_str.to_lowercase().as_str() {
                     "error" => MinSeverity::Error,
                     "warn" => MinSeverity::Warn,
@@ -290,7 +297,22 @@ fn main() {
                 policy
             };
 
+            // Initialize audit writer if enabled
+            let audit_writer = if let Some(ref log_path) = audit_log {
+                match AuditWriter::new(PathBuf::from(log_path)) {
+                    Ok(w) => Some(w),
+                    Err(e) => {
+                        eprintln!("Warning: Failed to initialize audit log: {}", e);
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+
+            let start_time = std::time::Instant::now();
             let issues = registry.validate_with_policy(&doc, &policy);
+            let duration_ms = start_time.elapsed().as_millis() as u64;
 
             // Output results
             if format == "json" {
@@ -698,6 +720,74 @@ fn main() {
                         }
                     }
                 }
+            }
+
+            // Write audit event if enabled
+            if let Some(ref writer) = audit_writer {
+                let outcome = if issues.iter().any(|i| i.level == Severity::Error) {
+                    "FAIL".to_string()
+                } else {
+                    "PASS".to_string()
+                };
+
+                let error_count = issues.iter().filter(|i| i.level == Severity::Error).count();
+                let warn_count = issues.iter().filter(|i| i.level == Severity::Warn).count();
+                let info_count = issues.iter().filter(|i| i.level == Severity::Info).count();
+
+                let mut event = AuditEvent::base(
+                    VERSION.to_string(),
+                    "verify".to_string(),
+                    std::env::args().collect(),
+                );
+
+                // Add spec info
+                let spec_info = SpecInfo {
+                    path: path.to_string_lossy().to_string(),
+                    fingerprint: FingerprintInfo {
+                        sha256: "not_implemented".to_string(), // Will be computed if needed
+                        surface_sha256: None,
+                        byte_length: None,
+                    },
+                    oas_version: Some(version.as_str().to_string()),
+                    title: None, // Could extract from doc
+                    version: None, // Could extract from doc
+                };
+
+                let validation_info = ValidationInfo {
+                    outcome,
+                    duration_ms: Some(duration_ms),
+                    summary: Some(oas_verify::SummaryInfo {
+                        total: issues.len(),
+                        error: error_count,
+                        warn: warn_count,
+                        info: info_count,
+                    }),
+                    rules_checked: None,
+                    rules_passed: None,
+                    rules_failed: None,
+                    rules_skipped: None,
+                };
+
+                event = event
+                    .with_spec(spec_info)
+                    .with_validation(validation_info);
+
+                // Add policy info if policy was used
+                if !allow_rule.is_empty() || !block_rule.is_empty() || severity_level.is_some() || policy_file_path.is_some() {
+                    let policy_info = PolicyInfo {
+                        enabled: true,
+                        policy_file: policy_file_path.clone(), // Use the saved policy file path
+                        rules_allowed: Some(!allow_rule.is_empty().then_some(0).unwrap_or(usize::MAX)),
+                        rules_blocked: Some(block_rule.len()),
+                        allowed_signers: None,
+                        key_required: None,
+                        signature_valid: None,
+                        signer_allowed: None,
+                    };
+                    event = event.with_policy(policy_info);
+                }
+
+                let _ = writer.write_event(event); // Ignore errors for audit logging
             }
 
             // Exit with appropriate error code
