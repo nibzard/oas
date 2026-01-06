@@ -1,0 +1,33 @@
+openapi: 3.1.0
+info:
+  title: Wildcard Media Type Test
+  version: 1.0.0
+components:
+  schemas:
+    UploadResponse:
+      $schema: https://json-schema.org/draft/2020-12/schema
+      type: object
+      properties:
+        message:
+          type: string
+        uploadedAt:
+          type: string
+          format: date-time
+paths:
+  /upload:
+    post:
+      summary: Upload file
+      requestBody:
+        content:
+          "*/*":
+            schema:
+              $schema: https://json-schema.org/draft/2020-12/schema
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: Upload successful
+          content:
+            "*/*":
+              schema:
+                $ref: "#/components/schemas/UploadResponse"

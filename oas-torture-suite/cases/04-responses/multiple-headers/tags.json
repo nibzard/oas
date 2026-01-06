@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.RESPONSE.MISSING_DESCRIPTION"],
+  "oas_version": "3.1",
+  "category": "responses",
+  "tags": ["headers", "rate-limiting", "http-headers"]
+}

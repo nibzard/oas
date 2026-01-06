@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.REF.SIBLING_NOT_ALLOWED"],
+  "oas_version": "3.1",
+  "category": "paths",
+  "tags": ["reference", "path-item", "operations"]
+}

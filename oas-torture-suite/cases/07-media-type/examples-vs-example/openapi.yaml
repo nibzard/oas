@@ -1,0 +1,54 @@
+openapi: 3.1.0
+info:
+  title: Media Type Examples Test
+  version: 1.0.0
+components:
+  schemas:
+    InputData:
+      $schema: https://json-schema.org/draft/2020-12/schema
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+        value:
+          type: number
+          minimum: 0
+    ResponseData:
+      $schema: https://json-schema.org/draft/2020-12/schema
+      type: object
+      properties:
+        result:
+          type: string
+        processedAt:
+          type: string
+          format: date-time
+paths:
+  /data:
+    post:
+      summary: Send data with examples
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InputData"
+            examples:
+              basic:
+                summary: Basic example
+                value:
+                  name: "test"
+                  value: 42
+              advanced:
+                summary: Advanced example
+                value:
+                  name: "advanced"
+                  value: 100
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResponseData"
+              example:
+                result: "success"

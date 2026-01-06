@@ -1,0 +1,45 @@
+openapi: 3.1.0
+info:
+  title: Multiple Response Headers Test
+  version: 1.0.0
+paths:
+  /api/data:
+    get:
+      summary: Get data with headers
+      responses:
+        '200':
+          description: Success
+          headers:
+            X-RateLimit-Limit:
+              schema:
+                type: integer
+                description: Rate limit limit
+              example: 1000
+            X-RateLimit-Remaining:
+              schema:
+                type: integer
+                description: Rate limit remaining
+              example: 950
+            X-RateLimit-Reset:
+              schema:
+                type: integer
+                format: unix-time
+                description: Rate limit reset time
+                example: 1640995200
+            Content-Type:
+              schema:
+                type: string
+                example: application/json
+            Cache-Control:
+              schema:
+                type: string
+                example: max-age=3600
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: string

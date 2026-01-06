@@ -1,0 +1,39 @@
+openapi: 3.1.0
+info:
+  title: Nested Reference Test
+  version: 1.0.0
+paths:
+  /users:
+    post:
+      summary: Create user with nested references
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+components:
+  schemas:
+    UserRequest:
+      $ref: '#/components/schemas/UserBase'
+    UserBase:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+    UserResponse:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          $ref: '#/components/schemas/UserBase/properties/name'

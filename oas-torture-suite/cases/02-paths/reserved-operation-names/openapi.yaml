@@ -1,0 +1,42 @@
+openapi: 3.1.0
+info:
+  title: Reserved Operation Names Test
+  version: 1.0.0
+paths:
+  /api:
+    $ref: '#/paths/~1api'
+    get:
+      summary: Get API info
+      responses:
+        '200':
+          description: OK
+    post:
+      summary: Create API
+      responses:
+        '201':
+          description: Created
+    put:
+      summary: Update API
+      responses:
+        '200':
+          description: OK
+    delete:
+      summary: Delete API
+      responses:
+        '204':
+          description: No Content
+    patch:
+      summary: Patch API
+      responses:
+        '200':
+          description: OK
+    head:
+      summary: Head API
+      responses:
+        '200':
+          description: OK
+    options:
+      summary: Options API
+      responses:
+        '200':
+          description: OK

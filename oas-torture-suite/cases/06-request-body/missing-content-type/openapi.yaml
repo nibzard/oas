@@ -1,0 +1,18 @@
+openapi: 3.1.0
+info:
+  title: Missing Request Body Content Test
+  version: 1.0.0
+paths:
+  /submit:
+    post:
+      summary: Submit without content
+      requestBody:
+        description: Request body with no content
+        required: true
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: string

@@ -1,0 +1,36 @@
+openapi: 3.1.0
+info:
+  title: Path Parameter Enum Test
+  version: 1.0.0
+paths:
+  /api/v1/{version}:
+    get:
+      summary: Get API version
+      parameters:
+        - name: version
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - v1
+              - v2
+              - v3
+            description: API version
+            default: v1
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  version:
+                    type: string
+                  supported:
+                    type: boolean
+                  features:
+                    type: array
+                    items:
+                      type: string

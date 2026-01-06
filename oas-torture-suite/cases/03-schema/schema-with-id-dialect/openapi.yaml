@@ -1,0 +1,50 @@
+openapi: 3.1.0
+info:
+  title: Schema $id and Dialect Test
+  version: 1.0.0
+paths:
+  /data:
+    post:
+      summary: Process data
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DataObject'
+      responses:
+        '200':
+          description: Success
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ResultObject'
+components:
+  schemas:
+    DataObject:
+      $id: "https://example.com/schemas/DataObject.json"
+      $schema: "https://json-schema.org/draft/2020-12/schema"
+      type: object
+      properties:
+        value:
+          type: string
+          minLength: 1
+        metadata:
+          type: object
+          $id: "https://example.com/schemas/metadata.json"
+          properties:
+            created:
+              type: string
+              format: date-time
+            modified:
+              type: string
+              format: date-time
+    ResultObject:
+      $id: "https://example.com/schemas/ResultObject.json"
+      $schema: "https://json-schema.org/draft/2020-12/schema"
+      type: object
+      properties:
+        status:
+          type: string
+          enum: ["success", "error"]
+        data:
+          $ref: "#/components/schemas/DataObject"

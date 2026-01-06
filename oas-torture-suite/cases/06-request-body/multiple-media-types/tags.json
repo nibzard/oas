@@ -1,0 +1,6 @@
+{
+  "rules": ["OAS31.REQUESTBODY.CONTENT_REQUIRED"],
+  "oas_version": "3.1",
+  "category": "request-body",
+  "tags": ["content-negotiation", "multiple-media-types"]
+}
