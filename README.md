@@ -3,6 +3,9 @@
 [![Torture Suite](https://img.shields.io/badge/Torture%20Suite-nightly-blue)](reports/nightly/summary.json)
 [![Performance](https://img.shields.io/badge/Performance-nightly-green)](reports/nightly/perf.json)
 [![Corpus](https://img.shields.io/badge/Corpus-nightly-orange)](reports/nightly/corpus.json)
+[![Sigstore](https://img.shields.io/badge/Sigstore-Integrated-blueviolet)](docs/rfc-phase3-attestations.md)
+[![SBOM](https://img.shields.io/badge/SBOM-Generated-cyan)](.github/workflows/sbom.yml)
+[![Policy](https://img.shields.io/badge/Policy-Enforced-red)](docs/signature-policy-guide.md)
 
 A standards-compliant OpenAPI validator backed by a public, versioned Torture Suite.
 
