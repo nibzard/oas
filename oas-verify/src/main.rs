@@ -9,8 +9,10 @@ use oas_verify::{
     report::ValidationReport,
     rules::{RuleRegistry, Severity},
     attestation::{self, AttestationPayload, SigningKeyPair, DEFAULT_KEY_PATH, DEFAULT_TRUSTED_KEY_DIR},
+    sbom::{Sbom, SbomFormat},
 };
 use serde::{Deserialize, Serialize};
+use sha2::Digest;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::str::FromStr;
@@ -106,6 +108,20 @@ enum Commands {
         /// Show attestation payload details
         #[arg(long)]
         show_payload: bool,
+    },
+    /// Generate Software Bill of Materials (SBOM)
+    Sbom {
+        /// Path to OpenAPI document
+        path: String,
+        /// SBOM format (spdx or cyclonedx)
+        #[arg(short, long, default_value = "spdx")]
+        format: String,
+        /// Output path (default: stdout)
+        #[arg(long)]
+        output: Option<String>,
+        /// OAS version (default: auto-detect)
+        #[arg(short = 'v', long, default_value = "auto")]
+        oas_version: String,
     },
 }
 
@@ -731,6 +747,107 @@ fn main() {
                         eprintln!("Error serializing payload: {}", e);
                     }
                 }
+            }
+        }
+        Commands::Sbom { path, format, output, oas_version } => {
+            let path = Path::new(&path);
+
+            // Load the document
+            let doc = match load_file(path) {
+                Ok(doc) => doc,
+                Err(e) => {
+                    eprintln!("Error loading OpenAPI document: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Determine OAS version
+            let version = if oas_version == "auto" {
+                match detect_version(&doc) {
+                    Ok(v) => v,
+                    Err(e) => {
+                        let msg = match e {
+                            ParseVersionError::MissingOpenApiField => {
+                                "root 'openapi' field is missing. Specify --oas-version or add the openapi field.".to_string()
+                            }
+                            ParseVersionError::InvalidFieldType => {
+                                "root 'openapi' field must be a string.".to_string()
+                            }
+                            ParseVersionError::UnknownVersion(v) => {
+                                format!("unsupported version '{}'. Supported versions are 3.0, 3.1, 3.2.", v)
+                            }
+                        };
+                        eprintln!("{}", msg);
+                        std::process::exit(1);
+                    }
+                }
+            } else {
+                match OasVersion::from_str(&oas_version) {
+                    Ok(v) => v,
+                    Err(_) => {
+                        eprintln!("Invalid --oas-version '{}'. Supported versions are 3.0, 3.1, 3.2, or 'auto'.", oas_version);
+                        std::process::exit(1);
+                    }
+                }
+            };
+
+            // Generate document hash (SHA-256 of canonical form)
+            let canonical = canonicalize::canonicalize(&doc);
+            let hash = sha2::Sha256::digest(canonical.as_bytes());
+            let document_hash = hex::encode(hash);
+
+            // Generate SBOM
+            let sbom = match Sbom::from_document(
+                &doc,
+                path.to_string_lossy().to_string(),
+                version.as_str().to_string(),
+                document_hash,
+                VERSION.to_string(),
+            ) {
+                Ok(sbom) => sbom,
+                Err(e) => {
+                    eprintln!("Error generating SBOM: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Check for circular dependencies
+            let cycles = sbom.check_circular_deps();
+            if !cycles.is_empty() {
+                eprintln!("Warning: Circular dependencies detected:");
+                for cycle in &cycles {
+                    eprintln!("  {}", cycle.join(" -> "));
+                }
+            }
+
+            // Parse format
+            let sbom_format = match format.to_lowercase().as_str() {
+                "spdx" => SbomFormat::Spdx,
+                "cyclonedx" => SbomFormat::CycloneDX,
+                _ => {
+                    eprintln!("Invalid format '{}'. Use 'spdx' or 'cyclonedx'.", format);
+                    std::process::exit(1);
+                }
+            };
+
+            // Serialize SBOM
+            let sbom_json = match sbom.to_json(sbom_format) {
+                Ok(json) => json,
+                Err(e) => {
+                    eprintln!("Error serializing SBOM: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Write output
+            if let Some(output_path) = output {
+                if let Err(e) = std::fs::write(&output_path, sbom_json) {
+                    eprintln!("Error writing SBOM to {}: {}", output_path, e);
+                    std::process::exit(2);
+                }
+                eprintln!("SBOM written to {}", output_path);
+            } else {
+                println!("{}", sbom_json);
             }
         }
     }

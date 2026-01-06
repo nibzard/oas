@@ -14,6 +14,7 @@ pub mod fingerprint;
 pub mod report;
 pub mod diff;
 pub mod attestation;
+pub mod sbom;
 
 /// Re-exports of common types
 pub use rules::{ValidationIssue, RuleRegistry};
@@ -27,6 +28,7 @@ pub use attestation::{
     AttestationError, sign_attestation, generate_key,
     DEFAULT_KEY_PATH, ATTESTATION_VERSION,
 };
+pub use sbom::{Sbom, SbomFormat, SbomError, RefDependency, RefType};
 
 /// oas-verify version
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
