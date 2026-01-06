@@ -919,8 +919,22 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 
 Core proxy that captures traffic and validates against specs.
 
-	•	[E4] Design proxy architecture: transparent vs. explicit proxy modes, HTTP/HTTPS support, traffic capture strategy. [phase4-design]
+	•	[E4] ~~Design proxy architecture: transparent vs. explicit proxy modes, HTTP/HTTPS support, traffic capture strategy.~~ [phase4-design] [COMPLETED 2026-01-06]
 		→ Acceptance: Architecture decision record (ADR) documenting deployment modes, security model, and integration points
+
+	→ Created docs/ADR-001-proxy-architecture.md with comprehensive proxy architecture design
+	→ Defined deployment modes (explicit forward proxy + reverse proxy)
+	→ Documented HTTP/HTTPS support strategy with TLS handling
+	→ Specified traffic capture and buffering strategy (10MB default, streaming for large payloads)
+	→ Created security model with threat analysis (SSRF, DoS, data exfiltration mitigations)
+	→ Added architecture diagrams showing request flow and validation checkpoints
+	→ Documented integration points with existing oas-verify (spec loading, validation engine, reporting)
+	→ Outlined performance considerations (async I/O, connection pooling, throughput targets)
+	→ Defined OSS vs. Enterprise feature boundaries
+	→ Created risk analysis with mitigations
+	→ Estimated effort for Phase 4 tasks (15A: 2 weeks, 15B: 3 weeks, 15C: 2 weeks, etc.)
+	→ Commit: d6cec84 "docs: add Phase 4 architecture design (ADR-001)"
+	→ No blockers encountered; ready for implementation tasks
 	•	[E4] Create oas-proxy crate with dependency on hyper/tokio for HTTP server. [phase4-proxy-core]
 		→ Acceptance: New crate at oas-verify/src/proxy/ with Cargo.toml, hyper 1.x, tokio runtime
 	•	[E4] Implement basic HTTP proxy that forwards requests and captures request/response metadata. [phase4-proxy-core]

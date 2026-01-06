@@ -1,0 +1,27 @@
+//! OpenAPI validation proxy
+//!
+//! This module provides runtime validation capabilities for HTTP traffic.
+//! It acts as a forward/reverse proxy that validates requests and responses
+//! against OpenAPI specifications in real-time.
+
+mod server;
+
+pub use server::ProxyServer;
+
+/// Configuration for the validation proxy
+#[derive(Debug, Clone)]
+pub struct ProxyConfig {
+    /// Local address to bind to (e.g., "127.0.0.1:8080")
+    pub bind_addr: String,
+    /// Maximum request body size to buffer (default: 10MB)
+    pub max_buffer_size: usize,
+}
+
+impl Default for ProxyConfig {
+    fn default() -> Self {
+        Self {
+            bind_addr: "127.0.0.1:8080".to_string(),
+            max_buffer_size: 10 * 1024 * 1024, // 10MB
+        }
+    }
+}

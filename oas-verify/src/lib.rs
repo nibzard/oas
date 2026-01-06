@@ -17,6 +17,7 @@ pub mod attestation;
 pub mod sbom;
 pub mod audit;
 pub mod rbac;
+pub mod proxy;
 
 /// Re-exports of common types
 pub use rules::{ValidationIssue, RuleRegistry};
