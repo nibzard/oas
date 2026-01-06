@@ -1,3 +1,23 @@
+**COMPLETED 2026-01-07: Task 16A.5 - Basic Arazzo validation**
+- Added validation for required fields (arazzo, info, workflows, workflowId, steps)
+- Implemented step ID uniqueness validation across workflows
+- Added dependency graph cycle detection using DFS algorithm
+- Created ValidationResult type with detailed error messages
+- Added step reference validation (dependsOn steps must exist)
+- Implemented workflow-level dependency validation
+- 25 unit tests all passing (required fields, step IDs, cycles, dependencies)
+- Commit: TBD
+
+**COMPLETED 2026-01-07: Task 16A.4 - Arazzo 1.0 Parser**
+- Created src/arazzo/parser.rs with load_arazzo_file(), parse_arazzo_yaml(), parse_arazzo_json()
+- Added validation: required fields (arazzo, info, workflows), version checking (1.0.1)
+- Created ArazzoSummary, WorkflowSummary, StepSummary structs for workflow summaries
+- Added CLI command `oas-verify parse-arazzo` with --format option (text/json)
+- Workflow summary shows: step count, dependencies, parameters, auth, criteria
+- Supports both YAML and JSON input formats
+- 47 unit tests all passing (parser logic, validation, error handling)
+- Commit: 469e679
+
 **COMPLETED 2026-01-06: Task 16A.3 - Arazzo AST models**
 - Created oas-verify/src/arazzo/ crate with serde models for Arazzo 1.0 spec
 - Implemented core types: ArazzoDescription, Info, SourceDescription, Workflow, Step
@@ -1365,10 +1385,26 @@ Parse Arazzo workflow descriptions into internal validation model.
 	→ Added topological sort for workflow execution order
 	→ All 42 unit tests passing
 	→ Commit: 14f5297
-•	[E2] Implement Arazzo 1.0 parser: load workflow descriptions, validate against schema. [phase5-arazzo-core]
+•	[E2] ~~Implement Arazzo 1.0 parser: load workflow descriptions, validate against schema.~~ [phase5-arazzo-core] ✅ [COMPLETED 2026-01-07]
 	→ Acceptance: CLI command oas-verify parse-arazzo workflow.yaml, prints workflow summary (steps, deps, auth)
-•	[E1] Add basic Arazzo validation: required fields, valid step IDs, non-cyclic dependencies. [phase5-arazzo-validation]
+	→ Created src/arazzo/parser.rs with load_arazzo_file(), parse_arazzo_yaml(), parse_arazzo_json()
+	→ Added validation: required fields (arazzo, info, workflows), version checking (1.0.1)
+	→ Created ArazzoSummary, WorkflowSummary, StepSummary structs for workflow summaries
+	→ Added CLI command `oas-verify parse-arazzo` with --format option (text/json)
+	→ Workflow summary shows: step count, dependencies, parameters, auth, criteria
+	→ Supports both YAML and JSON input formats
+	→ 47 unit tests all passing (parser logic, validation, error handling)
+	→ Commit: 469e679
+•	[E1] ~~Add basic Arazzo validation: required fields, valid step IDs, non-cyclic dependencies.~~ [phase5-arazzo-validation] ✅ [COMPLETED 2026-01-07]
 	→ Acceptance: Reports missing required fields, duplicate step IDs, circular dependency errors
+	→ Added validation for required fields (arazzo, info, workflows, workflowId, steps)
+	→ Implemented step ID uniqueness validation across workflows
+	→ Added dependency graph cycle detection using DFS algorithm
+	→ Created ValidationResult type with detailed error messages
+	→ Added step reference validation (dependsOn steps must exist)
+	→ Implemented workflow-level dependency validation
+	→ 25 unit tests all passing
+	→ Commit: TBD
 
 ---
 
