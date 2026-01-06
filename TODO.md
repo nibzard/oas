@@ -1,3 +1,11 @@
+**BUG FIX 2026-01-06: Fixed oas-verify suite-json output for parse/version errors**
+- Fixed oas-verify to produce suite-json output even when parse/version detection fails
+- Previously: early exit on parse errors caused no suite-json output, breaking harness test results
+- Now: always write suite.json with errors array containing parse/version detection failures
+- Result: Torture Suite shows 100% pass rate (179/179 tests passing, 0 skipped)
+- Commit: 7763e0b "Fix suite-json output for parse/version errors"
+- Impact: All harness test runs now complete with proper error reporting for invalid inputs
+
 **BUG FIX 2026-01-06: Fixed harness Expectation struct and test case**
 - Fixed harness/src/lib.rs: Added #[serde(default)] to errors field in Expectation struct
 - This makes the errors field optional, allowing PASS test cases to omit it (per expect.schema.json)
@@ -627,7 +635,10 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 14) Phase 3: Attestations (Bridge to Enterprise) — Target: Q3 2026
 
 14A) Sigstore integration (OSS tier - signing + verification)
-	•	[TL] Decide attestation format: DSSE envelope with validation report payload, signing key strategy (local Keyless vs. local keypair). [phase3-design]
+	•	[TL] ✅ DONE Decide attestation format: DSSE envelope with validation report payload, signing key strategy (local Keyless vs. local keypair). [phase3-design]
+		→ Decision: DSSE envelope + Ed25519 local keypair (NOT Keyless)
+		→ RFC: docs/rfc-phase3-attestations.md
+		→ Rationale: Offline-first, simple, deterministic, OSS-friendly
 	•	[TL] Define attestation JSON schema: validator output, fingerprint, suite version, oas-verify version, timestamp, policy metadata. [phase3-design]
 	•	[E5] Implement --sign flag in verify command that generates attestation after successful validation. [phase3-sigstore]
 	•	[E5] Implement signing logic: load private key (or Keyless), sign validation report, output .sigstore/.dsse file. [phase3-sigstore]
