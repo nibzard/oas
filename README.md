@@ -24,7 +24,40 @@ For AI agents, **tool reliability is a first-order constraint for agent reliabil
 
 ## Status
 
-> v0.1 | Target: OAS 3.0 + 3.1 + 3.2 | [SPEC.md](SPEC.md) | [RFC.md](RFC.md) | [TODO.md](TODO.md) | [OAS_VERSION_TARGET.md](OAS_VERSION_TARGET.md)
+> **v0.3.0** | Target: OAS 3.0 + 3.1 + 3.2 | [SPEC.md](SPEC.md) | [RFC.md](RFC.md) | [TODO.md](TODO.md) | [OAS_VERSION_TARGET.md](OAS_VERSION_TARGET.md)
+
+### Latest Release: v0.3.0 — Phase 3: Attestations
+
+**[Release Notes](releases/v0.3.0.md)** | **[v0.2.0 Release Notes](releases/v0.2.0.md)**
+
+#### New in v0.3.0
+
+- **Sigstore Integration**: Sign validation results, verify attestations with cosign
+- **SBOM Generation**: SPDX and CycloneDX formats with dependency tracking
+- **Policy Enforcement**: Signature gates, allowed signers, attestation policies
+- **Enterprise Features**: OPA/Rego policies, audit logs with hash-chain integrity, RBAC
+
+#### Quick Start
+
+```bash
+# Install
+cargo install oas-verify --version 0.3.0
+
+# Sign your spec
+oas-verify sign openapi.yaml
+
+# Verify in CI/CD
+oas-verify verify openapi.yaml --require-signature --allowed-signers trusted-keys.json
+```
+
+#### What's New by Phase
+
+| Phase | Release | Features |
+|-------|---------|----------|
+| 1 | v0.1 | OSS foundation: Torture Suite v0.1 + 100% pass rate |
+| 2 | v0.2 | Compatibility diffs, policy gates, multi-version OAS support |
+| 3 | v0.3 | Attestations, SBOMs, enterprise features (current release) |
+| 4 | TBD | Runtime conformance & drift detection |
 
 ## Hero Claim
 
