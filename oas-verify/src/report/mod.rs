@@ -1,6 +1,8 @@
 //! Report generation module
 
 use crate::rules::{ValidationIssue, Severity};
+
+#[cfg(test)]
 use serde_json::Value as JsonValue;
 
 /// Validation report

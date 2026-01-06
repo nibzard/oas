@@ -156,7 +156,7 @@ impl Default for RuleRegistry {
 
 // Structure rules module
 mod struct_rules {
-    use super::{Rule, ValidationIssue, Severity};
+    use super::{Rule, ValidationIssue};
     use serde_json::Value;
 
     pub struct MissingOpenApi;
@@ -254,7 +254,7 @@ mod struct_rules {
 
 // Info object rules module
 mod info_rules {
-    use super::{Rule, ValidationIssue, Severity};
+    use super::{Rule, ValidationIssue};
     use serde_json::Value;
 
     pub struct MissingTitle;
@@ -414,7 +414,7 @@ mod operation_rules {
                                         if let Some(params) = op_obj.get("parameters").and_then(|v| v.as_array()) {
                                             let mut seen_params = HashSet::new();
 
-                                            for (idx, param) in params.iter().enumerate() {
+                                            for (_idx, param) in params.iter().enumerate() {
                                                 if let Some(param_obj) = param.as_object() {
                                                     if let (Some(name), Some(in_loc)) = (
                                                         param_obj.get("name").and_then(|v| v.as_str()),
@@ -488,7 +488,7 @@ mod operation_rules {
 
 // Parameter object rules module
 mod parameter_rules {
-    use super::{Rule, ValidationIssue, Severity};
+    use super::{Rule, ValidationIssue};
     use serde_json::Value;
 
     pub struct MissingName;
@@ -926,7 +926,7 @@ mod media_type_rules {
                 issues: &mut Vec<ValidationIssue>,
             ) {
                 if let Some(content_obj) = content.as_object() {
-                    for (media_type, media_type_obj) in content_obj {
+                    for (_media_type, media_type_obj) in content_obj {
                         if let Some(mt_obj) = media_type_obj.as_object() {
                             if let Some(schema) = mt_obj.get("schema") {
                                 // Schema must be an object or boolean (Schema Object)
@@ -1886,17 +1886,6 @@ mod ref_rules {
         }
 
         Some(current)
-    }
-
-    /// Extract a readable name from a ref path for cycle reporting
-    fn extract_name_from_ref(ref_path: &str) -> String {
-        // Get the last segment of the path
-        if let Some(last_slash) = ref_path.rfind('/') {
-            let segment = &ref_path[last_slash + 1..];
-            segment.replace("~1", "/").replace("~0", "~")
-        } else {
-            ref_path.to_string()
-        }
     }
 
     fn escape_json_pointer(segment: &str) -> String {

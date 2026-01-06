@@ -4,7 +4,6 @@ use oas_verify::{
     canonicalize,
     normalize::{detect_version, OasVersion, ParseVersionError},
     parse::load_file,
-    ref_resolve::RemoteRefAllowlist,
     rules::{RuleRegistry, Severity, ValidationIssue},
 };
 use serde::{Deserialize, Serialize};

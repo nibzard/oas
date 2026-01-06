@@ -415,7 +415,7 @@ impl RefError {
     /// 1. Error type (by declaration order in enum)
     /// 2. For errors with string values: alphabetical by message
     /// 3. For errors with numeric values: ascending by value
-    pub fn sort_key(&self) -> (usize, SortValue) {
+    pub(crate) fn sort_key(&self) -> (usize, SortValue) {
         let type_id = match self {
             RefError::InvalidRefFormat(_) => 0,
             RefError::RefNotFound(_) => 1,
@@ -444,7 +444,7 @@ impl RefError {
 
 /// Sort value for errors - either string or numeric
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-enum SortValue {
+pub(crate) enum SortValue {
     String(String),
     Number(usize),
 }

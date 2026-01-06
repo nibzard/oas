@@ -2,7 +2,6 @@
 
 use serde_json::Value;
 use std::collections::HashMap;
-use std::sync::Arc;
 
 /// Location information in the source document
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

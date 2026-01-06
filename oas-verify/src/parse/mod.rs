@@ -153,7 +153,6 @@ fn extract_yaml_location(error_msg: &str) -> (usize, usize) {
 fn extract_json_location(error_msg: &str, json_str: &str) -> (usize, usize, String) {
     let mut line = 1;
     let mut column = 1;
-    let mut byte_offset = 0;
 
     // serde_json error format: "key 'foo' at line 5 column 3" or "at line X column Y"
     if let Some(l) = error_msg.find("line ") {
@@ -172,18 +171,17 @@ fn extract_json_location(error_msg: &str, json_str: &str) -> (usize, usize, Stri
     }
 
     // Try to estimate byte offset from line/column
-    let mut current_line = 1;
-    let mut current_col = 1;
-    for (i, c) in json_str.char_indices() {
-        if current_line >= line && current_col >= column {
-            byte_offset = i;
+    let mut _current_line = 1;
+    let mut _current_col = 1;
+    for (_i, _c) in json_str.char_indices() {
+        if _current_line >= line && _current_col >= column {
             break;
         }
-        if c == '\n' {
-            current_line += 1;
-            current_col = 1;
+        if _c == '\n' {
+            _current_line += 1;
+            _current_col = 1;
         } else {
-            current_col += 1;
+            _current_col += 1;
         }
     }
 
