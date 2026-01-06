@@ -295,6 +295,7 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	•	[E5] ~~Implement text output format that prints sorted issues with pointers and codes.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented human-readable text output in src/report/mod.rs with TextReporter. Prints color-coded issues sorted by location/pointer. Shows severity emoji, code, pointer, and message. Unit tests verify formatting and ordering.]
 	•	[E5] ~~Implement SARIF output format with each issue mapped to a SARIF result.~~ [rule-engine] [COMPLETED 2026-01-05: Implemented SARIF v2.1.0 output in src/report/sarif.rs. Full SARIF log with tool info, runs, results. Each issue maps to SARIF result with ruleId, level, locations, message. Includes rule definitions in taxons. Unit tests verify structure and field mappings.]
 	•	[E5] ~~Add unit test that SARIF output includes stable rule IDs and pointers.~~ [rule-engine] [COMPLETED 2026-01-05: Added comprehensive SARIF tests verifying ruleId stability, JSON Pointer location mapping, level/severity correlation, and schema validation against SARIF 2.1.0 schema. All tests pass.]
+	•	[E5] Implement policy gates (OSS tier) for custom rule sets, allowlist/blocklist patterns, severity tuning. [rule-engine] [COMPLETED 2026-01-06: Full policy gates feature implemented. Custom rule sets via policy files (--policy flag). Pattern-based allowlist/blocklist (--allow-rule, --block-rule). Severity tuning with min_severity threshold and per-rule overrides. CLI integration with all flags. Complete docs/policy-gates.md documentation. JSON Schema at policy.schema.json. 10 unit tests, all passing. 259 total tests passing with no regressions.]
 
 	•	~~[KNOWN ISSUES] As of 2026-01-05, 3 tests failing:~~ [COMPLETED 2026-01-05: All 3 failing tests now pass after fixes:]
 		- ~~test_components_invalid_key_format - OAS31.COMPONENTS.INVALID_KEY_FORMAT not detecting invalid key format (space character)~~ [FIXED]
@@ -465,6 +466,7 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 - Rule categories implemented:
   * Structure: OAS30.STRUCT.MISSING_OPENAPI, MISSING_INFO, MISSING_PATHS, INVALID_TYPE
   * Info: OAS30.INFO.MISSING_TITLE, MISSING_VERSION
+  * Paths: OAS30.PATHS.RESERVED_OPERATION_NAME [COMPLETED 2026-01-06 (83f4ade): Validates Path Item Objects don't mix $ref with HTTP method properties]
   * Operations: OAS30.OPERATION.RESPONSES_REQUIRED, DUPLICATE_OPERATION_ID, DUPLICATE_PARAMETERS, REQUEST_BODY_WITH_GET_METHOD
   * Parameters: OAS30.PARAMETER.MISSING_NAME, MISSING_IN, INVALID_IN_VALUE, PATH_REQUIRED_MUST_BE_TRUE
   * Response: OAS30.RESPONSE.MISSING_DESCRIPTION
@@ -513,6 +515,9 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 - 100% pass rate maintained (131/131 tests passing)
 - Commit: eb225da
 - Phase 2 OAS 3.0 expansion complete
+
+• [E5] ~~Implement rule: server URL format validation.~~ [rule-engine] [COMPLETED 2026-01-06: Implemented OAS31.SERVER.INVALID_URL_FORMAT rule. Validates Server Object URLs follow RFC 3986 format with required scheme (http, https, ws, wss) and host. Checks root, path, and operation-level servers. Supports URL variables. Test coverage: 2 PASS, 4 FAIL. Torture Suite: 93/93 OAS 3.1 tests passing. Commit: 8f676aa]
+• [E5] ~~Implement rule: OAS31.PATHS.RESERVED_OPERATION_NAME.~~ [rule-engine] [COMPLETED 2026-01-06: Implemented OAS31.PATHS.RESERVED_OPERATION_NAME rule. Validates Path Item Objects don't mix reserved $ref property with HTTP method operations. Detects when $ref and HTTP methods coexist in same path item. Added 4 unit tests. Created Torture Suite test case valid-ref-without-operations (PASS). Updated rule catalog. All 138 Torture Suite tests passing. Commit: e23ce12]
 
 "Work without overlap" summary (who does what)
 	•	E1: Everything harness-related + suite infra checks + optional baseline adapters
