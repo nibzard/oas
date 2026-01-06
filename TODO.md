@@ -905,3 +905,158 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 	→ Created release notes in releases/v0.2.0.md and releases/v0.3.0.md
 	→ Updated README.md with v0.3.0 announcement
 	→ Commit: ac64012 "chore: add v0.2.0 and v0.3.0 release notes and announcements"
+
+15) Phase 4: Runtime Conformance & Drift (Open-Core) — Target: Q4 2026
+
+**Goal:** Detect drift between API specs and runtime behavior
+
+**OSS Tier:** Basic drift reporting
+**Enterprise Tier:** Advanced analytics + remediation
+
+---
+
+15A) Runtime proxy infrastructure (E4/E5 - OSS tier)
+
+Core proxy that captures traffic and validates against specs.
+
+	•	[E4] Design proxy architecture: transparent vs. explicit proxy modes, HTTP/HTTPS support, traffic capture strategy. [phase4-design]
+		→ Acceptance: Architecture decision record (ADR) documenting deployment modes, security model, and integration points
+	•	[E4] Create oas-proxy crate with dependency on hyper/tokio for HTTP server. [phase4-proxy-core]
+		→ Acceptance: New crate at oas-verify/src/proxy/ with Cargo.toml, hyper 1.x, tokio runtime
+	•	[E4] Implement basic HTTP proxy that forwards requests and captures request/response metadata. [phase4-proxy-core]
+		→ Acceptance: Proxy listens on :8080, forwards requests, logs method + path + status code to stdout
+	•	[E4] Implement request/response body buffering for validation (size-limited, streaming for large payloads). [phase4-proxy-core]
+		→ Acceptance: Configurable max body size (default 10MB), large payloads stream to disk
+	•	[E5] Add CLI command: oas-verify proxy --spec openapi.yaml --port 8080. [phase4-cli]
+		→ Acceptance: Proxy starts, loads spec, displays traffic capture stats
+	•	[E5] Add proxy configuration file (YAML) for upstream target, ports, TLS, logging. [phase4-cli]
+		→ Acceptance: oas-verify proxy --config proxy.yaml, validates config schema
+
+---
+
+15B) Spec-to-traffic validation engine (E5 - OSS tier)
+
+Match captured traffic against OpenAPI spec and report violations.
+
+	•	[E5] Implement operation matching: method + path + parameters → operationId. [phase4-validation]
+		→ Acceptance: Matches /users/{id} GET to spec operation, handles path params, query params
+	•	[E5] Implement request validation: method, path, parameters, request body schema. [phase4-validation]
+		→ Acceptance: Validates request against spec, reports schema violations, type mismatches, required fields
+	•	[E5] Implement response validation: status code, headers, response body schema. [phase4-validation]
+		→ Acceptance: Validates 200/400/500 responses against spec, reports missing status codes, schema violations
+	•	[E5] Add violation reporting: JSON output with operationId, violation type, spec ref, payload sample. [phase4-reporting]
+		→ Acceptance: oas-verify proxy produces violations.json with structured violation records
+	•	[E5] Add CLI flag: --enforce to block non-compliant requests (503 Service Not Compliant). [phase4-gate]
+		→ Acceptance: Proxy returns 503 for spec violations, includes violation details in response body
+
+---
+
+15C) Drift detection algorithms (E2/E5 - OSS tier)
+
+Identify discrepancies between spec and runtime behavior over time.
+
+	•	[E5] Implement traffic profiling: record observed operations, status codes, content-types, parameter usage. [phase4-profiling]
+		→ Acceptance: Generates traffic-profile.json with operation call counts, status code distribution, parameter frequency
+	•	[E5] Implement spec coverage analysis: which operations are called vs. defined in spec. [phase4-coverage]
+		→ Acceptance: Report shows "undefined operations" (called but not in spec), "unused operations" (in spec but never called)
+	•	[E5] Implement schema drift detection: response field types that don't match spec. [phase4-drift]
+		→ Acceptance: Detects type mismatches (string vs int), missing required fields, extra undefined fields
+	•	[E5] Implement deprecated field usage: track usage of fields marked as deprecated in spec. [phase4-drift]
+		→ Acceptance: Report shows deprecated field call frequency, timeline of usage trends
+	•	[E2] Add drift detection rules to Torture Suite catalog (OAS31.RUNTIME.*). [phase4-rules]
+		→ Acceptance: New rules: UNDEFINED_OPERATION, SCHEMA_DRIFT, DEPRECATED_USAGE, STATUS_CODE_MISMATCH
+
+---
+
+15D) Continuous validation & git integration (E6 - OSS tier)
+
+Automatically validate specs on changes and block drift.
+
+	•	[E6] Add file watcher mode: oas-verify watch --spec openapi.yaml --run-suite. [phase4-watch]
+		→ Acceptance: Daemon detects spec changes, re-runs Torture Suite, exits with code 1 on failures
+	•	[E6] Add pre-commit hook: .git/hooks/pre-commit that runs oas-verify suite on spec changes. [phase4-ci]
+		→ Acceptance: Hook installed by oas-verify install-hook, blocks commits that fail Torture Suite
+	•	[E6] Add GitHub Action workflow: Runtime validation on PRs (proxy tests, drift detection). [phase4-ci]
+		→ Acceptance: .github/workflows/runtime-validation.yml runs proxy test suite, reports drift in PR comments
+	•	[E6] Implement deployment gate: Block deployments if drift detected (integration with CI/CD). [phase4-gate]
+		→ Acceptance: Exit code 1 if drift > threshold, configurable via --drift-threshold flag
+
+---
+
+15E) Enterprise analytics features (E5/E6 - Enterprise tier)
+
+Advanced reporting, dashboards, and remediation for enterprise customers.
+
+	•	[E5] Implement time-series database integration for metrics storage (InfluxDB/Prometheus). [phase4-enterprise]
+		→ Acceptance: Proxy writes metrics to InfluxDB, API endpoint /metrics for Prometheus scraping
+	•	[E6] Build drift dashboard: operation coverage trends, violation heatmap, spec freshness score. [phase4-enterprise]
+		→ Acceptance: Web UI at /dashboard with charts, filters by time range, export to CSV/PDF
+	•	[E5] Implement auto-remediation suggestions: generate spec patches to match observed traffic. [phase4-enterprise]
+		→ Acceptance: CLI command oas-verify suggest-fix produces openapi-patched.yaml with proposed changes
+	•	[E5] Add multi-environment tracking: dev/staging/prod drift detection, baseline comparison. [phase4-enterprise]
+		→ Acceptance: Config file defines environments, drift reports compare envs, detect staging→prod regressions
+	•	[E6] Implement SLO-based alerting: alert if drift exceeds threshold (e.g., >5% undefined ops). [phase4-enterprise]
+		→ Acceptance: Alert configuration YAML, integrations with Slack/PagerDuty, webhook support
+
+---
+
+15F) Test suite & documentation (E1/E2 - all tiers)
+
+Ensure runtime validation is itself validated and documented.
+
+	•	[E1] Create runtime validation test harness: mock HTTP server, proxy client, traffic generator. [phase4-test-infra]
+		→ Acceptance: harness/rt-validate/ with mock server that serves valid/invalid traffic per test scenarios
+	•	[E2] Add Torture Suite test cases for runtime validation (50+ cases). [phase4-tests]
+		→ Acceptance: cases/20-runtime/ with PASS/FAIL cases for operation matching, schema validation, drift detection
+	•	[E2] Create regression tests for proxy: correct forwarding, no data loss, concurrency safety. [phase4-tests]
+		→ Acceptance: Unit tests in oas-verify/src/proxy/tests/ covering load, concurrent requests, large payloads
+	•	[E6] Write PHASE4.md documentation: architecture, deployment, configuration, drift remediation. [phase4-docs]
+		→ Acceptance: docs/PHASE4.md with diagrams, deployment guides, troubleshooting, enterprise migration path
+	•	[E6] Create example deployments: Docker Compose (proxy + mock API), Kubernetes manifests, CI/CD configs. [phase4-docs]
+		→ Acceptance: examples/runtime-proxy/ with docker-compose.yml, k8s/, .github/workflows/
+
+---
+
+15G) Release & launch (TL - Phase 4)
+
+Package and release Phase 4 features.
+
+	•	[TL] Update ROADMAP.md to mark Phase 4 deliverables complete. [phase4-release]
+		→ Acceptance: All Phase 4 items checked, success metrics updated
+	•	[TL] Create oas-verify v0.4 release with runtime proxy, drift detection, enterprise features. [phase4-release]
+		→ Acceptance: Git tag v0.4.0, release notes, changelog, binary builds for Linux/macOS/Windows
+	•	[TL] Update README with Phase 4 feature badges and usage examples. [phase4-release]
+		→ Acceptance: "Runtime Validated" badge, proxy quickstart, drift detection screenshots
+	•	[E6] Publish runtime validation benchmarks: proxy throughput, memory usage, drift detection latency. [phase4-benchmarks]
+		→ Acceptance: CORPUS.md updates with proxy metrics, comparison to other proxies (Kong/Envoy)
+
+---
+
+**First Implementable Task (Phase 4 Kickoff):**
+
+**Task:** [E4] Design proxy architecture: transparent vs. explicit proxy modes, HTTP/HTTPS support, traffic capture strategy. [phase4-design]
+
+**Acceptance Criteria:**
+1. Create docs/ADR-001-proxy-architecture.md with:
+   - Deployment mode comparison (transparent reverse proxy vs. explicit forward proxy)
+   - HTTP/HTTPS support strategy (TLS termination, upstream TLS)
+   - Traffic capture approach (request/response buffering, streaming for large payloads)
+   - Security model (authentication, authorization, audit logging)
+   - Integration points with existing oas-verify (spec loading, validation engine, reporting)
+   - Performance considerations (async I/O, connection pooling, buffering limits)
+   - OSS vs Enterprise feature boundaries
+2. Architecture decision includes build vs. buy analysis (use hyper/tokio vs. Envoy proxy)
+3. Diagrams showing request flow: client → proxy → upstream, validation checkpoints
+4. Risk analysis: SSRF, DoS, data exfiltration, mitigation strategies
+5. Estimated effort and dependencies for subsequent Phase 4 tasks
+
+**Why this task first:**
+- Unblocks all other proxy implementation tasks (15A-15G)
+- Requires no code changes, pure research and design
+- Leverages existing oas-verify infrastructure (validation engine, reporting)
+- Low risk, high clarity on scope and technical approach
+
+**Dependencies:**
+- Phase 3 complete (attestation, SBOM, policy gates) ✅ DONE
+- Existing oas-verify validation engine (Phase 1) ✅ DONE
+- No external dependencies (pure design task)
