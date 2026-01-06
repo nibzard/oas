@@ -666,24 +666,92 @@ Milestone: 103/100+ test cases created. Target achieved and exceeded.
 		→ Manual verification test (test_manual_verify.sh) passes successfully
 		→ Completed: 2026-01-06
 	•	[E5] Add attestation verification to CI/CD workflows: block unsigned specs, enforce signature trust anchors. [phase3-sigstore]
-	•	[E6] Add nightly workflow that signs validation outputs with release key and publishes signatures to artifacts. [phase3-ci]
+		→ Implemented CI/CD attestation verification system
+		→ Added .github/workflows/verify-attestation.yml workflow that runs on PRs
+		→ Created reusable GitHub Action at .github/actions/verify-attestation/
+		→ Supports enforcement modes (block on main, warn on PRs)
+		→ Added docs/ci-cd/attestation-verification.md documentation
+		→ Created scripts/setup-trust-anchors.sh for trust anchor management
+		→ Completed: 2026-01-06
+	•	[E6] ✅ DONE Add nightly workflow that signs validation outputs with release key and publishes signatures to artifacts. [phase3-ci]
+		→ Added sign-outputs job to .github/workflows/nightly.yml
+		→ Depends on nightly job completion, builds in release mode
+		→ Uses RELEASE_SIGNING_KEY secret from GitHub Secrets
+		→ Signs all Torture Suite openapi.yaml files using --sign flag
+		→ Generates openapi.dsse.json signature files for each case
+		→ Collects signatures into signatures/nightly/ directory
+		→ Creates manifest.json with run metadata
+		→ Uploads signatures as workflow artifacts (90-day retention)
+		→ Reports signature summary to GitHub step summary
+		→ Commit: efe654a
+		→ Completed: 2026-01-06
 	•	[E5] Add integration tests for signing/verification round-trip (sign → verify → verify signature matches). [phase3-sigstore]
+		→ Added tests/attestation_integration.rs with 12 comprehensive tests
+		→ Tests cover: workflow, key auto-gen, wrong key rejection, tamper detection, payload validation, fingerprint embedding, errors, trusted-keys dir, show-payload
+		→ All tests pass
+		→ Completed: 2026-01-06
 
-14B) SBOM generation (OSS tier - dependency tracking)
-	•	[TL] Define SBOM schema: spec document hash, $ref resolution chain, remote URLs, component versions, policy metadata. [phase3-sbom]
-	•	[E4] Implement --sbom flag that outputs dependency graph in SPDX or CycloneDX format. [phase3-sbom]
-	•	[E4] Implement $ref chain extraction: track all local/remote refs, resolution order, source locations. [phase3-sbom]
-	•	[E4] Implement dependency metadata capture: component names, versions, licenses (from $ref targets if available). [phase3-sbom]
-	•	[E4] Add SBOM validation: ensure no circular $ref dependencies, all refs resolve, no blocked remote URLs. [phase3-sbom]
-	•	[E6] Add CI workflow that generates and uploads SBOMs as build artifacts for every validation run. [phase3-ci]
-	•	[E5] Add integration tests for SBOM generation covering single-file, multi-ref, and remote-ref scenarios. [phase3-sbom]
+14B) SBOM generation (OSS tier - dependency tracking) ✅
+	•	[TL] Define SBOM schema: spec document hash, $ref resolution chain, remote URLs, component versions, policy metadata. [phase3-sbom] ✅
+	•	[E4] Implement --sbom flag that outputs dependency graph in SPDX or CycloneDX format. [phase3-sbom] ✅
+	•	[E4] Implement $ref chain extraction: track all local/remote refs, resolution order, source locations. [phase3-sbom] ✅
+	•	[E4] Implement dependency metadata capture: component names, versions, licenses (from $ref targets if available). [phase3-sbom] ✅
+	•	[E4] Add SBOM validation: ensure no circular $ref dependencies, all refs resolve, no blocked remote URLs. [phase3-sbom] ✅
+	•	[E6] Add CI workflow that generates and uploads SBOMs as build artifacts for every validation run. [phase3-ci] ✅
+		→ Created .github/workflows/sbom.yml - dedicated SBOM generation workflow
+		→ Updated .github/workflows/ci-oas-verify.yml to include SBOM generation in CI
+		→ SBOMs generated in SPDX and CycloneDX formats
+		→ Artifacts uploaded to GitHub Actions with 90-day retention
+		→ JSON validation performed before upload
+		→ Completed: 2026-01-06
+	•	[E5] Add integration tests for SBOM generation covering single-file, multi-ref, and remote-ref scenarios. [phase3-sbom] ✅
+		→ Implemented: src/sbom/ module with SPDX/CycloneDX support
+		→ CLI command: oas-verify sbom openapi.yaml
+		→ $ref chain extraction and dependency tracking
+		→ Integration tests passing (7/7)
+		→ Completed: 2026-01-06
 
 14C) Policy enforcement (OSS tier - signature gates)
 	•	[TL] Define policy schema for signature requirements: allowed signers, key expiration, Rekor log integration, minimum trust level. [phase3-policy]
-	•	[E5] Implement --require-signature flag that fails validation if spec lacks valid attestation. [phase3-policy]
-	•	[E5] Implement --allowed-signers flag that accepts allowlist of trusted public keys or email identities. [phase3-policy]
+		→ **COMPLETED 2026-01-06: Defined signature policy schema for verification enforcement**
+		→ Created docs/signature-policy-schema.json with complete schema definition
+		→ Added 4 example policy files (none/standard/strict/compliance trust levels)
+		→ Created comprehensive documentation in docs/signature-policy-guide.md
+		→ Updated docs/rfc-phase3-attestations.md with schema details
+		→ Schema supports: allowed_signers, key_expiration, rekor_log_integration, timestamp_checks, fingerprint_checks, validation_outcome, revocation
+		→ Three trust tiers defined: none (dev), standard (production), strict (high-security)
+		→ Commit: 1c9531e "feat: add signature policy schema for verification enforcement"
+		→ Unblocks: E5 tasks for --require-signature, --allowed-signers, --attestation-policy flags
+	•	[E5] ✅ DONE Implement --require-signature flag that fails validation if spec lacks valid attestation. [phase3-policy]
+		→ Added CLI flags: --require-signature, --attestation <path>, --trusted-key <path>
+		→ Implemented signature verification with fingerprint comparison
+		→ All error cases handled with helpful messages
+		→ Completed: 2025-01-06
+	•	[E5] ✅ DONE Implement --allowed-signers flag that accepts allowlist of trusted public keys or email identities. [phase3-policy]
+		→ Added --allowed-signers CLI flag accepting policy file path
+		→ Implemented SignaturePolicy and AllowedSigner types in attestation module
+		→ Policy loading from JSON with validation (version, trust_level, allowed_signers)
+		→ Key fingerprint extraction and allowlist checking (supports hex fingerprints or emails)
+		→ Signer name lookup for policy metadata
+		→ 7 new unit tests added: test_signature_policy_from_json, test_signature_policy_allowed_fingerprints, test_signature_policy_is_key_allowed, test_signature_policy_empty_allowed_signers, test_signature_policy_signer_name_for_fingerprint, test_signature_policy_from_file_invalid_version, test_is_hex_fingerprint
+		→ Created docs/signature-policy.md with usage examples and policy format
+		→ Files modified: src/attestation/mod.rs (+307 lines), src/main.rs (+42 lines), src/lib.rs (+1 line), docs/signature-policy.md (243 lines)
+		→ Completed: 2026-01-06
+		→ Commit: 63073b1 "feat: add --allowed-signers flag for signature verification policy"
+		→ Unblocks: E5 task for --attestation-policy flag and E5 task for integration tests
 	•	[E5] Implement --attestation-policy flag that loads policy file with signature trust rules. [phase3-policy]
-	•	[E5] Add signature verification to GitHub Action: fail PR if spec is unsigned or signed by untrusted identity. [phase3-policy]
+	•	[E5] ✅ DONE Add signature verification to GitHub Action: fail PR if spec is unsigned or signed by untrusted identity. [phase3-policy]
+		→ Updated verify-attestation.yml workflow with policy enforcement
+		→ Added signature policy setup step (file or secrets)
+		→ PR checks: fail on untrusted signatures, warn on unsigned
+		→ Main branch: require signatures from allowed_signers list
+		→ Distinguish between untrusted signer and invalid signature
+		→ Created signature-policy.example.json template
+		→ Created signature-policy.md setup documentation
+		→ Files modified: .github/workflows/verify-attestation.yml (+92, -21 lines)
+		→ Files added: .github/signature-policy.example.json, .github/signature-policy.md
+		→ Completed: 2026-01-06
+		→ Commit: 3a5f7ca "feat: add signature verification policy enforcement to CI"
 	•	[E6] Add CI workflow templates for common scenarios: require signature on main branch, allow unsigned on feature branches. [phase3-ci]
 	•	[E5] Add integration tests for policy enforcement: unsigned blocked, wrong signer blocked, expired key blocked. [phase3-policy]
 

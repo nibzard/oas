@@ -1,0 +1,420 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://oas-verify.org/schemas/audit-log-v0.1.0.json",
+  "title": "OAS Verify Audit Log Entry",
+  "description": "Schema for audit log entries in oas-verify Phase 3 enterprise features",
+  "type": "object",
+  "required": [
+    "event_id",
+    "timestamp",
+    "type",
+    "prev_hash",
+    "this_hash",
+    "version",
+    "cli_version",
+    "command",
+    "argv",
+    "cwd"
+  ],
+  "properties": {
+    "event_id": {
+      "type": "string",
+      "pattern": "^evt_[a-z0-9]{16,32}$",
+      "description": "Unique event identifier (UUID v4)"
+    },
+    "timestamp": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Unix epoch seconds (UTC)"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "validation",
+        "attestation_creation",
+        "attestation_verification",
+        "policy_evaluation"
+      ],
+      "description": "Event type"
+    },
+    "prev_hash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$",
+      "description": "SHA-256 hash of previous log entry (hash chain)"
+    },
+    "this_hash": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$",
+      "description": "SHA-256 hash of this entry"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$",
+      "description": "Audit log schema version (semver)"
+    },
+    "hostname": {
+      "type": "string",
+      "description": "Hostname where event occurred"
+    },
+    "pid": {
+      "type": "integer",
+      "minimum": 1,
+      "description": "Process ID"
+    },
+    "cli_version": {
+      "type": "string",
+      "description": "oas-verify version"
+    },
+    "command": {
+      "type": "string",
+      "description": "CLI command executed (e.g., verify, canon, fingerprint)"
+    },
+    "argv": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Full command-line arguments"
+    },
+    "cwd": {
+      "type": "string",
+      "description": "Current working directory"
+    },
+    "git_commit": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{7,40}$",
+      "description": "Git commit SHA (if in git repo)"
+    },
+    "git_branch": {
+      "type": "string",
+      "description": "Git branch name (if in git repo)"
+    },
+    "spec": {
+      "$ref": "#/$defs/spec_info"
+    },
+    "validation": {
+      "$ref": "#/$defs/validation_info"
+    },
+    "attestation": {
+      "$ref": "#/$defs/attestation_info"
+    },
+    "policy": {
+      "$ref": "#/$defs/policy_info"
+    },
+    "opa_policy": {
+      "$ref": "#/$defs/opa_policy_info"
+    },
+    "policy_engine": {
+      "$ref": "#/$defs/policy_engine_info"
+    },
+    "policy_input": {
+      "$ref": "#/$defs/policy_input_info"
+    },
+    "policy_decision": {
+      "$ref": "#/$defs/policy_decision_info"
+    },
+    "signer": {
+      "$ref": "#/$defs/signer_info"
+    }
+  },
+  "$defs": {
+    "spec_info": {
+      "type": "object",
+      "description": "OpenAPI specification information",
+      "properties": {
+        "path": {
+          "type": "string",
+          "description": "Path to OpenAPI file"
+        },
+        "fingerprint": {
+          "type": "object",
+          "description": "Document fingerprint",
+          "properties": {
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "SHA-256 of canonical document"
+            },
+            "surface_sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$",
+              "description": "SHA-256 excluding descriptions/examples"
+            },
+            "byte_length": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Canonical JSON size in bytes"
+            }
+          }
+        },
+        "oas_version": {
+          "type": "string",
+          "enum": ["3.0", "3.1", "3.2"],
+          "description": "OpenAPI version"
+        },
+        "title": {
+          "type": "string",
+          "description": "API title from info field"
+        },
+        "version": {
+          "type": "string",
+          "description": "API version from info field"
+        }
+      }
+    },
+    "validation_info": {
+      "type": "object",
+      "description": "Validation execution information",
+      "properties": {
+        "outcome": {
+          "type": "string",
+          "enum": ["PASS", "FAIL"],
+          "description": "Overall validation outcome"
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Validation duration in milliseconds"
+        },
+        "summary": {
+          "type": "object",
+          "description": "Issue counts by severity",
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "error": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "warn": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "info": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        },
+        "rules_checked": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of rules evaluated"
+        },
+        "rules_passed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of rules that passed"
+        },
+        "rules_failed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of rules that failed"
+        },
+        "rules_skipped": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of rules skipped (policy filters)"
+        }
+      }
+    },
+    "attestation_info": {
+      "type": "object",
+      "description": "Attestation information",
+      "properties": {
+        "present": {
+          "type": "boolean",
+          "description": "Whether attestation is present"
+        },
+        "path": {
+          "type": "string",
+          "description": "Path to attestation file"
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "Whether attestation signature is valid"
+        },
+        "signer_email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email of signer (if available)"
+        },
+        "signature_keyid": {
+          "type": "string",
+          "description": "Key identifier from signature"
+        },
+        "timestamp": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Unix epoch timestamp of attestation"
+        }
+      }
+    },
+    "policy_info": {
+      "type": "object",
+      "description": "Static policy gate information",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether policy gates are enabled"
+        },
+        "policy_file": {
+          "type": "string",
+          "description": "Path to policy file"
+        },
+        "rules_allowed": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of rules allowed by policy"
+        },
+        "rules_blocked": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Number of rules blocked by policy"
+        }
+      }
+    },
+    "opa_policy_info": {
+      "type": "object",
+      "description": "OPA policy evaluation information",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "Whether OPA policy evaluation is enabled"
+        },
+        "policy_dir": {
+          "type": "string",
+          "description": "Directory containing .rego policies"
+        },
+        "entry_rule": {
+          "type": "string",
+          "description": "OPA entry rule evaluated (e.g., data.oas_verify.allow)"
+        },
+        "decision": {
+          "type": "string",
+          "enum": ["allow", "deny"],
+          "description": "Policy decision"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Human-readable explanation for decision"
+        },
+        "eval_duration_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Policy evaluation duration in milliseconds"
+        },
+        "violations": {
+          "type": "array",
+          "description": "List of policy violations",
+          "items": {
+            "type": "object",
+            "properties": {
+              "rule": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "policy_engine_info": {
+      "type": "object",
+      "description": "Policy engine metadata",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["opa"],
+          "description": "Policy engine type"
+        },
+        "version": {
+          "type": "string",
+          "description": "Policy engine version"
+        },
+        "policy_dir": {
+          "type": "string",
+          "description": "Policy directory path"
+        },
+        "entry_rule": {
+          "type": "string",
+          "description": "Entry rule evaluated"
+        }
+      }
+    },
+    "policy_input_info": {
+      "type": "object",
+      "description": "Input passed to policy engine",
+      "properties": {
+        "spec": {
+          "type": "object",
+          "description": "Spec metadata passed to policy"
+        },
+        "validation": {
+          "type": "object",
+          "description": "Validation results passed to policy"
+        },
+        "environment": {
+          "type": "object",
+          "description": "Environment context passed to policy",
+          "properties": {
+            "git_branch": {
+              "type": "string"
+            },
+            "ci": {
+              "type": "boolean"
+            },
+            "tier": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "policy_decision_info": {
+      "type": "object",
+      "description": "Policy evaluation result",
+      "properties": {
+        "result": {
+          "type": "string",
+          "enum": ["allow", "deny"],
+          "description": "Policy decision result"
+        },
+        "reason": {
+          "type": "string",
+          "description": "Human-readable decision explanation"
+        },
+        "eval_duration_ms": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Evaluation duration in milliseconds"
+        },
+        "violations": {
+          "type": "array",
+          "description": "List of policy violations",
+          "items": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "signer_info": {
+      "type": "object",
+      "description": "Signer information for attestation creation",
+      "properties": {
+        "key_path": {
+          "type": "string",
+          "description": "Path to signing key"
+        },
+        "key_fingerprint": {
+          "type": "string",
+          "description": "Fingerprint of signing key"
+        }
+      }
+    }
+  }
+}
