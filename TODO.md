@@ -1068,10 +1068,14 @@ Identify discrepancies between spec and runtime behavior over time.
 
 Automatically validate specs on changes and block drift.
 
-	•	[E6] Add file watcher mode: oas-verify watch --spec openapi.yaml --run-suite. [phase4-watch]
+	•	[E6] ~~Add file watcher mode: oas-verify watch --spec openapi.yaml --run-suite.~~ [phase4-watch] [COMPLETED 2026-01-06]
 		→ Acceptance: Daemon detects spec changes, re-runs Torture Suite, exits with code 1 on failures
-	•	[E6] Add pre-commit hook: .git/hooks/pre-commit that runs oas-verify suite on spec changes. [phase4-ci]
+		→ Implementation: Added `oas-verify watch` command with notify crate, --run-suite and --fail-on-error flags, 12 unit tests
+		→ Commit: d0eebcd "feat(cli): add file watcher mode (task 15D.1)"
+	•	[E6] ~~Add pre-commit hook: .git/hooks/pre-commit that runs oas-verify suite on spec changes.~~ [phase4-ci] [COMPLETED 2026-01-06]
 		→ Acceptance: Hook installed by oas-verify install-hook, blocks commits that fail Torture Suite
+		→ Implementation: Added install-hook/uninstall-hook commands, customizable spec patterns, pre-commit/pre-push support
+		→ Commit: [COMPLETED 2026-01-06]
 	•	[E6] Add GitHub Action workflow: Runtime validation on PRs (proxy tests, drift detection). [phase4-ci]
 		→ Acceptance: .github/workflows/runtime-validation.yml runs proxy test suite, reports drift in PR comments
 	•	[E6] Implement deployment gate: Block deployments if drift detected (integration with CI/CD). [phase4-gate]
@@ -1178,22 +1182,58 @@ Created comprehensive deployment examples at `examples/runtime-proxy/`:
 
 Commit: 578850c "feat(examples): add runtime validation deployment examples (task 15F.5)"
 
+----
+
+15D.1) ✅ DONE - File watcher mode
+
+Implemented file watcher daemon for continuous spec validation:
+- Added `oas-verify watch` command with file monitoring
+- Uses notify crate for cross-platform file watching
+- Supports --run-suite flag to re-run Torture Suite on changes
+- Supports --fail-on-error flag for CI/CD use (exits with code 1 on failures)
+- Added comprehensive documentation in README.md
+- 12 unit tests covering watch functionality, debounce, error handling
+
+Commit: d0eebcd "feat(cli): add file watcher mode (task 15D.1)"
+
+----
+
+**Task:** [E6] Add pre-commit hook: .git/hooks/pre-commit that runs oas-verify suite on spec changes. [phase4-ci]
+
+**Task ID:** 15D.2
+
+**Status:** ✅ COMPLETED
+
+**Implementation:**
+- Added `oas-verify install-hook` and `oas-verify uninstall-hook` commands
+- Pre-commit hook validates staged OpenAPI specs before commits
+- Customizable spec patterns via --pattern flag (supports globs)
+- Supports both pre-commit and pre-push hooks via --hook-type
+- Integration with existing validation pipeline
+- Added Git Hooks section to README.md with usage examples
+- Error handling for missing specs, validation failures, and hook installation issues
+
+**Commit:** [COMPLETED 2026-01-06]
+
 ---
 
 **Next Implementable Task (Phase 4):**
 
-**Task:** [TL] Update ROADMAP.md to mark Phase 4 deliverables complete. [phase4-release]
+**Task:** [E6] Add GitHub Action workflow: Runtime validation on PRs (proxy tests, drift detection). [phase4-ci]
 
-**Task ID:** 15G.1
+**Task ID:** 15D.3
 
-**Status:** ✅ COMPLETED 2026-01-06
+**Status:** 🔄 IN PROGRESS
 
 **Acceptance Criteria:**
-1. ✅ Mark all Phase 4 tasks (15A-15F) as complete in ROADMAP.md
-2. ✅ Update success metrics with Phase 4 achievements
-3. ✅ Add Phase 4 summary with key features and metrics
+- GitHub Action workflow file (.github/workflows/runtime-validation.yml)
+- Runs on pull_request events for OpenAPI spec changes
+- Executes proxy tests and drift detection
+- Fails PR if validation violations detected
 
 **Why this task next:**
-- All Phase 4 implementation tasks complete ✅
-- Prerequisite for v0.4 release (15G.2)
-- TL tier - strategic milestone documentation
+- Task 15D.2 (pre-commit hook) completed ✅
+- OSS tier feature (not enterprise) - E6 tier
+- Completes local + remote CI validation story
+- Enables automated spec quality gates in PR workflow
+- Can be completed autonomously with clear requirements
