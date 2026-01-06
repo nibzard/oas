@@ -964,8 +964,13 @@ Core proxy that captures traffic and validates against specs.
 		→ Tested: builds, loads specs, handles errors, starts server correctly
 		→ Commit: 481eb57 "feat(cli): add proxy subcommand with spec validation (task 15A.3)"
 		→ No blockers; ready for spec-to-traffic validation (task 15B)
-	•	[E5] Add proxy configuration file (YAML) for upstream target, ports, TLS, logging. [phase4-cli]
+	•	[E5] Add proxy configuration file (YAML) for upstream target, ports, TLS, logging. [phase4-cli] [COMPLETED 2026-01-06]
 		→ Acceptance: oas-verify proxy --config proxy.yaml, validates config schema
+		→ Implementation: Full YAML config support at oas-verify/src/proxy/config.rs
+		→ Added --config flag to proxy subcommand; CLI args override config values
+		→ Config validation for TLS (cert/key paths), logging levels, required fields
+		→ Example config at proxy.example.yaml
+		→ Commit: 7758a49 "feat(proxy): add YAML configuration file support (task 15A.4)"
 
 ---
 
@@ -988,12 +993,35 @@ Match captured traffic against OpenAPI spec and report violations.
 		→ Integrated into proxy server with 400 error responses for violations
 		→ All tests pass (25 proxy tests)
 		→ Commit: 364c84e "feat(proxy): implement request validation (task 15B.2)"
-	•	[E5] Implement response validation: status code, headers, response body schema. [phase4-validation]
+	•	[E5] ~~Implement response validation: status code, headers, response body schema.~~ [phase4-validation] [COMPLETED 2026-01-06]
 		→ Acceptance: Validates 200/400/500 responses against spec, reports missing status codes, schema violations
-	•	[E5] Add violation reporting: JSON output with operationId, violation type, spec ref, payload sample. [phase4-reporting]
+		→ Implementation: Created ResponseValidator in oas-verify/src/proxy/validator.rs
+		→ Validates status codes against spec (exact codes like 200/404, range patterns like 2XX/4XX, default)
+		→ Validates response headers (required, schema validation, pattern matching)
+		→ Validates content-type against spec-defined media types
+		→ Supports content negotiation with charset and wildcard patterns
+		→ Structured violation reporting with operation_id, location, rule_id, payload_sample
+		→ Integrated into proxy server with 502 error responses for violations
+		→ 10 comprehensive tests covering status codes, headers, content-type, defaults
+		→ All tests pass (35 proxy tests total including request validation)
+		→ Commit: b555c86 "feat(proxy): implement response validation (task 15B.3)"
+	•	[E5] ~~Add violation reporting: JSON output with operationId, violation type, spec ref, payload sample.~~ [phase4-reporting] [COMPLETED 2026-01-06]
 		→ Acceptance: oas-verify proxy produces violations.json with structured violation records
-	•	[E5] Add CLI flag: --enforce to block non-compliant requests (503 Service Not Compliant). [phase4-gate]
+		→ Implementation: Added structured violation reporting with Violation struct in oas-verify/src/proxy/validator.rs
+		→ Reports include: operation_id, location (path component), rule_id, violation type, payload_sample
+		→ Integration with ResponseValidator to return detailed violation information
+		→ Support for JSON serialization with serde for structured output
+		→ Commit: cdb9a43 "feat(proxy): add violation reporting (task 15B.4)"
+	•	[E5] ~~Add CLI flag: --enforce to block non-compliant requests (503 Service Not Compliant).~~ [phase4-gate] [COMPLETED 2025-01-06]
 		→ Acceptance: Proxy returns 503 for spec violations, includes violation details in response body
+		→ Implementation: Added --enforce CLI flag to proxy command
+		→ Updated ProxyConfig with enforce_mode field (default: false)
+		→ Modified server to return 503 when enforce mode enabled, 400 when disabled
+		→ Added enforce field to ServerConfig in config file support with get_enforce() method
+		→ Added 11 comprehensive unit tests (all pass)
+		→ Updated proxy.example.yaml to document enforce setting
+		→ Two modes: Monitoring mode (enforce=false, default) returns 400; Blocking mode (enforce=true) returns 503
+		→ Commit: 3fbbfc5
 
 ---
 

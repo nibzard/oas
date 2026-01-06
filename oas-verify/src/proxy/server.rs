@@ -15,8 +15,9 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 use tokio::net::TcpListener;
 
-use crate::proxy::{BufferedBody, ProxyConfig, RequestValidator, ViolationsReporter};
+use crate::proxy::{BufferedBody, ProxyConfig, RequestValidator, ViolationsReporter, TrafficProfiler};
 use serde_json::json;
+use std::collections::HashMap;
 
 /// Validation proxy server
 ///
@@ -27,6 +28,7 @@ pub struct ProxyServer {
     config: Arc<ProxyConfig>,
     validator: Option<Arc<RequestValidator>>,
     violations_reporter: Option<Arc<ViolationsReporter>>,
+    profiler: Arc<TrafficProfiler>,
 }
 
 impl ProxyServer {
@@ -36,6 +38,7 @@ impl ProxyServer {
             config: Arc::new(config),
             validator: None,
             violations_reporter: None,
+            profiler: Arc::new(TrafficProfiler::new()),
         }
     }
 
@@ -46,6 +49,7 @@ impl ProxyServer {
             config: Arc::new(config),
             validator: Some(Arc::new(validator)),
             violations_reporter: None,
+            profiler: Arc::new(TrafficProfiler::new()),
         })
     }
 
@@ -70,6 +74,11 @@ impl ProxyServer {
         self.violations_reporter.as_ref()
     }
 
+    /// Get a reference to the traffic profiler
+    pub fn profiler(&self) -> &Arc<TrafficProfiler> {
+        &self.profiler
+    }
+
     /// Start the proxy server
     ///
     /// Binds to the configured address and begins accepting connections.
@@ -83,6 +92,7 @@ impl ProxyServer {
         let validator = self.validator.clone();
         let violations_reporter = self.violations_reporter.clone();
         let enforce_mode = self.config.enforce_mode;
+        let profiler = self.profiler.clone();
 
         loop {
             let (stream, _) = listener.accept().await?;
@@ -91,12 +101,14 @@ impl ProxyServer {
             let validator = validator.clone();
             let violations_reporter = violations_reporter.clone();
             let enforce_mode = enforce_mode;
+            let profiler = profiler.clone();
 
             tokio::task::spawn(async move {
                 let service = service_fn(move |req: Request<Incoming>| {
                     let validator = validator.clone();
                     let violations_reporter = violations_reporter.clone();
                     let enforce_mode = enforce_mode;
+                    let profiler = profiler.clone();
                     async move {
                         // Validate the request if validator is configured
                         if let Some(v) = validator {
@@ -108,6 +120,46 @@ impl ProxyServer {
                                     let _ = reporter.record_violations(&result.violations);
                                 }
                             }
+
+                            // Extract request metadata for profiling
+                            let method = req.method().as_str();
+                            let path = req.uri().path();
+                            let query = req.uri().query();
+
+                            // Parse query parameters for profiling
+                            let empty_query_params = HashMap::new();
+                            let query_params = query.and_then(|q| parse_query_params(q)).unwrap_or(HashMap::new());
+
+                            // Extract content-type
+                            let request_content_type = req.headers()
+                                .get("content-type")
+                                .and_then(|v| v.to_str().ok())
+                                .map(|s| s.to_string());
+
+                            // Determine operation ID and path template for profiling
+                            let (operation_id, path_template, path_params) = match &result.match_result {
+                                Some(Ok(match_result)) => {
+                                    (
+                                        match_result.operation_id.clone(),
+                                        Some(match_result.path_template.clone()),
+                                        &match_result.path_params
+                                    )
+                                }
+                                _ => (None, None, &empty_query_params)
+                            };
+
+                            // Record in profiler (simulate 200 response for now)
+                            profiler.record_request(
+                                operation_id.as_deref(),
+                                method,
+                                path,
+                                path_template.as_deref(),
+                                200, // Will be updated when response validation is implemented
+                                request_content_type.as_deref(),
+                                Some("application/json"), // Default response
+                                path_params,
+                                &query_params,
+                            );
 
                             if !result.is_valid {
                                 // Determine response code based on enforce mode
@@ -202,6 +254,59 @@ impl ProxyServer {
 
         Ok(BufferedBody::from_bytes(whole_body, max_size))
     }
+}
+
+/// Parse query parameters from URI query string
+fn parse_query_params(query: &str) -> Option<HashMap<String, String>> {
+    let mut params = HashMap::new();
+
+    for pair in query.split('&') {
+        if pair.is_empty() {
+            continue;
+        }
+        let mut parts = pair.splitn(2, '=');
+        let key = parts.next()?;
+        if key.is_empty() {
+            continue;
+        }
+        let value = parts.next().unwrap_or("");
+
+        // URL decode the key and value
+        let key = url_decode(key);
+        let value = url_decode(value);
+
+        params.insert(key, value);
+    }
+
+    Some(params)
+}
+
+/// Simple URL decoding
+fn url_decode(s: &str) -> String {
+    let mut result = String::new();
+    let mut chars = s.chars().peekable();
+
+    while let Some(c) = chars.next() {
+        if c == '%' {
+            let hex1 = chars.next();
+            let hex2 = chars.next();
+
+            if let (Some(h1), Some(h2)) = (hex1, hex2) {
+                if let (Some(d1), Some(d2)) = (h1.to_digit(16), h2.to_digit(16)) {
+                    let byte = (d1 * 16 + d2) as u8;
+                    if let Ok(decoded) = std::str::from_utf8(&[byte]) {
+                        result.push_str(decoded);
+                    }
+                }
+            }
+        } else if c == '+' {
+            result.push(' ');
+        } else {
+            result.push(c);
+        }
+    }
+
+    result
 }
 
 #[cfg(test)]

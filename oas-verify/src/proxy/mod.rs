@@ -7,6 +7,7 @@
 mod body;
 mod config;
 mod matcher;
+mod profiler;
 mod reporter;
 mod server;
 mod validator;
@@ -14,6 +15,7 @@ mod validator;
 pub use body::BufferedBody;
 pub use config::{ProxyFileConfig, ServerConfig, UpstreamConfig, TlsConfig, LoggingConfig, ConfigError};
 pub use matcher::{MatchError, MatchResult, OperationMatcher};
+pub use profiler::{TrafficProfiler, TrafficProfile, OperationStats, ParameterStats, ParamUsage, UndefinedOperation};
 pub use reporter::{ViolationsReporter, ViolationRecord, ReporterError};
 pub use server::ProxyServer;
 pub use validator::{RequestValidator, ResponseValidator, ValidationResult, Violation, ViolationType};
