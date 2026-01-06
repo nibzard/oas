@@ -117,6 +117,9 @@ enum Commands {
         /// Path to trusted public key (PEM format)
         #[arg(long)]
         key: Option<String>,
+        /// Path to signature policy file with allowed signers
+        #[arg(long)]
+        allowed_signers: Option<String>,
         /// Show attestation payload details
         #[arg(long)]
         show_payload: bool,
@@ -773,8 +776,21 @@ fn main() {
                 }
             }
         }
-        Commands::VerifyAttestation { attestation, key, show_payload } => {
+        Commands::VerifyAttestation { attestation, key, allowed_signers, show_payload } => {
             let attestation_path = Path::new(&attestation);
+
+            // Load signature policy if provided
+            let signature_policy = if let Some(policy_path) = &allowed_signers {
+                match attestation::SignaturePolicy::from_file(policy_path) {
+                    Ok(p) => Some(p),
+                    Err(e) => {
+                        eprintln!("Error loading signature policy: {}", e);
+                        std::process::exit(2);
+                    }
+                }
+            } else {
+                None
+            };
 
             // Load attestation
             let envelope = match attestation::load_attestation(attestation_path) {
@@ -819,10 +835,12 @@ fn main() {
 
             // Try to verify with each key
             let mut verified_payload = None;
+            let mut verifying_key_used = None;
             for verifying_key in &verifying_keys {
                 match attestation::verify_attestation(&envelope, verifying_key) {
                     Ok(payload) => {
                         verified_payload = Some(payload);
+                        verifying_key_used = Some(verifying_key);
                         break;
                     }
                     Err(_) => {
@@ -840,6 +858,22 @@ fn main() {
                     std::process::exit(1);
                 }
             };
+
+            // Check against signature policy allowlist if provided
+            if let Some(policy) = &signature_policy {
+                let verifying_key = verifying_key_used.unwrap();
+                let key_fingerprint = hex::encode(verifying_key.to_bytes());
+
+                if !policy.is_key_allowed(&key_fingerprint) {
+                    let signer_name = policy.signer_name_for_fingerprint(&key_fingerprint);
+                    eprintln!("✗ Signer not in allowed_signers list");
+                    eprintln!("  Key fingerprint: {}...", &key_fingerprint[..16]);
+                    if let Some(name) = signer_name {
+                        eprintln!("  Signer name: {}", name);
+                    }
+                    std::process::exit(1);
+                }
+            }
 
             // Success!
             println!("✓ Valid signature");

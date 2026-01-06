@@ -1,0 +1,38 @@
+{
+  "$schema": "./docs/signature-policy-schema.json",
+  "version": "0.1.0",
+  "trust_level": "standard",
+  "allowed_signers": [
+    {
+      "identity": "ci@example.com",
+      "email": "ci@example.com",
+      "name": "CI Bot",
+      "roles": ["bot"]
+    },
+    {
+      "identity": "alice@example.com",
+      "email": "alice@example.com",
+      "name": "Alice Engineer",
+      "roles": ["admin"]
+    },
+    {
+      "identity": "bob@example.com",
+      "email": "bob@example.com",
+      "name": "Bob Maintainer",
+      "roles": ["contributor"]
+    }
+  ],
+  "key_expiration": {
+    "enabled": true,
+    "max_age_days": 365
+  },
+  "fingerprint_checks": {
+    "require_match": true,
+    "allow_surface_fingerprint": true
+  },
+  "validation_outcome": {
+    "require_pass": true,
+    "allow_errors": false,
+    "max_severity": "INFO"
+  }
+}
