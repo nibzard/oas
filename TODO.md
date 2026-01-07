@@ -1,3 +1,27 @@
+**COMPLETED 2026-01-07: Task 16D.1 - Mock server architecture design**
+- Created docs/ADR-003-mock-server-architecture.md
+- Documented mock server architecture with hyper/tokio HTTP server
+- Documented state management with StateMachine for CRUD workflows
+- Documented workflow executor with expression resolution and control flow
+- Documented traffic capture and validation architecture
+- Documented regression testing with baseline management
+- Included complete Rust struct definitions for all components
+- Provided CLI interface design for mock, exec-workflow, and regression commands
+- Included OSS vs. Enterprise feature boundaries
+- Provided example workflow execution trace
+- Commit: 24e645c
+
+**COMPLETED 2026-01-07: Task 16F.1 - PHASE5.md documentation**
+- Created comprehensive PHASE5.md documentation (931 lines)
+- Covers Arazzo 1.0.1 concepts and workflow structure
+- Multi-spec validation and dependency management
+- Cross-spec references and version compatibility
+- CI/CD integration examples with GitHub Actions
+- Enterprise features overview (mock servers, workflow execution, regression testing)
+- CLI reference and migration guide
+- Troubleshooting section
+- Commit: 5e200d9
+
 **COMPLETED 2026-01-07: Task 16C.4 - Multi-spec suite runner**
 - Created MultiSpecSuiteRunner for validating main spec and all dependencies
 - CLI command: oas-verify suite-multi --main spec.yaml --suite-path <suite-path> --include-deps
@@ -1523,8 +1547,9 @@ Validate cross-spec references and detect version compatibility issues.
 
 Generate mock servers from specs and test workflow execution.
 
-•	[E4] Design mock server architecture: generate OpenAPI mocks, capture traffic, support Arazzo workflows. [phase5-mock-design]
+•	✓ [E4] Design mock server architecture: generate OpenAPI mocks, capture traffic, support Arazzo workflows. [phase5-mock-design]
 	→ Acceptance: ADR documenting mock server design, state management, workflow replay
+	→ Completed: 2026-01-07 - docs/ADR-003-mock-server-architecture.md with hyper/tokio HTTP server architecture, StateMachine for CRUD workflows, workflow executor with expression resolution and control flow, traffic capture and validation, regression testing with baseline management, complete Rust struct definitions, CLI interface design (mock, exec-workflow, regression commands), OSS vs. Enterprise feature boundaries
 •	[E4] Implement mock server generator: create HTTP mocks from OpenAPI specs. [phase5-mock-core]
 	→ Acceptance: CLI command oas-verify mock --spec openapi.yaml --port 8080, serves mock endpoints with example data
 •	[E5] Implement Arazzo workflow executor: execute workflows against mock servers. [phase5-workflow-exec]
