@@ -541,3 +541,260 @@ rules:
     status: active
     tests_pass: 0
     tests_fail: 0
+
+  # Arazzo workflow structure rules
+  - id: OAS31.WORKFLOW.MISSING_ARAZZO_VERSION
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#arazzo-description-object"
+    description: Arazzo: The root `arazzo` field is REQUIRED and MUST be a valid version string (e.g., "1.0.1")
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.INVALID_VERSION
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#arazzo-description-object"
+    description: Arazzo: The `arazzo` version MUST be supported (e.g., "1.0.1" for Arazzo 1.0.1)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.MISSING_INFO_TITLE
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#info-object"
+    description: Arazzo: The `info.title` field is REQUIRED and MUST be a non-empty string
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.MISSING_INFO_VERSION
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#info-object"
+    description: Arazzo: The `info.version` field is REQUIRED and MUST be a non-empty string
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.MISSING_SOURCE_DESCRIPTIONS
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#source-description-object"
+    description: Arazzo: At least one `sourceDescriptions` entry is REQUIRED
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.MISSING_WORKFLOWS
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#workflow-object"
+    description: Arazzo: At least one workflow is REQUIRED in the `workflows` array
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.MISSING_WORKFLOW_ID
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#workflow-object"
+    description: Arazzo: The `workflowId` field is REQUIRED for each workflow and MUST be a non-empty string
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.MISSING_STEPS
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#workflow-object"
+    description: Arazzo: Each workflow MUST have at least one step in the `steps` array
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.DUPLICATE_STEP_ID
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#step-object"
+    description: Arazzo: Step IDs MUST be unique within a workflow (duplicate `stepId` detected)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.EMPTY_STEP_ID
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#step-object"
+    description: Arazzo: The `stepId` field MUST be a non-empty string for each step
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # Arazzo workflow dependency rules
+  - id: OAS31.WORKFLOW.DEPENDENCY.CYCLE
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#workflow-object"
+    description: Arazzo: Circular dependencies detected between workflows (e.g., A depends on B, B depends on A)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.DEPENDENCY.INVALID_WORKFLOW_REF
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#workflow-object"
+    description: Arazzo: Workflow dependsOn references non-existent workflowId
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.DEPENDENCY.INVALID_STEP_REF
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#step-object"
+    description: Arazzo: Step dependsOn references non-existent stepId in the same workflow
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # Arazzo parameter mapping rules
+  - id: OAS31.WORKFLOW.PARAMETER.UNMAPPED_REQUIRED
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#parameter-object"
+    description: Arazzo: Operation parameter is required but not provided by workflow or step parameters
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.PARAMETER.EXTRA_PARAMETER
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#parameter-object"
+    description: Arazzo: Step provides parameter that does not exist in the target operation
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.PARAMETER.MISSING_REQUIRED_VALUE
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#parameter-object"
+    description: Arazzo: Required parameter has empty or missing value in workflow/step parameters
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.PARAMETER.INVALID_LOCATION
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#parameter-object"
+    description: Arazzo: Parameter location is invalid (must be one of: path, query, header, cookie)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.PARAMETER.WORKFLOW_PARAM_NOT_FOUND
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#workflow-object"
+    description: Arazzo: Step parameter references undefined workflow-level parameter
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # Arazzo operation target rules
+  - id: OAS31.WORKFLOW.OPERATION.SOURCE_NOT_FOUND
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#step-object"
+    description: Arazzo: Step references source that is not defined in sourceDescriptions
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.OPERATION.OPERATION_ID_NOT_FOUND
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#step-object"
+    description: Arazzo: Step operationId does not exist in the referenced OpenAPI source
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.OPERATION.OPERATION_PATH_NOT_FOUND
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#step-object"
+    description: Arazzo: Step operationPath does not exist in the referenced OpenAPI source
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.OPERATION.INVALID_OPERATION_PATH
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#step-object"
+    description: Arazzo: Step operationPath is not a valid JSON Pointer or operation reference
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.OPERATION.WORKFLOW_ID_NOT_FOUND
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#step-object"
+    description: Arazzo: Step workflowId references non-existent workflow in the Arazzo description
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # Arazzo authentication rules
+  - id: OAS31.WORKFLOW.AUTH.SECURITY_SCHEME_NOT_FOUND
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#step-object"
+    description: Arazzo: Operation requires security scheme that is not defined in OpenAPI components/securitySchemes
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.AUTH.MISSING_AUTH_PARAMETER
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v3.1.0.html#security-requirement-object"
+    description: Arazzo: Operation requires authentication but workflow/step does not provide required auth parameter (e.g., Authorization header, API key)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.AUTH.INVALID_OAUTH_SCOPE
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#security-requirement-object"
+    description: Arazzo: OAuth2 scope required by operation is not defined in the security scheme's scopes
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.AUTH.EMPTY_CREDENTIAL_VALUE
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/arazzo/v1.0.0.html#parameter-object"
+    description: Arazzo: Auth credential parameter (e.g., API key, Bearer token) has empty value
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.WORKFLOW.AUTH.SECURITY_REQUIREMENT_MISMATCH
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#security-requirement-object"
+    description: Arazzo: Operation requires security but no matching security requirement is satisfied by workflow/step parameters
+    status: active
+    tests_pass: 0
+    tests_fail: 0
