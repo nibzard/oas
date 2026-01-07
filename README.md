@@ -24,24 +24,35 @@ For AI agents, **tool reliability is a first-order constraint for agent reliabil
 
 ## Status
 
-> **v0.3.0** | Target: OAS 3.0 + 3.1 + 3.2 | [SPEC.md](SPEC.md) | [RFC.md](RFC.md) | [TODO.md](TODO.md) | [OAS_VERSION_TARGET.md](OAS_VERSION_TARGET.md)
+> **v0.4.0** | Target: OAS 3.0 + 3.1 + 3.2 | [SPEC.md](SPEC.md) | [RFC.md](RFC.md) | [TODO.md](TODO.md) | [OAS_VERSION_TARGET.md](OAS_VERSION_TARGET.md) | **Pre-release:** v0.5.0-pre.1
 
-### Latest Release: v0.3.0 — Phase 3: Attestations
+### Latest Release: v0.4.0 — Phase 4: Runtime Conformance & Drift Detection
 
-**[Release Notes](releases/v0.3.0.md)** | **[v0.2.0 Release Notes](releases/v0.2.0.md)**
+**[Release Notes](releases/v0.4.0.md)** | **[v0.3.0 Release Notes](releases/v0.3.0.md)**
 
-#### New in v0.3.0
+#### New in v0.4.0
 
-- **Sigstore Integration**: Sign validation results, verify attestations with cosign
-- **SBOM Generation**: SPDX and CycloneDX formats with dependency tracking
-- **Policy Enforcement**: Signature gates, allowed signers, attestation policies
-- **Enterprise Features**: OPA/Rego policies, audit logs with hash-chain integrity, RBAC
+- **Runtime proxy**: Forward/reverse modes with request/response validation
+- **Drift detection**: Schema mismatches, missing/extra fields, deprecated usage
+- **Continuous validation**: Watch mode, git hooks, CI gates
+- **Coverage + profiling**: Operation coverage and traffic profiling exports
+
+### Pre-release: v0.5.0-pre.1 — Phase 5: Workflow/Tool Verification (Arazzo)
+
+**[Pre-release Notes](releases/v0.5.0-pre.1.md)**
+
+#### New in v0.5.0-pre.1
+
+- **Arazzo parsing + validation**: Parse/validate workflow descriptions
+- **Multi-spec workflows**: Cross-spec $ref resolution + dependency graphs
+- **Workflow execution (experimental)**: Execute workflows against live APIs
+- **Suite + tooling**: `suite-multi`, `deps`, and mock server scaffolding
 
 #### Quick Start
 
 ```bash
 # Install
-cargo install oas-verify --version 0.3.0
+cargo install oas-verify --version 0.4.0
 
 # Sign your spec
 oas-verify sign openapi.yaml
@@ -56,8 +67,9 @@ oas-verify verify openapi.yaml --require-signature --allowed-signers trusted-key
 |-------|---------|----------|
 | 1 | v0.1 | OSS foundation: Torture Suite v0.1 + 100% pass rate |
 | 2 | v0.2 | Compatibility diffs, policy gates, multi-version OAS support |
-| 3 | v0.3 | Attestations, SBOMs, enterprise features (current release) |
-| 4 | TBD | Runtime conformance & drift detection |
+| 3 | v0.3 | Attestations, SBOMs, enterprise features |
+| 4 | v0.4 | Runtime conformance & drift detection (current release) |
+| 5 | v0.5 (pre) | Workflow/tool verification (Arazzo) |
 
 ## Hero Claim
 

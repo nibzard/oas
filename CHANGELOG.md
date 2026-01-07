@@ -5,6 +5,15 @@ All notable changes to oas-verify are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0-pre.1] - 2026-01-07
+
+### Added - Phase 5 (Pre-release): Workflow/Tool Verification
+
+- Arazzo parsing and workflow validation CLI (`parse-arazzo`)
+- Cross-spec dependency graphing with workflow support (`deps --include-workflows`)
+- Multi-spec Torture Suite runner (`suite-multi`)
+- Experimental workflow executor (`exec-workflow`)
+
 ## [0.4.0] - 2026-01-06
 
 ### Added - Phase 4: Runtime Conformance & Drift Detection
@@ -144,6 +153,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+[0.5.0-pre.1]: https://github.com/your-org/oas-verify/releases/tag/v0.5.0-pre.1
 [0.4.0]: https://github.com/your-org/oas-verify/releases/tag/v0.4.0
 [0.3.0]: https://github.com/your-org/oas-verify/releases/tag/v0.3.0
 [0.2.0]: https://github.com/your-org/oas-verify/releases/tag/v0.2.0
