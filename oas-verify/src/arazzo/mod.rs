@@ -13,6 +13,7 @@ mod parser;
 mod source_loader;
 mod step_validator;
 mod ref_resolver;
+mod version_compat;
 
 pub use types::*;
 pub use expression::*;
@@ -21,3 +22,4 @@ pub use parser::*;
 pub use source_loader::*;
 pub use step_validator::*;
 pub use ref_resolver::*;
+pub use version_compat::*;
