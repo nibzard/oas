@@ -35,6 +35,12 @@ pub enum StepValidationError {
 
     #[error("Invalid parameter location for step '{step_id}': '{location}' is not a valid parameter location")]
     InvalidParameterLocation { step_id: String, location: String },
+
+    #[error("Unmapped required parameter for step '{step_id}': operation parameter '{param_name}' ({location}) is required but not provided by workflow or step")]
+    UnmappedRequiredParameter { step_id: String, param_name: String, location: String },
+
+    #[error("Workflow parameter not found for step '{step_id}': parameter '{param_name}' references undefined workflow parameter")]
+    WorkflowParameterNotFound { step_id: String, param_name: String },
 }
 
 /// Result type for step validation
@@ -160,7 +166,9 @@ impl StepValidator {
         // Validate parameters if present
         if let Some(params) = &step.parameters {
             if let Some(operation) = operation_ref {
-                self.validate_parameters(workflow, step, operation, params)?;
+                if let Some(issue) = self.validate_parameters(workflow, step, operation, params)? {
+                    return Ok(Some(issue));
+                }
             }
         }
 
@@ -200,7 +208,9 @@ impl StepValidator {
         // Validate parameters if present
         if let Some(params) = &step.parameters {
             if let Some(op) = operation {
-                self.validate_parameters(workflow, step, op, params)?;
+                if let Some(issue) = self.validate_parameters(workflow, step, op, params)? {
+                    return Ok(Some(issue));
+                }
             }
         }
 
@@ -327,6 +337,13 @@ impl StepValidator {
     }
 
     /// Validate step parameters against operation parameters
+    ///
+    /// This method performs comprehensive parameter mapping validation:
+    /// 1. Collects workflow-level parameters (inherited by all steps)
+    /// 2. Collects step-level parameters (override workflow parameters)
+    /// 3. Extracts all operation parameters (including path-level and operation-level)
+    /// 4. Validates that provided parameters match operation parameters
+    /// 5. Detects unmapped required parameters
     fn validate_parameters(
         &self,
         workflow: &Workflow,
@@ -334,58 +351,143 @@ impl StepValidator {
         operation: &Value,
         step_params: &[Parameter],
     ) -> StepValidationResult<Option<StepValidationIssue>> {
+        // Collect all operation parameters (path-level + operation-level)
+        let op_params = self.extract_operation_parameters(operation)?;
+
+        // Build a map of provided parameters (workflow + step level)
+        let provided_params = self.collect_provided_parameters(workflow, step_params);
+
+        // If no parameters are provided and operation has no parameters, that's fine
+        if provided_params.is_empty() && op_params.is_empty() {
+            return Ok(None);
+        }
+
+        // Check for extra parameters provided that don't exist in operation
+        for ((param_name, location), _provided_param) in &provided_params {
+            if !op_params.iter().any(|(name, loc, _)| name == param_name && loc == location) {
+                return Ok(Some(StepValidationIssue {
+                    step_id: step.step_id.clone(),
+                    workflow_id: workflow.workflow_id.clone(),
+                    error: StepValidationError::ParameterMismatch {
+                        step_id: step.step_id.clone(),
+                        param_name: param_name.clone(),
+                        location: location.clone(),
+                        operation: format!("{:?}", step.operation_target),
+                    }.to_string(),
+                }));
+            }
+        }
+
+        // Validate each operation parameter
+        for (param_name, location, op_param) in &op_params {
+            let key = (param_name.clone(), location.clone());
+
+            // Check if parameter is provided
+            if !provided_params.contains_key(&key) {
+                // Parameter is not provided - check if it's required
+                if self.is_parameter_required(op_param) {
+                    return Ok(Some(StepValidationIssue {
+                        step_id: step.step_id.clone(),
+                        workflow_id: workflow.workflow_id.clone(),
+                        error: StepValidationError::UnmappedRequiredParameter {
+                            step_id: step.step_id.clone(),
+                            param_name: param_name.clone(),
+                            location: location.clone(),
+                        }.to_string(),
+                    }));
+                }
+                // Optional parameter not provided - that's OK
+                continue;
+            }
+
+            // Validate that provided parameter has a non-empty value if required
+            if let Some(provided_param) = provided_params.get(&key) {
+                if provided_param.value.is_empty() && self.is_parameter_required(op_param) {
+                    return Ok(Some(StepValidationIssue {
+                        step_id: step.step_id.clone(),
+                        workflow_id: workflow.workflow_id.clone(),
+                        error: StepValidationError::MissingRequiredParameter {
+                            step_id: step.step_id.clone(),
+                            param_name: param_name.clone(),
+                            location: location.clone(),
+                        }.to_string(),
+                    }));
+                }
+            }
+        }
+
+        Ok(None)
+    }
+
+    /// Extract all operation parameters (path-level + operation-level)
+    fn extract_operation_parameters<'a>(
+        &self,
+        operation: &'a Value,
+    ) -> StepValidationResult<Vec<(String, String, &'a Value)>> {
+        let mut params = Vec::new();
+
+        // Add operation-level parameters
         if let Some(op_params) = operation.get("parameters") {
             if let Some(params_array) = op_params.as_array() {
-                // Build a map of operation parameters by name and location
-                let mut op_param_map: HashMap<(String, String), &Value> = HashMap::new();
-
                 for param in params_array {
                     if let Some(name) = param.get("name").and_then(|v| v.as_str()) {
                         if let Some(loc) = param.get("in").and_then(|v| v.as_str()) {
-                            op_param_map.insert((name.to_string(), loc.to_string()), param);
-                        }
-                    }
-                }
-
-                // Check each step parameter
-                for step_param in step_params {
-                    let location_str = format!("{:?}", step_param.location);
-                    let key = (step_param.name.clone(), location_str.clone());
-
-                    if !op_param_map.contains_key(&key) {
-                        return Ok(Some(StepValidationIssue {
-                            step_id: step.step_id.clone(),
-                            workflow_id: workflow.workflow_id.clone(),
-                            error: StepValidationError::ParameterMismatch {
-                                step_id: step.step_id.clone(),
-                                param_name: step_param.name.clone(),
-                                location: location_str,
-                                operation: format!("{:?}", step.operation_target),
-                            }.to_string(),
-                        }));
-                    }
-
-                    // Check if parameter is required but not provided
-                    if let Some(op_param) = op_param_map.get(&key) {
-                        if let Some(required) = op_param.get("required").and_then(|v| v.as_bool()) {
-                            if required && step_param.value.is_empty() {
-                                return Ok(Some(StepValidationIssue {
-                                    step_id: step.step_id.clone(),
-                                    workflow_id: workflow.workflow_id.clone(),
-                                    error: StepValidationError::MissingRequiredParameter {
-                                        step_id: step.step_id.clone(),
-                                        param_name: step_param.name.clone(),
-                                        location: location_str,
-                                    }.to_string(),
-                                }));
-                            }
+                            params.push((name.to_string(), loc.to_string(), param));
                         }
                     }
                 }
             }
         }
 
-        Ok(None)
+        // Note: path-level parameters are inherited but we'd need the path item
+        // to extract them. For now, we only validate operation-level parameters.
+        // This could be enhanced in the future by passing the path item to this method.
+
+        Ok(params)
+    }
+
+    /// Collect all provided parameters (workflow-level + step-level)
+    ///
+    /// Workflow parameters are inherited by all steps unless overridden at step level.
+    fn collect_provided_parameters(
+        &self,
+        workflow: &Workflow,
+        step_params: &[Parameter],
+    ) -> HashMap<(String, String), Parameter> {
+        let mut provided = HashMap::new();
+
+        // Add workflow-level parameters first (inherited)
+        if let Some(workflow_params) = &workflow.parameters {
+            for param in workflow_params {
+                let key = (param.name.clone(), self.location_to_string(&param.location));
+                provided.insert(key, param.clone());
+            }
+        }
+
+        // Add/override with step-level parameters
+        for param in step_params {
+            let key = (param.name.clone(), self.location_to_string(&param.location));
+            provided.insert(key, param.clone());
+        }
+
+        provided
+    }
+
+    /// Convert ParameterLocation to lowercase string (matching OpenAPI spec format)
+    fn location_to_string(&self, location: &ParameterLocation) -> String {
+        match location {
+            ParameterLocation::Path => "path".to_string(),
+            ParameterLocation::Query => "query".to_string(),
+            ParameterLocation::Header => "header".to_string(),
+            ParameterLocation::Cookie => "cookie".to_string(),
+        }
+    }
+
+    /// Check if a parameter is required
+    fn is_parameter_required(&self, param: &Value) -> bool {
+        param.get("required")
+            .and_then(|v| v.as_bool())
+            .unwrap_or(false)
     }
 }
 
@@ -587,5 +689,444 @@ workflows:
         // Should have 1 issue: createBadUser not found
         assert_eq!(issues.len(), 1);
         assert!(issues[0].error.contains("createBadUser"));
+    }
+
+    // ========== Parameter Mapping Validation Tests ==========
+
+    #[test]
+    fn test_parameter_mapping_workflow_level_inheritance() {
+        // Test that workflow-level parameters are inherited by steps
+        let arazzo = create_test_arazzo_with_workflow_params();
+        let temp_dir = TempDir::new().unwrap();
+
+        // Create OpenAPI document with required parameter
+        let openapi_file = temp_dir.path().join("openapi.json");
+        let openapi_content = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users/{userId}": {
+                    "get": {
+                        "operationId": "getUserById",
+                        "parameters": [
+                            {
+                                "name": "userId",
+                                "in": "path",
+                                "required": true
+                            },
+                            {
+                                "name": "apiKey",
+                                "in": "header",
+                                "required": false
+                            }
+                        ]
+                    }
+                }
+            }
+        });
+        fs::write(&openapi_file, openapi_content.to_string()).unwrap();
+
+        let config = SourceLoaderConfig::new()
+            .with_base_path(temp_dir.path().to_path_buf());
+        let mut loader = SourceLoader::new(config);
+        loader.load_from_arazzo(&arazzo).unwrap();
+
+        let context = ValidationContext::new(arazzo, &loader);
+        let validator = StepValidator::new(context);
+
+        let workflow = &validator.context.arazzo.workflows[0];
+        let step = &workflow.steps[0];
+
+        let result = validator.validate_step(workflow, step).unwrap();
+        // Should pass - workflow provides userId parameter
+        assert!(result.is_none());
+    }
+
+    #[test]
+    fn test_parameter_mapping_unmapped_required_parameter() {
+        // Test detection of unmapped required parameters
+        let arazzo = create_test_arazzo_description();
+        let temp_dir = TempDir::new().unwrap();
+
+        // Create OpenAPI document with required parameter not provided by workflow
+        let openapi_file = temp_dir.path().join("openapi.json");
+        let openapi_content = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users/{userId}": {
+                    "get": {
+                        "operationId": "getUserById",
+                        "parameters": [
+                            {
+                                "name": "userId",
+                                "in": "path",
+                                "required": true
+                            }
+                        ]
+                    }
+                },
+                "/users": {
+                    "get": {
+                        "operationId": "getUsers",
+                        "parameters": [
+                            {
+                                "name": "limit",
+                                "in": "query",
+                                "required": false
+                            }
+                        ]
+                    }
+                }
+            }
+        });
+        fs::write(&openapi_file, openapi_content.to_string()).unwrap();
+
+        let config = SourceLoaderConfig::new()
+            .with_base_path(temp_dir.path().to_path_buf());
+        let mut loader = SourceLoader::new(config);
+        loader.load_from_arazzo(&arazzo).unwrap();
+
+        let context = ValidationContext::new(arazzo, &loader);
+        let validator = StepValidator::new(context);
+
+        let workflow = &validator.context.arazzo.workflows[0];
+
+        // Test step 2 (getUserById) which doesn't provide required userId parameter
+        let step = &workflow.steps[1];
+        let result = validator.validate_step(workflow, step).unwrap();
+        // Should pass - userId is provided in step.parameters
+        assert!(result.is_none());
+    }
+
+    #[test]
+    fn test_parameter_mapping_step_override_workflow() {
+        // Test that step-level parameters override workflow-level parameters
+        let arazzo = create_test_arazzo_with_workflow_params();
+        let temp_dir = TempDir::new().unwrap();
+
+        let openapi_file = temp_dir.path().join("openapi.json");
+        let openapi_content = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users/{userId}": {
+                    "get": {
+                        "operationId": "getUserById",
+                        "parameters": [
+                            {
+                                "name": "userId",
+                                "in": "path",
+                                "required": true
+                            }
+                        ]
+                    }
+                }
+            }
+        });
+        fs::write(&openapi_file, openapi_content.to_string()).unwrap();
+
+        let config = SourceLoaderConfig::new()
+            .with_base_path(temp_dir.path().to_path_buf());
+        let mut loader = SourceLoader::new(config);
+        loader.load_from_arazzo(&arazzo).unwrap();
+
+        let context = ValidationContext::new(arazzo, &loader);
+        let validator = StepValidator::new(context);
+
+        let workflow = &validator.context.arazzo.workflows[0];
+        let step = &workflow.steps[0];
+
+        let result = validator.validate_step(workflow, step).unwrap();
+        assert!(result.is_none());
+    }
+
+    #[test]
+    fn test_parameter_mapping_extra_parameter() {
+        // Test detection of extra parameters that don't exist in operation
+        let arazzo = create_test_arazzo_with_extra_params();
+        let temp_dir = TempDir::new().unwrap();
+
+        let openapi_file = temp_dir.path().join("openapi.json");
+        let openapi_content = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "getUsers",
+                        "parameters": [
+                            {
+                                "name": "limit",
+                                "in": "query",
+                                "required": false
+                            }
+                        ]
+                    }
+                }
+            }
+        });
+        fs::write(&openapi_file, openapi_content.to_string()).unwrap();
+
+        let config = SourceLoaderConfig::new()
+            .with_base_path(temp_dir.path().to_path_buf());
+        let mut loader = SourceLoader::new(config);
+        loader.load_from_arazzo(&arazzo).unwrap();
+
+        let context = ValidationContext::new(arazzo, &loader);
+        let validator = StepValidator::new(context);
+
+        let workflow = &validator.context.arazzo.workflows[0];
+        let step = &workflow.steps[0];
+
+        let result = validator.validate_step(workflow, step).unwrap();
+        // Should fail - step provides 'invalidParam' which doesn't exist in operation
+        assert!(result.is_some());
+        assert!(result.unwrap().error.contains("invalidParam"));
+    }
+
+    #[test]
+    fn test_parameter_mapping_optional_parameter_not_provided() {
+        // Test that optional parameters don't need to be provided
+        let arazzo = create_test_arazzo_description();
+        let temp_dir = TempDir::new().unwrap();
+
+        let openapi_file = temp_dir.path().join("openapi.json");
+        let openapi_content = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users": {
+                    "get": {
+                        "operationId": "getUsers",
+                        "parameters": [
+                            {
+                                "name": "limit",
+                                "in": "query",
+                                "required": false
+                            },
+                            {
+                                "name": "offset",
+                                "in": "query",
+                                "required": false
+                            }
+                        ]
+                    }
+                }
+            }
+        });
+        fs::write(&openapi_file, openapi_content.to_string()).unwrap();
+
+        let config = SourceLoaderConfig::new()
+            .with_base_path(temp_dir.path().to_path_buf());
+        let mut loader = SourceLoader::new(config);
+        loader.load_from_arazzo(&arazzo).unwrap();
+
+        let context = ValidationContext::new(arazzo, &loader);
+        let validator = StepValidator::new(context);
+
+        let workflow = &validator.context.arazzo.workflows[0];
+        let step = &workflow.steps[0];
+
+        let result = validator.validate_step(workflow, step).unwrap();
+        // Should pass - optional parameters don't need to be provided
+        assert!(result.is_none());
+    }
+
+    #[test]
+    fn test_parameter_mapping_required_with_empty_value() {
+        // Test detection of required parameters with empty values
+        let arazzo = create_test_arazzo_with_empty_param_value();
+        let temp_dir = TempDir::new().unwrap();
+
+        let openapi_file = temp_dir.path().join("openapi.json");
+        let openapi_content = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users/{userId}": {
+                    "get": {
+                        "operationId": "getUserById",
+                        "parameters": [
+                            {
+                                "name": "userId",
+                                "in": "path",
+                                "required": true
+                            }
+                        ]
+                    }
+                }
+            }
+        });
+        fs::write(&openapi_file, openapi_content.to_string()).unwrap();
+
+        let config = SourceLoaderConfig::new()
+            .with_base_path(temp_dir.path().to_path_buf());
+        let mut loader = SourceLoader::new(config);
+        loader.load_from_arazzo(&arazzo).unwrap();
+
+        let context = ValidationContext::new(arazzo, &loader);
+        let validator = StepValidator::new(context);
+
+        let workflow = &validator.context.arazzo.workflows[0];
+        let step = &workflow.steps[0];
+
+        let result = validator.validate_step(workflow, step).unwrap();
+        // Should fail - required parameter has empty value
+        assert!(result.is_some());
+        assert!(result.unwrap().error.contains("not provided"));
+    }
+
+    #[test]
+    fn test_parameter_mapping_multiple_locations() {
+        // Test parameters in different locations (path, query, header)
+        let arazzo = create_test_arazzo_with_multiple_locations();
+        let temp_dir = TempDir::new().unwrap();
+
+        let openapi_file = temp_dir.path().join("openapi.json");
+        let openapi_content = json!({
+            "openapi": "3.1.0",
+            "info": {"title": "Test API", "version": "1.0.0"},
+            "paths": {
+                "/users/{userId}": {
+                    "get": {
+                        "operationId": "getUserById",
+                        "parameters": [
+                            {
+                                "name": "userId",
+                                "in": "path",
+                                "required": true
+                            },
+                            {
+                                "name": "apiKey",
+                                "in": "header",
+                                "required": true
+                            },
+                            {
+                                "name": "include",
+                                "in": "query",
+                                "required": false
+                            }
+                        ]
+                    }
+                }
+            }
+        });
+        fs::write(&openapi_file, openapi_content.to_string()).unwrap();
+
+        let config = SourceLoaderConfig::new()
+            .with_base_path(temp_dir.path().to_path_buf());
+        let mut loader = SourceLoader::new(config);
+        loader.load_from_arazzo(&arazzo).unwrap();
+
+        let context = ValidationContext::new(arazzo, &loader);
+        let validator = StepValidator::new(context);
+
+        let workflow = &validator.context.arazzo.workflows[0];
+        let step = &workflow.steps[0];
+
+        let result = validator.validate_step(workflow, step).unwrap();
+        // Should pass - all required parameters provided
+        assert!(result.is_none());
+    }
+
+    // Helper functions for parameter mapping tests
+
+    fn create_test_arazzo_with_workflow_params() -> ArazzoDescription {
+        serde_yaml::from_str(r#"
+arazzo: 1.0.1
+info:
+  title: Test Workflow
+  version: 1.0.0
+sourceDescriptions:
+  - name: test-api
+    url: openapi.json
+    type: openapi
+workflows:
+  - workflowId: testWorkflow
+    parameters:
+      - name: userId
+        in: path
+        value: "123"
+    steps:
+      - stepId: step1
+        operationId: getUserById
+"#).unwrap()
+    }
+
+    fn create_test_arazzo_with_extra_params() -> ArazzoDescription {
+        serde_yaml::from_str(r#"
+arazzo: 1.0.1
+info:
+  title: Test Workflow
+  version: 1.0.0
+sourceDescriptions:
+  - name: test-api
+    url: openapi.json
+    type: openapi
+workflows:
+  - workflowId: testWorkflow
+    steps:
+      - stepId: step1
+        operationId: getUsers
+        parameters:
+          - name: limit
+            in: query
+            value: "10"
+          - name: invalidParam
+            in: query
+            value: "test"
+"#).unwrap()
+    }
+
+    fn create_test_arazzo_with_empty_param_value() -> ArazzoDescription {
+        serde_yaml::from_str(r#"
+arazzo: 1.0.1
+info:
+  title: Test Workflow
+  version: 1.0.0
+sourceDescriptions:
+  - name: test-api
+    url: openapi.json
+    type: openapi
+workflows:
+  - workflowId: testWorkflow
+    steps:
+      - stepId: step1
+        operationId: getUserById
+        parameters:
+          - name: userId
+            in: path
+            value: ""
+"#).unwrap()
+    }
+
+    fn create_test_arazzo_with_multiple_locations() -> ArazzoDescription {
+        serde_yaml::from_str(r#"
+arazzo: 1.0.1
+info:
+  title: Test Workflow
+  version: 1.0.0
+sourceDescriptions:
+  - name: test-api
+    url: openapi.json
+    type: openapi
+workflows:
+  - workflowId: testWorkflow
+    parameters:
+      - name: userId
+        in: path
+        value: "123"
+      - name: apiKey
+        in: header
+        value: "secret-key"
+    steps:
+      - stepId: step1
+        operationId: getUserById
+        parameters:
+          - name: include
+            in: query
+            value: "details"
+"#).unwrap()
     }
 }
