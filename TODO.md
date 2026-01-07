@@ -1,3 +1,37 @@
+**COMPLETED 2026-01-07: Task 16B.5 - Cross-spec $ref resolution**
+- Created CrossSpecResolver with document registry (src/ref_resolve/cross_spec.rs)
+- Implemented document loading and caching for multiple specs
+- Added cross-document cycle detection using HashSet of ref paths
+- Relative path resolution from workflow location to spec files
+- Absolute path support for refs like "doc.yaml#/components/schemas/User"
+- Created ArazzoRefResolver wrapper in src/arazzo/ref_resolver.rs
+- Resolves $refs across Arazzo workflow and OpenAPI specs
+- Handles nested refs, fragment resolution, and error reporting
+- 12 comprehensive unit tests covering all cross-spec scenarios
+- All 573 tests passing (including 98 Arazzo tests)
+- Commit: 30071b8
+
+**COMPLETED 2026-01-07: Task 16B.4 - Auth flow validation**
+- Added new security validation error types: SecuritySchemeNotFound, MissingSecurityScheme, InvalidSecurityRequirement, InvalidOAuth2Scope
+- Implemented security requirement validation for API key, HTTP bearer/basic schemes
+- Added OAuth2 flow validation with scope checking against scheme definitions
+- Workflow-level and step-level security requirements validated
+- Security schemes dereferenced and validated for completeness
+- 8 comprehensive unit tests added covering all auth scenarios
+- All 98 arazzo tests passing
+- Commit: 93f3248
+
+**COMPLETED 2026-01-07: Task 16B.3 - Parameter mapping validation**
+- Added new error types for workflow parameter validation
+- Enhanced validate_parameters method with comprehensive parameter mapping
+- Workflow-level parameters are inherited by all steps
+- Step-level parameters override workflow-level parameters
+- Detects unmapped required parameters
+- Detects extra parameters not defined in operation
+- Validates parameter locations (path/query/header/cookie)
+- 7 comprehensive unit tests added, all 14 step_validator tests pass
+- Commit: 80d1abd
+
 **COMPLETED 2026-01-07: Task 16A.5 - Basic Arazzo validation**
 - Added validation for required fields (arazzo, info, workflows, workflowId, steps)
 - Implemented step ID uniqueness validation across workflows
@@ -1412,16 +1446,20 @@ Parse Arazzo workflow descriptions into internal validation model.
 
 Validate that Arazzo workflows correctly reference OpenAPI operations.
 
-•	[E2] Implement workflow source resolution: load referenced OpenAPI specs from source objects. [phase5-multi-spec]
+•	✓ [E2] Implement workflow source resolution: load referenced OpenAPI specs from source objects. [phase5-multi-spec]
 	→ Acceptance: Loads multiple OpenAPI specs referenced by Arazzo workflow, handles relative/absolute paths
-•	[E3] Implement step-to-operation mapping: match workflow steps to OpenAPI operationIds. [phase5-arazzo-validation]
+•	✓ [E3] Implement step-to-operation mapping: match workflow steps to OpenAPI operationIds. [phase5-arazzo-validation]
 	→ Acceptance: Validates each step's operationId exists in referenced spec, parameters map correctly
-•	[E3] Implement parameter mapping validation: workflow parameters → operation parameters. [phase5-arazzo-validation]
+	→ Completed: 2026-01-07 (f526345)
+•	✓ [E3] Implement parameter mapping validation: workflow parameters → operation parameters. [phase5-arazzo-validation]
 	→ Acceptance: Checks that workflow parameters correctly map to operation path/query/header parameters, reports unmapped params
-•	[E3] Implement auth flow validation: security schemes, scopes, credential passing. [phase5-arazzo-validation]
+	→ Completed: 2026-01-07 (80d1abd)
+•	✓ [E3] Implement auth flow validation: security schemes, scopes, credential passing. [phase5-arazzo-validation]
 	→ Acceptance: Validates auth schemes defined in workflow match operation security requirements, scopes are valid
-•	[E2] Add cross-spec $ref resolution: resolve $refs across workflow and multiple OpenAPI specs. [phase5-multi-spec]
+	→ Completed: 2026-01-07 (93f3248)
+•	✓ [E2] Add cross-spec $ref resolution: resolve $refs across workflow and multiple OpenAPI specs. [phase5-multi-spec]
 	→ Acceptance: Resolves $refs that span Arazzo workflow and multiple OpenAPI documents, detects circular refs
+	→ Completed: 2026-01-07 (30071b8)
 
 ---
 
@@ -1429,8 +1467,9 @@ Validate that Arazzo workflows correctly reference OpenAPI operations.
 
 Validate cross-spec references and detect version compatibility issues.
 
-•	[E3] Implement version compatibility checker: validate OpenAPI versions across referenced specs. [phase5-multi-spec]
+•	✓ [E3] Implement version compatibility checker: validate OpenAPI versions across referenced specs. [phase5-multi-spec]
 	→ Acceptance: Checks OAS 3.0/3.1/3.2 compatibility, reports incompatibilities (e.g., 3.1 features used with 3.0 spec)
+	→ Completed: 2026-01-07 - OAS 3.0/3.1/3.2 compatibility checks, feature-to-version validation (webhooks, components, schema dialects), cross-spec incompatibility reporting, 12 unit tests passing, integration with SourceLoader for Arazzo workflows
 •	[E4] Implement cross-spec dependency graph: build dependency graph of all specs and workflows. [phase5-multi-spec]
 	→ Acceptance: Graph showing which specs reference which, visualization via dot/mermaid output
 •	[E4] Detect circular dependencies: identify circular $ref chains across specs. [phase5-multi-spec]
