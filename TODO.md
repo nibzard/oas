@@ -1513,8 +1513,9 @@ Validate cross-spec references and detect version compatibility issues.
 	→ Completed: 2026-01-07 - Cross-spec circular dependency detection using dependency graph DFS traversal, detailed cycle path reporting, component type detection (RefType enum), pattern-based refactoring suggestions (extract shared components, inline, use schema composition), CLI output with actionable recommendations, 5 unit tests passing
 •	[E4] Implement multi-spec Torture Suite runner: validate all specs in dependency order. [phase5-multi-spec]
 	→ Acceptance: CLI command oas-verify suite-multi --main spec.yaml --include-deps, runs suite on all specs
-•	[E3] Add cross-spec validation rules to Torture Suite (OAS31.MULTISPEC.*). [phase5-rules]
+•	✓ [E3] Add cross-spec validation rules to Torture Suite (OAS31.MULTISPEC.*). [phase5-rules]
 	→ Acceptance: New rules: VERSION_MISMATCH, CIRCULAR_DEPENDENCY, MISSING_DEPENDENCY, INCOMPATIBLE_VERSION
+	→ Completed: 2026-01-07 - OAS31.MULTISPEC.* rules: VERSION_MISMATCH, CIRCULAR_DEPENDENCY, MISSING_DEPENDENCY, INCOMPATIBLE_VERSION with test cases, CLI integration via --multi-spec flag
 
 ---
 
