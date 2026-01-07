@@ -1,6 +1,7 @@
 //! $ref resolution module - JSON Pointer fragment resolution
 
 pub mod cross_spec;
+pub mod dependency_graph;
 
 use serde_json::Value;
 use thiserror::Error;

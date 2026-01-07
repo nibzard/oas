@@ -269,6 +269,23 @@ enum Commands {
         #[arg(short, long, default_value = "text")]
         format: String,
     },
+    /// Generate cross-specification dependency graph
+    Deps {
+        /// Paths to OpenAPI/Arazzo documents
+        paths: Vec<String>,
+        /// Output format (text, dot, mermaid)
+        #[arg(short, long, default_value = "text")]
+        format: String,
+        /// Include Arazzo workflow documents
+        #[arg(long)]
+        include_workflows: bool,
+        /// Output path for graph (default: stdout)
+        #[arg(long)]
+        output: Option<String>,
+        /// Detect and report circular dependencies
+        #[arg(long)]
+        check_cycles: bool,
+    },
 }
 
 /// Suite JSON output format (matches harness ValidationResult)
@@ -2330,6 +2347,116 @@ exit 0
                     }
                     println!();
                 }
+            }
+        }
+        Commands::Deps { paths, format, include_workflows: _, output, check_cycles } => {
+            use oas_verify::ref_resolve::dependency_graph::{DependencyGraph, extract_dependencies};
+
+            if paths.is_empty() {
+                eprintln!("Error: At least one document path is required");
+                eprintln!("Usage: oas-verify deps <path1> [<path2> ...]");
+                std::process::exit(1);
+            }
+
+            let mut graph = DependencyGraph::new();
+
+            // Load all documents and extract dependencies
+            for path in &paths {
+                let path_obj = Path::new(path);
+                let doc_url = path.to_string();
+
+                // Load the document
+                let doc = match load_file(path_obj) {
+                    Ok(d) => d,
+                    Err(e) => {
+                        eprintln!("Error loading '{}': {}", path, e);
+                        std::process::exit(2);
+                    }
+                };
+
+                // Extract dependencies from this document
+                if let Err(e) = extract_dependencies(&doc_url, &doc, &mut graph) {
+                    eprintln!("Error extracting dependencies from '{}': {}", path, e);
+                    std::process::exit(2);
+                }
+            }
+
+            // Check for cycles if requested
+            if check_cycles {
+                let cycles = graph.detect_cycles();
+                if !cycles.is_empty() {
+                    eprintln!("Warning: {} circular dependencies detected:", cycles.len());
+                    for (i, cycle) in cycles.iter().enumerate() {
+                        eprintln!("  Cycle {}: {} -> {}", i + 1,
+                            cycle.iter()
+                                .map(|n| n.url())
+                                .collect::<Vec<_>>()
+                                .join(" -> "),
+                            cycle.first().unwrap().url()
+                        );
+                    }
+                }
+            }
+
+            // Generate output
+            let output_content = match format.as_str() {
+                "dot" => graph.to_dot(),
+                "mermaid" => graph.to_mermaid(),
+                "text" => {
+                    // Text format: show stats and edge list
+                    let mut result = String::new();
+                    let stats = graph.stats();
+
+                    result.push_str("Dependency Graph Statistics\n");
+                    result.push_str("===========================\n");
+                    result.push_str(&format!("Total nodes: {}\n", stats.total_nodes));
+                    result.push_str(&format!("OpenAPI specs: {}\n", stats.openapi_specs));
+                    result.push_str(&format!("Arazzo workflows: {}\n", stats.arazzo_workflows));
+                    result.push_str(&format!("Total edges: {}\n", stats.total_edges));
+                    if stats.has_cycles {
+                        result.push_str(&format!("Cycles detected: {}\n", stats.cycles));
+                    }
+                    result.push_str("\n");
+
+                    // Show dependencies grouped by source
+                    result.push_str("Dependencies:\n");
+                    for node in graph.nodes() {
+                        let deps = graph.dependencies(node);
+                        if !deps.is_empty() {
+                            result.push_str(&format!("  {} ->\n", node.url()));
+                            for dep in deps {
+                                result.push_str(&format!("    - {}\n", dep.url()));
+                            }
+                        }
+                    }
+
+                    // Show topological order if no cycles
+                    if !stats.has_cycles {
+                        if let Ok(order) = graph.topological_sort() {
+                            result.push_str("\nTopological order:\n");
+                            for (i, node) in order.iter().enumerate() {
+                                result.push_str(&format!("  {}. {}\n", i + 1, node.url()));
+                            }
+                        }
+                    }
+
+                    result
+                }
+                _ => {
+                    eprintln!("Error: Invalid format '{}'. Supported formats: text, dot, mermaid", format);
+                    std::process::exit(1);
+                }
+            };
+
+            // Write output
+            if let Some(output_path) = output {
+                if let Err(e) = std::fs::write(&output_path, output_content) {
+                    eprintln!("Error writing to '{}': {}", output_path, e);
+                    std::process::exit(2);
+                }
+                eprintln!("Dependency graph written to: {}", output_path);
+            } else {
+                println!("{}", output_content);
             }
         }
     }
