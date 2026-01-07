@@ -11,9 +11,11 @@ mod expression;
 mod normalized;
 mod parser;
 mod source_loader;
+mod step_validator;
 
 pub use types::*;
 pub use expression::*;
 pub use normalized::*;
 pub use parser::*;
 pub use source_loader::*;
+pub use step_validator::*;
