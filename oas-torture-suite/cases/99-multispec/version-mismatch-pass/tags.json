@@ -1,0 +1,7 @@
+{
+  "category": "multispec",
+  "rules": [
+    "OAS31.MULTISPEC.VERSION_MISMATCH"
+  ],
+  "tags": ["multispec", "version", "positive", "remote-ref"]
+}

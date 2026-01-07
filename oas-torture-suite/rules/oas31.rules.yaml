@@ -3,7 +3,7 @@
 # See RULE_ID_FORMAT.md for specification
 
 version: "3.1"
-last_updated: 2026-01-06"
+last_updated: 2026-01-07
 
 rules:
   # Structure rules
@@ -501,6 +501,43 @@ rules:
     level: MAY
     spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#response-object"
     description: Runtime: Detect response status codes not defined in operation responses (proxy traffic analysis)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  # Multi-spec validation rules
+  - id: OAS31.MULTISPEC.VERSION_MISMATCH
+    oas_version: "3.1"
+    level: SHOULD
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#openapi-object"
+    description: Multi-spec: OpenAPI version mismatch between main spec and referenced remote specs
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.MULTISPEC.CIRCULAR_DEPENDENCY
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#reference-object"
+    description: Multi-spec: Circular reference detected across multiple specs (e.g., spec A references spec B, which references spec A)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.MULTISPEC.MISSING_DEPENDENCY
+    oas_version: "3.1"
+    level: MUST
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#reference-object"
+    description: Multi-spec: Remote $ref target not found in dependency registry (spec not loaded or missing)
+    status: active
+    tests_pass: 0
+    tests_fail: 0
+
+  - id: OAS31.MULTISPEC.INCOMPATIBLE_VERSION
+    oas_version: "3.1"
+    level: SHOULD
+    spec_ref: "https://spec.openapis.org/oas/v3.1.0.html#openapi-object"
+    description: Multi-spec: Referenced spec version is incompatible with main spec version (e.g., mixing OAS 3.0 and 3.1 schemas)
     status: active
     tests_pass: 0
     tests_fail: 0

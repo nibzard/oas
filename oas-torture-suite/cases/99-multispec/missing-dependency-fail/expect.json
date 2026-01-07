@@ -1,0 +1,11 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.MULTISPEC.MISSING_DEPENDENCY",
+      "severity": "ERROR",
+      "message": "Remote $ref target not found in dependency registry: https://example.com/missing-spec.yaml",
+      "suggestion": "Ensure the remote spec is loaded or check the URL for typos"
+    }
+  ]
+}

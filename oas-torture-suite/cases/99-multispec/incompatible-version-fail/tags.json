@@ -1,0 +1,7 @@
+{
+  "category": "multispec",
+  "rules": [
+    "OAS31.MULTISPEC.INCOMPATIBLE_VERSION"
+  ],
+  "tags": ["multispec", "incompatible", "negative", "remote-ref"]
+}

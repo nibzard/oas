@@ -1,0 +1,11 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.MULTISPEC.CIRCULAR_DEPENDENCY",
+      "severity": "ERROR",
+      "message": "Circular dependency detected across specs: spec-a.yaml → spec-b.yaml → spec-a.yaml",
+      "suggestion": "Extract shared components to a common spec or inline the reference"
+    }
+  ]
+}

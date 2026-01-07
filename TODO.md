@@ -1,3 +1,14 @@
+**COMPLETED 2026-01-07: Task 16C.4 - Multi-spec suite runner**
+- Created MultiSpecSuiteRunner for validating main spec and all dependencies
+- CLI command: oas-verify suite-multi --main spec.yaml --suite-path <suite-path> --include-deps
+- Validates all specs in topological order using DependencyGraph from task 16C.2
+- Aggregates results across all specs (pass/fail/skipped counts)
+- Gracefully handles missing/invalid dependency specs with warnings
+- Error handling for circular dependencies with helpful error messages
+- 8 comprehensive unit tests covering multi-spec scenarios
+- All 586 tests passing
+- Commit: 460d82f
+
 **COMPLETED 2026-01-07: Task 16C.3 - Circular dependency detection**
 - Enhanced DependencyGraph with circular dependency detection using DFS traversal
 - Added RefType enum to detect component types (schema, parameter, response, etc.)

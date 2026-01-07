@@ -1,0 +1,10 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.MULTISPEC.VERSION_MISMATCH",
+      "severity": "WARNING",
+      "message": "OpenAPI version mismatch between main spec (3.1.0) and remote spec (3.0.0)"
+    }
+  ]
+}

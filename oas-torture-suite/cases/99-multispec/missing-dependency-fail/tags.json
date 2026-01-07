@@ -1,0 +1,7 @@
+{
+  "category": "multispec",
+  "rules": [
+    "OAS31.MULTISPEC.MISSING_DEPENDENCY"
+  ],
+  "tags": ["multispec", "missing", "negative", "remote-ref"]
+}

@@ -1,0 +1,11 @@
+{
+  "outcome": "FAIL",
+  "errors": [
+    {
+      "rule_id": "OAS31.MULTISPEC.INCOMPATIBLE_VERSION",
+      "severity": "WARNING",
+      "message": "Incompatible spec version detected: remote spec uses OAS 3.0.0 which uses #/definitions instead of #/components/schemas for schema references",
+      "suggestion": "Upgrade remote spec to OAS 3.1 or use a compatibility layer"
+    }
+  ]
+}
