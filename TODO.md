@@ -1535,8 +1535,9 @@ Validate cross-spec references and detect version compatibility issues.
 •	✓ [E4] Detect circular dependencies: identify circular $ref chains across specs. [phase5-multi-spec]
 	→ Acceptance: Reports circular reference paths (e.g., spec A → spec B → spec A), suggests refactoring
 	→ Completed: 2026-01-07 - Cross-spec circular dependency detection using dependency graph DFS traversal, detailed cycle path reporting, component type detection (RefType enum), pattern-based refactoring suggestions (extract shared components, inline, use schema composition), CLI output with actionable recommendations, 5 unit tests passing
-•	[E4] Implement multi-spec Torture Suite runner: validate all specs in dependency order. [phase5-multi-spec]
+•	✓ [E4] Implement multi-spec Torture Suite runner: validate all specs in dependency order. [phase5-multi-spec]
 	→ Acceptance: CLI command oas-verify suite-multi --main spec.yaml --include-deps, runs suite on all specs
+	→ Completed: 2026-01-07 - CLI command suite-multi with --main, --suite-path, --include-deps flags, dependency graph extraction, cycle detection, topological sort validation order, per-spec validation via oas-verify verify, aggregated JSON output (MultiSpecSuiteResult), continue-on-error support
 •	✓ [E3] Add cross-spec validation rules to Torture Suite (OAS31.MULTISPEC.*). [phase5-rules]
 	→ Acceptance: New rules: VERSION_MISMATCH, CIRCULAR_DEPENDENCY, MISSING_DEPENDENCY, INCOMPATIBLE_VERSION
 	→ Completed: 2026-01-07 - OAS31.MULTISPEC.* rules: VERSION_MISMATCH, CIRCULAR_DEPENDENCY, MISSING_DEPENDENCY, INCOMPATIBLE_VERSION with test cases, CLI integration via --multi-spec flag
@@ -1584,7 +1585,7 @@ Documentation, examples, and v0.5 release.
 
 •	[E1] Write PHASE5.md documentation: Arazzo concepts, multi-spec validation, workflow testing. [phase5-docs]
 	→ Acceptance: Comprehensive guide covering Arazzo spec, workflow authoring, multi-spec setup, mock servers
-•	[E2] Create example workflows: real-world API sequences (auth, CRUD, pagination, webhooks). [phase5-examples]
+•	[✓ E2] Create example workflows: real-world API sequences (auth, CRUD, pagination, webhooks). [phase5-examples]
 	→ Acceptance: examples/workflows/ directory with documented Arazzo workflows for common patterns
 •	[E6] Write "Multi-Spec Validation Guide" with best practices, dependency management. [phase5-docs]
 	→ Acceptance: Guide covering spec organization, dependency graphs, version compatibility, circular ref avoidance
