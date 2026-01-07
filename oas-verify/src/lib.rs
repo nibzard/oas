@@ -55,6 +55,7 @@ pub use arazzo::{
     NormalizationError, DependencyError,
     load_arazzo_file, parse_arazzo_yaml, parse_arazzo_json, summarize_arazzo,
     ArazzoParseError, ArazzoParseResult, ArazzoSummary, WorkflowSummary, StepSummary,
+    WorkflowExecutor, SourceLoader, SourceLoaderConfig, HttpClientConfig, ExecutionContext, ExecutionResult, StepResult, ExecutionError,
 };
 
 /// oas-verify version

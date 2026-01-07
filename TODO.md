@@ -1,3 +1,21 @@
+**COMPLETED 2026-01-07: Task 16F.4 - Add Arazzo rules to Torture Suite catalog**
+- Added 26 OAS31.WORKFLOW.* rules to oas-torture-suite/rules/oas31.rules.yaml
+- Structure rules: MISSING_ARAZZO_VERSION, INVALID_VERSION, MISSING_INFO_TITLE, MISSING_INFO_VERSION, MISSING_SOURCE_DESCRIPTIONS, MISSING_WORKFLOWS, MISSING_WORKFLOW_ID, MISSING_STEPS, DUPLICATE_STEP_ID, EMPTY_STEP_ID
+- Dependency rules: DEPENDENCY.CYCLE, DEPENDENCY.INVALID_WORKFLOW_REF, DEPENDENCY.INVALID_STEP_REF
+- Parameter rules: PARAMETER.UNMAPPED_REQUIRED, PARAMETER.EXTRA_PARAMETER, PARAMETER.MISSING_REQUIRED_VALUE, PARAMETER.INVALID_LOCATION, PARAMETER.WORKFLOW_PARAM_NOT_FOUND
+- Operation rules: OPERATION.SOURCE_NOT_FOUND, OPERATION.OPERATION_ID_NOT_FOUND, OPERATION.OPERATION_PATH_NOT_FOUND, OPERATION.INVALID_OPERATION_PATH, OPERATION.WORKFLOW_ID_NOT_FOUND
+- Auth rules: AUTH.SECURITY_SCHEME_NOT_FOUND, AUTH.MISSING_AUTH_PARAMETER, AUTH.INVALID_OAUTH_SCOPE, AUTH.EMPTY_CREDENTIAL_VALUE, AUTH.SECURITY_REQUIREMENT_MISMATCH
+- Commit: 2d2e06b
+
+**COMPLETED 2026-01-07: Task 16D.2 - Mock server generator**
+- Implemented oas-verify/src/mock/ HTTP server using hyper/tokio
+- CLI command: oas-verify mock with flags (--spec, --port, --host, --strategy, --cors)
+- Three response strategies: example-first, schema-only, example-only
+- Path template matching for parameters like /pets/{id}
+- CORS support
+- Tested with petstore.yaml spec
+- Commit: [TBD]
+
 **COMPLETED 2026-01-07: Task 16D.1 - Mock server architecture design**
 - Created docs/ADR-003-mock-server-architecture.md
 - Documented mock server architecture with hyper/tokio HTTP server
@@ -1551,8 +1569,9 @@ Generate mock servers from specs and test workflow execution.
 •	✓ [E4] Design mock server architecture: generate OpenAPI mocks, capture traffic, support Arazzo workflows. [phase5-mock-design]
 	→ Acceptance: ADR documenting mock server design, state management, workflow replay
 	→ Completed: 2026-01-07 - docs/ADR-003-mock-server-architecture.md with hyper/tokio HTTP server architecture, StateMachine for CRUD workflows, workflow executor with expression resolution and control flow, traffic capture and validation, regression testing with baseline management, complete Rust struct definitions, CLI interface design (mock, exec-workflow, regression commands), OSS vs. Enterprise feature boundaries
-•	[E4] Implement mock server generator: create HTTP mocks from OpenAPI specs. [phase5-mock-core]
+•	✓ [E4] Implement mock server generator: create HTTP mocks from OpenAPI specs. [phase5-mock-core]
 	→ Acceptance: CLI command oas-verify mock --spec openapi.yaml --port 8080, serves mock endpoints with example data
+	→ Completed: 2026-01-07 - oas-verify/src/mock/ with HTTP server using hyper/tokio, CLI command oas-verify mock with flags (--spec, --port, --host, --strategy, --cors), three response strategies (example-first, schema-only, example-only), path template matching for parameters like /pets/{id}, CORS support, tested with petstore.yaml
 •	[E5] Implement Arazzo workflow executor: execute workflows against mock servers. [phase5-workflow-exec]
 	→ Acceptance: CLI command oas-verify exec-workflow workflow.yaml, runs workflow, reports failures
 •	[E5] Add traffic capture and validation: capture workflow execution traffic, validate against specs. [phase5-workflow-exec]
@@ -1589,7 +1608,7 @@ Documentation, examples, and v0.5 release.
 	→ Acceptance: examples/workflows/ directory with documented Arazzo workflows for common patterns
 •	[E6] Write "Multi-Spec Validation Guide" with best practices, dependency management. [phase5-docs]
 	→ Acceptance: Guide covering spec organization, dependency graphs, version compatibility, circular ref avoidance
-•	[E1] Add Arazzo rules to Torture Suite catalog (OAS31.WORKFLOW.*). [phase5-rules]
+•	[✓ E1] Add Arazzo rules to Torture Suite catalog (OAS31.WORKFLOW.*). [phase5-rules]
 	→ Acceptance: Rules for workflow structure, step dependencies, parameter mapping, auth flow correctness
 •	[E6] Create oas-verify v0.5 release: Arazzo support, multi-spec validation, workflow testing. [phase5-release]
 	→ Acceptance: Git tag v0.5.0, release notes, CHANGELOG.md, binary builds, documentation updates

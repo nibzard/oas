@@ -271,6 +271,30 @@ enum Commands {
         #[arg(short, long, default_value = "text")]
         format: String,
     },
+    /// Execute an Arazzo workflow
+    ExecWorkflow {
+        /// Path to Arazzo workflow file (YAML or JSON)
+        #[arg(short, long)]
+        workflow: String,
+        /// Workflow ID to execute
+        #[arg(long)]
+        workflow_id: Option<String>,
+        /// Input parameters as JSON string
+        #[arg(long)]
+        inputs: Option<String>,
+        /// Base URL for HTTP requests
+        #[arg(long)]
+        base_url: Option<String>,
+        /// Maximum retry attempts for failed steps
+        #[arg(long, default_value = "3")]
+        max_retries: u32,
+        /// Request timeout in milliseconds
+        #[arg(long, default_value = "30000")]
+        timeout: u64,
+        /// Output format (text or json)
+        #[arg(short, long, default_value = "text")]
+        format: String,
+    },
     /// Generate cross-specification dependency graph
     Deps {
         /// Paths to OpenAPI/Arazzo documents
@@ -2434,6 +2458,114 @@ exit 0
                         }
                     }
                     println!();
+                }
+            }
+        }
+        Commands::ExecWorkflow { workflow, workflow_id, inputs, base_url, max_retries, timeout, format } => {
+            use oas_verify::arazzo::{load_arazzo_file, WorkflowExecutor, SourceLoader, HttpClientConfig, ExecutionResult};
+            use std::collections::HashMap;
+
+            let path = Path::new(&workflow);
+
+            // Load and parse the Arazzo file
+            let arazzo_desc = match load_arazzo_file(path) {
+                Ok(desc) => desc,
+                Err(e) => {
+                    eprintln!("Error loading Arazzo file: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Parse input parameters
+            let mut input_params: HashMap<String, serde_json::Value> = HashMap::new();
+            if let Some(inputs_str) = inputs {
+                match serde_json::from_str::<HashMap<String, serde_json::Value>>(&inputs_str) {
+                    Ok(params) => input_params = params,
+                    Err(e) => {
+                        eprintln!("Error parsing inputs JSON: {}", e);
+                        std::process::exit(2);
+                    }
+                }
+            }
+
+            // Determine which workflow to execute
+            let target_workflow_id = workflow_id.unwrap_or_else(|| {
+                if arazzo_desc.workflows.len() == 1 {
+                    arazzo_desc.workflows[0].workflow_id.clone()
+                } else {
+                    eprintln!("Error: Arazzo file contains multiple workflows. Please specify --workflow-id");
+                    std::process::exit(2);
+                }
+            });
+
+            // Create source loader
+            use oas_verify::arazzo::SourceLoaderConfig;
+            let loader_config = SourceLoaderConfig::default();
+            let source_loader = SourceLoader::new(loader_config);
+
+            // Create executor with configuration
+            let mut executor = WorkflowExecutor::new(arazzo_desc.clone(), source_loader);
+            if let Some(base) = base_url {
+                let mut config = HttpClientConfig::default();
+                config.base_url = Some(base);
+                config.timeout_ms = timeout;
+                executor = executor.with_http_config(config);
+            }
+            executor = executor.with_max_retries(max_retries);
+
+            // Execute the workflow
+            let result: Result<ExecutionResult, _> = executor.execute_workflow(&target_workflow_id, input_params);
+
+            match result {
+                Ok(exec_result) => {
+                    if format == "json" {
+                        match serde_json::to_string_pretty(&exec_result) {
+                            Ok(json) => println!("{}", json),
+                            Err(e) => {
+                                eprintln!("Error serializing output: {}", e);
+                                std::process::exit(2);
+                            }
+                        }
+                    } else {
+                        // Text format
+                        if exec_result.success {
+                            println!("✓ Workflow executed successfully\n");
+                            println!("Workflow: {}", target_workflow_id);
+                            println!("Steps completed: {}", exec_result.step_results.len());
+
+                            if !exec_result.outputs.is_empty() {
+                                println!("\nOutputs:");
+                                for (name, value) in &exec_result.outputs {
+                                    println!("  {}: {}", name, value);
+                                }
+                            }
+
+                            println!("\nStep Results:");
+                            for step in &exec_result.step_results {
+                                let status = if step.success { "✓" } else { "✗" };
+                                println!("  {} {} - {}", status, step.step_id,
+                                    step.status_code.map_or("N/A".to_string(), |c| c.to_string()));
+                                if !step.outputs.is_empty() {
+                                    for (name, value) in &step.outputs {
+                                        println!("      {}: {}", name, value);
+                                    }
+                                }
+                                if let Some(ref error) = step.error {
+                                    println!("      Error: {}", error);
+                                }
+                            }
+                        } else {
+                            eprintln!("✗ Workflow execution failed");
+                            if let Some(ref error) = exec_result.error {
+                                eprintln!("Error: {}", error);
+                            }
+                            std::process::exit(1);
+                        }
+                    }
+                }
+                Err(e) => {
+                    eprintln!("Error executing workflow: {}", e);
+                    std::process::exit(2);
                 }
             }
         }
