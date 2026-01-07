@@ -18,6 +18,7 @@ pub mod sbom;
 pub mod audit;
 pub mod rbac;
 pub mod proxy;
+pub mod mock;
 pub mod arazzo;
 
 /// Re-exports of common types
@@ -43,6 +44,7 @@ pub use policy::opa::{
     EnvironmentInfo, UserInfo, DiffInfo,
 };
 pub use rbac::{RbacEngine, Role, Permission, RoleConfig, UserEntry, RbacError};
+pub use mock::{MockServer, MockServerConfig, ResponseStrategy, MockError};
 pub use arazzo::{
     ArazzoDescription, Info, SourceDescription, Workflow, Step,
     OperationTarget, Parameter, ParameterLocation, RequestBody, Replacement,

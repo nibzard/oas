@@ -13,6 +13,7 @@ use oas_verify::{
     audit::{AuditWriter, AuditEvent, SpecInfo, ValidationInfo, PolicyInfo, FingerprintInfo, AuditQuery, OutputFormat, format_result, default_audit_log_path},
     rbac::{RbacEngine, Role, Permission},
     proxy::{ProxyConfig, ProxyServer, ProxyFileConfig, ViolationsReporter},
+    mock::{MockServer, MockServerConfig, ResponseStrategy},
     ref_resolve::dependency_graph::{DependencyGraph, GraphNode, extract_dependencies},
 };
 use serde::{Deserialize, Serialize};
@@ -307,6 +308,24 @@ enum Commands {
         /// Continue on validation failures
         #[arg(long)]
         continue_on_error: bool,
+    },
+    /// Start mock HTTP server from OpenAPI spec
+    Mock {
+        /// Path to OpenAPI specification
+        #[arg(long)]
+        spec: String,
+        /// Port to listen on (default: 8080)
+        #[arg(long, default_value = "8080")]
+        port: u16,
+        /// Host to bind to (default: 127.0.0.1)
+        #[arg(long, default_value = "127.0.0.1")]
+        host: String,
+        /// Response generation strategy (example-first, schema-only, example-only)
+        #[arg(long, default_value = "example-first")]
+        strategy: String,
+        /// Enable CORS headers
+        #[arg(long)]
+        cors: bool,
     },
 }
 
@@ -2836,6 +2855,57 @@ exit 0
             // Exit with error code if any specs failed
             if failed_specs > 0 && !continue_on_error {
                 std::process::exit(1);
+            }
+        }
+        Commands::Mock { spec, port, host, strategy, cors } => {
+            let spec_path = Path::new(&spec);
+
+            if !spec_path.exists() {
+                eprintln!("Error: Spec file not found: {}", spec);
+                std::process::exit(2);
+            }
+
+            // Load the OpenAPI spec
+            let spec_value = match load_file(spec_path) {
+                Ok(v) => v,
+                Err(e) => {
+                    eprintln!("Error loading spec: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Parse response strategy
+            let response_strategy = match strategy.parse::<ResponseStrategy>() {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("Error: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Build mock server configuration
+            let config = MockServerConfig::new(spec)
+                .with_host(host)
+                .with_port(port)
+                .with_strategy(response_strategy)
+                .with_cors(cors);
+
+            // Create and start the mock server
+            let server = match MockServer::new(spec_value, config) {
+                Ok(s) => s,
+                Err(e) => {
+                    eprintln!("Error creating mock server: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Run the server (this will block until interrupted)
+            if let Err(e) = tokio::runtime::Runtime::new()
+                .expect("Failed to create runtime")
+                .block_on(server.run())
+            {
+                eprintln!("Server error: {}", e);
+                std::process::exit(2);
             }
         }
     }
