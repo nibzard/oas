@@ -1,3 +1,16 @@
+**COMPLETED 2026-01-07: Task 16C.3 - Circular dependency detection**
+- Enhanced DependencyGraph with circular dependency detection using DFS traversal
+- Added RefType enum to detect component types (schema, parameter, response, etc.)
+- Implemented CycleAnalysis struct for detailed cycle path reporting
+- Added RefactoringSuggestion struct with pattern-based recommendations:
+  - Extract shared components to common spec
+  - Inline components instead of referencing
+  - Use schema composition (allOf/anyOf/oneOf)
+- Updated CLI 'oas-verify deps' to display cycle analysis with actionable suggestions
+- 5 comprehensive unit tests for refactoring suggestion generation
+- All 578 tests passing
+- Commit: d672d7b
+
 **COMPLETED 2026-01-07: Task 16C.2 - Cross-spec dependency graph**
 - Created DependencyGraph struct (src/ref_resolve/dependency_graph.rs)
 - Implemented graph construction from SourceLoader document registry
@@ -1484,8 +1497,9 @@ Validate cross-spec references and detect version compatibility issues.
 •	✓ [E4] Implement cross-spec dependency graph: build dependency graph of all specs and workflows. [phase5-multi-spec]
 	→ Acceptance: Graph showing which specs reference which, visualization via dot/mermaid output
 	→ Completed: 2026-01-07 - Dependency graph construction from SourceLoader registry, tracks dependencies between specs and workflows, visualization via dot/mermaid/text formats, CLI command oas-verify deps, orphan detection, 13 unit tests passing
-•	[E4] Detect circular dependencies: identify circular $ref chains across specs. [phase5-multi-spec]
+•	✓ [E4] Detect circular dependencies: identify circular $ref chains across specs. [phase5-multi-spec]
 	→ Acceptance: Reports circular reference paths (e.g., spec A → spec B → spec A), suggests refactoring
+	→ Completed: 2026-01-07 - Cross-spec circular dependency detection using dependency graph DFS traversal, detailed cycle path reporting, component type detection (RefType enum), pattern-based refactoring suggestions (extract shared components, inline, use schema composition), CLI output with actionable recommendations, 5 unit tests passing
 •	[E4] Implement multi-spec Torture Suite runner: validate all specs in dependency order. [phase5-multi-spec]
 	→ Acceptance: CLI command oas-verify suite-multi --main spec.yaml --include-deps, runs suite on all specs
 •	[E3] Add cross-spec validation rules to Torture Suite (OAS31.MULTISPEC.*). [phase5-rules]
