@@ -2383,18 +2383,48 @@ exit 0
 
             // Check for cycles if requested
             if check_cycles {
-                let cycles = graph.detect_cycles();
-                if !cycles.is_empty() {
-                    eprintln!("Warning: {} circular dependencies detected:", cycles.len());
-                    for (i, cycle) in cycles.iter().enumerate() {
-                        eprintln!("  Cycle {}: {} -> {}", i + 1,
-                            cycle.iter()
-                                .map(|n| n.url())
-                                .collect::<Vec<_>>()
-                                .join(" -> "),
-                            cycle.first().unwrap().url()
-                        );
+                let analyses = graph.analyze_cycles_with_suggestions();
+                if !analyses.is_empty() {
+                    eprintln!("\n⚠️  Circular dependencies detected: {}", analyses.len());
+                    for (i, analysis) in analyses.iter().enumerate() {
+                        eprintln!("\n┌─ Cycle {}", i + 1);
+                        eprintln!("│");
+                        eprintln!("│ Path: {}", analysis.cycle.iter()
+                            .map(|n| n.label())
+                            .collect::<Vec<_>>()
+                            .join(" → "));
+                        eprintln!("│");
+
+                        // Show edges with ref types
+                        for (j, edge) in analysis.edges.iter().enumerate() {
+                            eprintln!("│   {}. {} --[{}]--> {}",
+                                j + 1,
+                                edge.from.label(),
+                                edge.ref_type.as_str(),
+                                edge.to.label()
+                            );
+                            if !edge.location.is_empty() {
+                                eprintln!("│      @ {}", edge.location);
+                            }
+                        }
+                        eprintln!("│");
+
+                        // Show refactoring suggestions
+                        eprintln!("│ 💡 Refactoring suggestions:");
+                        for (j, suggestion) in analysis.suggestions.iter().enumerate() {
+                            eprintln!("│");
+                            eprintln!("│   {}. {}", j + 1, suggestion.title);
+                            eprintln!("│      {}", suggestion.description);
+                            if !suggestion.example.is_empty() {
+                                eprintln!("│");
+                                for line in suggestion.example.lines() {
+                                    eprintln!("│      {}", line);
+                                }
+                            }
+                        }
+                        eprintln!("└─────────────────────────────────────────────────");
                     }
+                    eprintln!();
                 }
             }
 

@@ -53,12 +53,89 @@ pub struct GraphEdge {
     pub ref_value: String,
     /// JSON Pointer location within the source document
     pub location: String,
+    /// Type of reference (schema, parameter, response, etc.)
+    pub ref_type: RefType,
+}
+
+/// The type of component being referenced
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RefType {
+    /// Schema component
+    Schema,
+    /// Parameter component
+    Parameter,
+    /// Response component
+    Response,
+    /// Example component
+    Example,
+    /// Request body
+    RequestBody,
+    /// Header component
+    Header,
+    /// Security scheme
+    SecurityScheme,
+    /// Link component
+    Link,
+    /// Callback component
+    Callback,
+    /// Path item reference
+    PathItem,
+    /// Unknown or other reference type
+    Unknown(String),
+}
+
+impl RefType {
+    /// Extract the reference type from a $ref value
+    pub fn from_ref(ref_value: &str) -> Self {
+        let lower = ref_value.to_lowercase();
+        if lower.contains("/schemas/") || lower.contains("#/components/schemas/") {
+            RefType::Schema
+        } else if lower.contains("/parameters/") || lower.contains("#/components/parameters/") {
+            RefType::Parameter
+        } else if lower.contains("/responses/") || lower.contains("#/components/responses/") {
+            RefType::Response
+        } else if lower.contains("/examples/") || lower.contains("#/components/examples/") {
+            RefType::Example
+        } else if lower.contains("/requestbodies/") || lower.contains("#/components/requestbodies/") {
+            RefType::RequestBody
+        } else if lower.contains("/headers/") || lower.contains("#/components/headers/") {
+            RefType::Header
+        } else if lower.contains("/securityschemes/") || lower.contains("#/components/securityschemes/") {
+            RefType::SecurityScheme
+        } else if lower.contains("/links/") || lower.contains("#/components/links/") {
+            RefType::Link
+        } else if lower.contains("/callbacks/") || lower.contains("#/components/callbacks/") {
+            RefType::Callback
+        } else if lower.contains("/paths/") {
+            RefType::PathItem
+        } else {
+            RefType::Unknown(ref_value.to_string())
+        }
+    }
+
+    /// Get the component type name as a string
+    pub fn as_str(&self) -> &str {
+        match self {
+            RefType::Schema => "schema",
+            RefType::Parameter => "parameter",
+            RefType::Response => "response",
+            RefType::Example => "example",
+            RefType::RequestBody => "request body",
+            RefType::Header => "header",
+            RefType::SecurityScheme => "security scheme",
+            RefType::Link => "link",
+            RefType::Callback => "callback",
+            RefType::PathItem => "path item",
+            RefType::Unknown(_) => "unknown",
+        }
+    }
 }
 
 impl GraphEdge {
     /// Create a new graph edge
     pub fn new(from: GraphNode, to: GraphNode, ref_value: String, location: String) -> Self {
-        Self { from, to, ref_value, location }
+        let ref_type = RefType::from_ref(&ref_value);
+        Self { from, to, ref_value, location, ref_type }
     }
 }
 
@@ -324,6 +401,44 @@ impl DependencyGraph {
             has_cycles: !cycles.is_empty(),
         }
     }
+
+    /// Analyze cycles and provide refactoring suggestions
+    pub fn analyze_cycles_with_suggestions(&self) -> Vec<CycleAnalysis> {
+        let cycles = self.detect_cycles();
+        cycles.into_iter().map(|cycle| {
+            // Find the edges that form this cycle
+            let cycle_edges: Vec<&GraphEdge> = cycle.windows(2)
+                .map(|pair| {
+                    self.edges.iter()
+                        .find(|e| &e.from == &pair[0] && &e.to == &pair[1])
+                        .unwrap_or_else(|| {
+                            // Fallback: find any edge from the first node
+                            self.edges.iter()
+                                .find(|e| &e.from == &pair[0])
+                                .expect("Edge should exist for cycle")
+                        })
+                })
+                .collect();
+
+            // Add the edge that closes the cycle
+            let closing_edge = self.edges.iter()
+                .find(|e| &e.from == cycle.last().unwrap() && &e.to == cycle.first().unwrap());
+
+            let mut all_edges = cycle_edges;
+            if let Some(edge) = closing_edge {
+                all_edges.push(edge);
+            }
+
+            // Generate refactoring suggestions based on cycle patterns
+            let suggestions = generate_refactoring_suggestions(&cycle, &all_edges);
+
+            CycleAnalysis {
+                cycle: cycle.clone(),
+                edges: all_edges.into_iter().cloned().collect(),
+                suggestions,
+            }
+        }).collect()
+    }
 }
 
 impl Default for DependencyGraph {
@@ -347,6 +462,203 @@ pub struct GraphStats {
     pub cycles: usize,
     /// Whether the graph has any cycles
     pub has_cycles: bool,
+}
+
+/// Detailed analysis of a cycle with refactoring suggestions
+#[derive(Debug, Clone)]
+pub struct CycleAnalysis {
+    /// The cycle path (list of nodes)
+    pub cycle: Vec<GraphNode>,
+    /// Edges that form the cycle
+    pub edges: Vec<GraphEdge>,
+    /// Refactoring suggestions
+    pub suggestions: Vec<RefactoringSuggestion>,
+}
+
+/// A refactoring suggestion for breaking a cycle
+#[derive(Debug, Clone)]
+pub struct RefactoringSuggestion {
+    /// Type of refactoring
+    pub suggestion_type: RefactoringType,
+    /// Title of the suggestion
+    pub title: String,
+    /// Detailed description
+    pub description: String,
+    /// Which edge this suggestion applies to
+    pub edge_index: Option<usize>,
+    /// Example code/changes
+    pub example: String,
+}
+
+/// Type of refactoring suggestion
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RefactoringType {
+    /// Extract shared component to new spec
+    ExtractShared,
+    /// Inline the component instead of referencing
+    InlineComponent,
+    /// Use absolute reference path
+    UseAbsoluteRef,
+    /// Reverse the dependency direction
+    ReverseDependency,
+    /// Other generic suggestion
+    Other,
+}
+
+/// Generate refactoring suggestions based on cycle patterns
+fn generate_refactoring_suggestions(
+    cycle: &[GraphNode],
+    edges: &[&GraphEdge],
+) -> Vec<RefactoringSuggestion> {
+    let mut suggestions = Vec::new();
+
+    if cycle.len() == 2 {
+        // Two-node cycle (A <-> B)
+        let edge_a = edges.first();
+        let _edge_b = edges.get(1);
+
+        // Suggestion 1: Extract shared components
+        suggestions.push(RefactoringSuggestion {
+            suggestion_type: RefactoringType::ExtractShared,
+            title: "Extract shared components to common spec".to_string(),
+            description: format!(
+                "Create a new common specification file (e.g., 'common.yaml') \
+                and move shared components referenced by both {} and {} into it. \
+                This breaks the circular dependency by having both specs depend on \
+                the common spec instead of each other.",
+                cycle[0].label(),
+                cycle[1].label()
+            ),
+            edge_index: None,
+            example: format!(
+                "# common.yaml\n\
+                components:\n\
+                  schemas:\n\
+                    SharedComponent:\n\
+                      type: object\n\
+                      # ... shared definition\n\n\
+                # In both {} and {}:\n\
+                components:\n\
+                  schemas:\n\
+                    MyComponent:\n\
+                      $ref: 'common.yaml#/components/schemas/SharedComponent'",
+                cycle[0].label(),
+                cycle[1].label()
+            ),
+        });
+
+        // Suggestion 2: Inline one component
+        if let Some(edge) = edge_a {
+            suggestions.push(RefactoringSuggestion {
+                suggestion_type: RefactoringType::InlineComponent,
+                title: format!("Inline component in {}", edge.from.label()),
+                description: format!(
+                    "Instead of referencing the {} from {}, \
+                    inline the component definition directly. This removes \
+                    the dependency while keeping the same schema structure.",
+                    edge.to.label(),
+                    edge.from.label()
+                ),
+                edge_index: Some(0),
+                example: format!(
+                    "# Before in {}:\n\
+                    MyComponent:\n\
+                      $ref: '{}'\n\n\
+                    # After:\n\
+                    MyComponent:\n\
+                      type: object\n\
+                      # ... inline the full definition here",
+                    edge.from.label(),
+                    edge.ref_value
+                ),
+            });
+        }
+    } else {
+        // Multi-node cycle (A -> B -> C -> ... -> A)
+        suggestions.push(RefactoringSuggestion {
+            suggestion_type: RefactoringType::ExtractShared,
+            title: "Extract shared components to break circular chain".to_string(),
+            description: format!(
+                "The cycle involves {} specifications. Identify components \
+                that are referenced multiple times in the chain and extract them \
+                to a common specification. This will break the circular dependency.",
+                cycle.len()
+            ),
+            edge_index: None,
+            example: format!(
+                "# Identify the most commonly referenced component type\n\
+                # and move it to common.yaml\n\
+                # Then update all references to use: $ref: 'common.yaml#/components/...'\n\
+                \n\
+                # Cycle path:\n  {}\n\
+                # Review each edge and consider extraction",
+                cycle.iter()
+                    .map(|n| n.label())
+                    .collect::<Vec<_>>()
+                    .join(" → ")
+            ),
+        });
+    }
+
+    // Analyze edge types for specific suggestions
+    for (i, edge) in edges.iter().enumerate() {
+        match edge.ref_type {
+            RefType::Schema => {
+                suggestions.push(RefactoringSuggestion {
+                    suggestion_type: RefactoringType::UseAbsoluteRef,
+                    title: format!("Use schema composition instead of $ref"),
+                    description: format!(
+                        "The reference '{}' in {} uses schema references. \
+                        Consider using schema composition keywords (allOf, anyOf, oneOf) \
+                        to combine schemas without creating direct dependencies.",
+                        edge.ref_value,
+                        edge.from.label()
+                    ),
+                    edge_index: Some(i),
+                    example: "# Instead of:\n\
+                        MySchema:\n\
+                          $ref: 'other.yaml#/components/schemas/Other'\n\n\
+                        # Consider:\n\
+                        MySchema:\n\
+                          allOf:\n\
+                            - $ref: 'common.yaml#/components/schemas/Base'\n\
+                            - type: object\n\
+                              properties:\n\
+                                # ... additional properties".to_string(),
+                });
+            }
+            RefType::Parameter => {
+                suggestions.push(RefactoringSuggestion {
+                    suggestion_type: RefactoringType::InlineComponent,
+                    title: format!("Inline parameter definition"),
+                    description: format!(
+                        "Parameters are typically small and self-contained. \
+                        Consider inlining the parameter definition in {} instead of \
+                        referencing {}.",
+                        edge.from.label(),
+                        edge.to.label()
+                    ),
+                    edge_index: Some(i),
+                    example: "# Inline the parameter:\n\
+                        parameters:\n\
+                          - name: myParam\n\
+                            in: query\n\
+                            schema:\n\
+                              type: string".to_string(),
+                });
+            }
+            _ => {
+                // Generic suggestion for other ref types
+            }
+        }
+    }
+
+    // If we have too many suggestions, limit to the most relevant ones
+    if suggestions.len() > 5 {
+        suggestions.truncate(5);
+    }
+
+    suggestions
 }
 
 /// Extract dependency graph from a document
@@ -703,5 +1015,133 @@ mod tests {
         assert_eq!(stats.arazzo_workflows, 1);
         assert_eq!(stats.total_edges, 0);
         assert!(!stats.has_cycles);
+    }
+
+    #[test]
+    fn test_ref_type_detection() {
+        assert_eq!(RefType::from_ref("#/components/schemas/User"), RefType::Schema);
+        assert_eq!(RefType::from_ref("common.yaml#/components/schemas/User"), RefType::Schema);
+        assert_eq!(RefType::from_ref("#/components/parameters/Param1"), RefType::Parameter);
+        assert_eq!(RefType::from_ref("#/components/responses/Resp1"), RefType::Response);
+        assert_eq!(RefType::from_ref("#/paths/~1users"), RefType::PathItem);
+        assert_eq!(matches!(RefType::from_ref("#/unknown/foo"), RefType::Unknown(_)), true);
+    }
+
+    #[test]
+    fn test_analyze_cycles_with_suggestions_two_nodes() {
+        let mut graph = DependencyGraph::new();
+        let a = GraphNode::OpenApiSpec("users.yaml".to_string());
+        let b = GraphNode::OpenApiSpec("common.yaml".to_string());
+
+        graph.add_edge(GraphEdge::new(
+            a.clone(),
+            b.clone(),
+            "#/components/schemas/User".to_string(),
+            "/components/schemas/Profile".to_string(),
+        ));
+        graph.add_edge(GraphEdge::new(
+            b.clone(),
+            a.clone(),
+            "#/components/schemas/Profile".to_string(),
+            "/components/schemas/BaseUser".to_string(),
+        ));
+
+        let analyses = graph.analyze_cycles_with_suggestions();
+        assert_eq!(analyses.len(), 1);
+
+        let analysis = &analyses[0];
+        assert_eq!(analysis.cycle.len(), 2);
+        assert_eq!(analysis.edges.len(), 2);
+        assert!(!analysis.suggestions.is_empty());
+
+        // Should suggest extracting shared components
+        let has_extract_suggestion = analysis.suggestions.iter()
+            .any(|s| matches!(s.suggestion_type, RefactoringType::ExtractShared));
+        assert!(has_extract_suggestion);
+    }
+
+    #[test]
+    fn test_analyze_cycles_with_suggestions_three_nodes() {
+        let mut graph = DependencyGraph::new();
+        let a = GraphNode::OpenApiSpec("a.yaml".to_string());
+        let b = GraphNode::OpenApiSpec("b.yaml".to_string());
+        let c = GraphNode::OpenApiSpec("c.yaml".to_string());
+
+        graph.add_edge(GraphEdge::new(
+            a.clone(),
+            b.clone(),
+            "#/components/schemas/A".to_string(),
+            "/components/schemas/A".to_string(),
+        ));
+        graph.add_edge(GraphEdge::new(
+            b.clone(),
+            c.clone(),
+            "#/components/schemas/B".to_string(),
+            "/components/schemas/B".to_string(),
+        ));
+        graph.add_edge(GraphEdge::new(
+            c.clone(),
+            a.clone(),
+            "#/components/schemas/C".to_string(),
+            "/components/schemas/C".to_string(),
+        ));
+
+        let analyses = graph.analyze_cycles_with_suggestions();
+        assert_eq!(analyses.len(), 1);
+
+        let analysis = &analyses[0];
+        assert_eq!(analysis.cycle.len(), 3);
+        assert!(!analysis.suggestions.is_empty());
+    }
+
+    #[test]
+    fn test_refactoring_suggestion_content() {
+        let mut graph = DependencyGraph::new();
+        let a = GraphNode::OpenApiSpec("api.yaml".to_string());
+        let b = GraphNode::OpenApiSpec("types.yaml".to_string());
+
+        graph.add_edge(GraphEdge::new(
+            a.clone(),
+            b.clone(),
+            "types.yaml#/components/schemas/User".to_string(),
+            "/components/schemas/Profile".to_string(),
+        ));
+        graph.add_edge(GraphEdge::new(
+            b.clone(),
+            a.clone(),
+            "api.yaml#/components/schemas/Base".to_string(),
+            "/components/schemas/Base".to_string(),
+        ));
+
+        let analyses = graph.analyze_cycles_with_suggestions();
+        let analysis = &analyses[0];
+
+        // Check that suggestions have meaningful content
+        for suggestion in &analysis.suggestions {
+            assert!(!suggestion.title.is_empty());
+            assert!(!suggestion.description.is_empty());
+            // Should mention the files involved
+            assert!(suggestion.description.contains("api.yaml") ||
+                    suggestion.description.contains("types.yaml") ||
+                    suggestion.title.contains("api.yaml") ||
+                    suggestion.title.contains("types.yaml"));
+        }
+    }
+
+    #[test]
+    fn test_analyze_cycles_no_cycles() {
+        let mut graph = DependencyGraph::new();
+        let a = GraphNode::OpenApiSpec("a.yaml".to_string());
+        let b = GraphNode::OpenApiSpec("b.yaml".to_string());
+
+        graph.add_edge(GraphEdge::new(
+            a.clone(),
+            b.clone(),
+            "#/components/schemas/A".to_string(),
+            "/components/schemas/A".to_string(),
+        ));
+
+        let analyses = graph.analyze_cycles_with_suggestions();
+        assert_eq!(analyses.len(), 0);
     }
 }

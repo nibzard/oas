@@ -1,3 +1,14 @@
+**COMPLETED 2026-01-07: Task 16C.2 - Cross-spec dependency graph**
+- Created DependencyGraph struct (src/ref_resolve/dependency_graph.rs)
+- Implemented graph construction from SourceLoader document registry
+- Tracks dependencies between OpenAPI specs and Arazzo workflows
+- Added visualization support: dot/mermaid output formats
+- CLI command: oas-verify deps --format dot|mermaid|text
+- Detects orphaned specs and workflows with no dependencies
+- 13 comprehensive unit tests covering graph construction and visualization
+- All 573 tests passing
+- Commit: 7d5f257
+
 **COMPLETED 2026-01-07: Task 16B.5 - Cross-spec $ref resolution**
 - Created CrossSpecResolver with document registry (src/ref_resolve/cross_spec.rs)
 - Implemented document loading and caching for multiple specs
@@ -1470,8 +1481,9 @@ Validate cross-spec references and detect version compatibility issues.
 •	✓ [E3] Implement version compatibility checker: validate OpenAPI versions across referenced specs. [phase5-multi-spec]
 	→ Acceptance: Checks OAS 3.0/3.1/3.2 compatibility, reports incompatibilities (e.g., 3.1 features used with 3.0 spec)
 	→ Completed: 2026-01-07 - OAS 3.0/3.1/3.2 compatibility checks, feature-to-version validation (webhooks, components, schema dialects), cross-spec incompatibility reporting, 12 unit tests passing, integration with SourceLoader for Arazzo workflows
-•	[E4] Implement cross-spec dependency graph: build dependency graph of all specs and workflows. [phase5-multi-spec]
+•	✓ [E4] Implement cross-spec dependency graph: build dependency graph of all specs and workflows. [phase5-multi-spec]
 	→ Acceptance: Graph showing which specs reference which, visualization via dot/mermaid output
+	→ Completed: 2026-01-07 - Dependency graph construction from SourceLoader registry, tracks dependencies between specs and workflows, visualization via dot/mermaid/text formats, CLI command oas-verify deps, orphan detection, 13 unit tests passing
 •	[E4] Detect circular dependencies: identify circular $ref chains across specs. [phase5-multi-spec]
 	→ Acceptance: Reports circular reference paths (e.g., spec A → spec B → spec A), suggests refactoring
 •	[E4] Implement multi-spec Torture Suite runner: validate all specs in dependency order. [phase5-multi-spec]
