@@ -1,0 +1,243 @@
+arazzo: 1.0.1
+info:
+  title: CRUD Operations Workflow
+  version: 1.0.0
+  description: |
+    Demonstrates complete CRUD (Create, Read, Update, Delete) operations
+    for a task management system.
+
+sourceDescriptions:
+  - name: taskApi
+    url: ./crud-api.yaml
+    type: openapi
+
+workflows:
+  - workflowId: completeTaskLifecycle
+    summary: Full task lifecycle from creation to completion
+    description: |
+      Demonstrates the complete CRUD lifecycle:
+      1. Create a new task
+      2. Read the created task
+      3. Update the task with additional details
+      4. Mark the task as complete
+      5. Delete the task
+    inputs:
+      type: object
+      required:
+        - title
+      properties:
+        title:
+          type: string
+          description: Task title
+        description:
+          type: string
+          description: Task description
+        priority:
+          type: integer
+          minimum: 1
+          maximum: 5
+          description: Task priority (1-5)
+    steps:
+      - stepId: createTask
+        description: Create a new task
+        operationId: createTask
+        requestBody:
+          contentType: application/json
+          payload:
+            title: $inputs.title
+            description: $inputs.description
+            priority: $inputs.priority
+            status: todo
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          taskId: $response.body#/id
+          createdAt: $response.body#/createdAt
+        onFailure:
+          - type: end
+
+      - stepId: getTask
+        description: Retrieve the created task
+        dependsOn: [createTask]
+        operationId: getTask
+        parameters:
+          - name: taskId
+            in: path
+            value: $steps.createTask.outputs.taskId
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          task: $response.body
+        onFailure:
+          - type: end
+
+      - stepId: updateTask
+        description: Update task with more details
+        dependsOn: [getTask]
+        operationId: updateTask
+        parameters:
+          - name: taskId
+            in: path
+            value: $steps.createTask.outputs.taskId
+        requestBody:
+          contentType: application/json
+          payload:
+            description: $inputs.description
+            status: in_progress
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          updatedAt: $response.body#/updatedAt
+        onFailure:
+          - type: end
+
+      - stepId: completeTask
+        description: Mark task as complete
+        dependsOn: [updateTask]
+        operationId: completeTask
+        parameters:
+          - name: taskId
+            in: path
+            value: $steps.createTask.outputs.taskId
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/status == "done"
+        outputs:
+          completedAt: $response.body#/updatedAt
+        onFailure:
+          - type: end
+
+      - stepId: deleteTask
+        description: Delete the completed task
+        dependsOn: [completeTask]
+        operationId: deleteTask
+        parameters:
+          - name: taskId
+            in: path
+            value: $steps.createTask.outputs.taskId
+        successCriteria:
+          - condition: $statusCode == 204
+        outputs:
+          deleted: true
+    outputs:
+      taskId:
+        type: string
+        value: $steps.createTask.outputs.taskId
+      created:
+        type: string
+        format: date-time
+        value: $steps.createTask.outputs.createdAt
+      updated:
+        type: string
+        format: date-time
+        value: $steps.updateTask.outputs.updatedAt
+      completed:
+        type: string
+        format: date-time
+        value: $steps.completeTask.outputs.completedAt
+
+  - workflowId: bulkTaskOperations
+    summary: Create and manage multiple tasks
+    description: |
+      Demonstrates batch operations:
+      1. List existing tasks
+      2. Create multiple tasks
+      3. Filter tasks by status
+      4. Bulk update tasks
+    inputs:
+      type: object
+      properties:
+        taskCount:
+          type: integer
+          default: 3
+          description: Number of tasks to create
+    steps:
+      - stepId: listExistingTasks
+        description: Get current task list
+        operationId: listTasks
+        parameters:
+          - name: status
+            in: query
+            value: todo
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          existingCount: $response.body#/total
+          tasks: $response.body#/data
+        onFailure:
+          - type: end
+
+      - stepId: createFirstTask
+        description: Create first high-priority task
+        operationId: createTask
+        requestBody:
+          contentType: application/json
+          payload:
+            title: "High priority task"
+            description: "Created by workflow"
+            priority: 5
+            status: todo
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          taskId1: $response.body#/id
+
+      - stepId: createSecondTask
+        description: Create second medium-priority task
+        operationId: createTask
+        requestBody:
+          contentType: application/json
+          payload:
+            title: "Medium priority task"
+            description: "Created by workflow"
+            priority: 3
+            status: todo
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          taskId2: $response.body#/id
+
+      - stepId: createThirdTask
+        description: Create third low-priority task
+        operationId: createTask
+        requestBody:
+          contentType: application/json
+          payload:
+            title: "Low priority task"
+            description: "Created by workflow"
+            priority: 1
+            status: todo
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          taskId3: $response.body#/id
+
+      - stepId: listUpdatedTasks
+        description: Verify all tasks were created
+        dependsOn: [createFirstTask, createSecondTask, createThirdTask]
+        operationId: listTasks
+        parameters:
+          - name: status
+            in: query
+            value: todo
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/total >= 3
+        outputs:
+          totalTasks: $response.body#/total
+          allTasks: $response.body#/data
+    outputs:
+      initialCount:
+        type: integer
+        value: $steps.listExistingTasks.outputs.existingCount
+      finalCount:
+        type: integer
+        value: $steps.listUpdatedTasks.outputs.totalTasks
+      createdTaskIds:
+        type: array
+        items:
+          type: string
+        value:
+          - $steps.createFirstTask.outputs.taskId1
+          - $steps.createSecondTask.outputs.taskId2
+          - $steps.createThirdTask.outputs.taskId3

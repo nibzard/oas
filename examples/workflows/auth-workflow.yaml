@@ -1,0 +1,152 @@
+arazzo: 1.0.1
+info:
+  title: Authentication Workflow
+  version: 1.0.0
+  description: |
+    Demonstrates a complete authentication flow including:
+    1. User login with username/password
+    2. Accessing protected resources with bearer token
+    3. Refreshing an expired access token
+    4. Logout with token invalidation
+
+sourceDescriptions:
+  - name: authApi
+    url: ./auth-api.yaml
+    type: openapi
+
+workflows:
+  - workflowId: loginAndAccessProfile
+    summary: Login and access user profile
+    description: |
+      Demonstrates the basic authentication flow:
+      1. Login to receive access token
+      2. Use access token to fetch user profile
+      3. Logout to invalidate session
+    inputs:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          description: Username for authentication
+        password:
+          type: string
+          description: User password
+          format: password
+    parameters:
+      - name: authorization
+        in: header
+        value: Bearer {$steps.login.outputs.accessToken}
+    steps:
+      - stepId: login
+        description: Authenticate user and receive access token
+        operationId: loginUser
+        requestBody:
+          contentType: application/json
+          payload:
+            username: $inputs.username
+            password: $inputs.password
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          accessToken: $response.body#/accessToken
+          refreshToken: $response.body#/refreshToken
+        onFailure:
+          - type: end
+
+      - stepId: getProfile
+        description: Fetch authenticated user profile
+        dependsOn: [login]
+        operationId: getCurrentUser
+        parameters:
+          - name: Authorization
+            in: header
+            value: Bearer {$steps.login.outputs.accessToken}
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          userId: $response.body#/id
+          username: $response.body#/username
+          email: $response.body#/email
+        onFailure:
+          - type: end
+
+      - stepId: logout
+        description: Invalidate refresh token
+        dependsOn: [getProfile]
+        operationId: logoutUser
+        requestBody:
+          contentType: application/json
+          payload:
+            refreshToken: $steps.login.outputs.refreshToken
+        successCriteria:
+          - condition: $statusCode == 204
+    outputs:
+      user:
+        type: object
+        properties:
+          id:
+            type: string
+            value: $steps.getProfile.outputs.userId
+          username:
+            type: string
+            value: $steps.getProfile.outputs.username
+          email:
+            type: string
+            value: $steps.getProfile.outputs.email
+
+  - workflowId: tokenRefreshFlow
+    summary: Refresh expired access token
+    description: |
+      Demonstrates token refresh flow when access token expires:
+      1. Attempt to access protected resource (simulating expired token)
+      2. Refresh the access token using refresh token
+      3. Retry the original request with new token
+    inputs:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          description: Valid refresh token from previous login
+    steps:
+      - stepId: refresh
+        description: Exchange refresh token for new access token
+        operationId: refreshToken
+        requestBody:
+          contentType: application/json
+          payload:
+            refreshToken: $inputs.refreshToken
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          accessToken: $response.body#/accessToken
+          refreshToken: $response.body#/refreshToken
+        onFailure:
+          - type: end
+
+      - stepId: accessResource
+        description: Access protected resource with new token
+        dependsOn: [refresh]
+        operationId: getCurrentUser
+        parameters:
+          - name: Authorization
+            in: header
+            value: Bearer {$steps.refresh.outputs.accessToken}
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          user: $response.body
+    outputs:
+      newAccessToken:
+        type: string
+        value: $steps.refresh.outputs.accessToken
+      newRefreshToken:
+        type: string
+        value: $steps.refresh.outputs.refreshToken
+      user:
+        type: object
+        value: $steps.accessResource.outputs.user

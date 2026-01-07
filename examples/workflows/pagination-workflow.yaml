@@ -1,0 +1,395 @@
+arazzo: 1.0.1
+info:
+  title: Pagination Workflow
+  version: 1.0.0
+  description: |
+    Demonstrates various pagination patterns for API workflows:
+    1. Offset-based pagination (page/pageSize)
+    2. Cursor-based pagination (for large datasets)
+    3. Processing all pages of results
+
+sourceDescriptions:
+  - name: productsApi
+    url: ./pagination-api.yaml
+    type: openapi
+
+workflows:
+  - workflowId: paginateAllProducts
+    summary: Iterate through all pages of products
+    description: |
+      Demonstrates offset-based pagination to retrieve all products:
+      1. Fetch first page
+      2. Check if there are more pages
+      3. Iterate through remaining pages
+      4. Aggregate all results
+    inputs:
+      type: object
+      properties:
+        pageSize:
+          type: integer
+          default: 20
+          minimum: 1
+          maximum: 100
+        category:
+          type: string
+          description: Filter by category
+    steps:
+      - stepId: getPage1
+        description: Fetch first page of products
+        operationId: listProducts
+        parameters:
+          - name: page
+            in: query
+            value: "1"
+          - name: pageSize
+            in: query
+            value: $inputs.pageSize
+          - name: category
+            in: query
+            value: $inputs.category
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          data: $response.body#/data
+          total: $response.body#/pagination/total
+          totalPages: $response.body#/pagination/totalPages
+          hasNext: $response.body#/pagination/hasNext
+        onFailure:
+          - type: end
+
+      - stepId: getPage2
+        description: Fetch second page if exists
+        dependsOn: [getPage1]
+        operationId: listProducts
+        parameters:
+          - name: page
+            in: query
+            value: "2"
+          - name: pageSize
+            in: query
+            value: $inputs.pageSize
+          - name: category
+            in: query
+            value: $inputs.category
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          data: $response.body#/data
+        onSuccess:
+          - type: goto
+            workflowId: aggregateResults
+        onFailure:
+          - type: goto
+            workflowId: aggregateResults
+
+      - stepId: getPage3
+        description: Fetch third page if exists
+        dependsOn: [getPage2]
+        operationId: listProducts
+        parameters:
+          - name: page
+            in: query
+            value: "3"
+          - name: pageSize
+            in: query
+            value: $inputs.pageSize
+          - name: category
+            in: query
+            value: $inputs.category
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          data: $response.body#/data
+        onSuccess:
+          - type: goto
+            workflowId: aggregateResults
+        onFailure:
+          - type: goto
+            workflowId: aggregateResults
+
+      - stepId: aggregateResults
+        description: Aggregate results from all pages
+        dependsOn: [getPage1, getPage2, getPage3]
+        operationId: listProducts
+        parameters:
+          - name: page
+            in: query
+            value: "1"
+          - name: pageSize
+            in: query
+            value: $steps.getPage1.outputs.total
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          allProducts: $response.body#/data
+    outputs:
+      totalProducts:
+        type: integer
+        value: $steps.getPage1.outputs.total
+      totalPages:
+        type: integer
+        value: $steps.getPage1.outputs.totalPages
+      firstPageCount:
+        type: integer
+        value: $steps.getPage1.outputs.data
+
+  - workflowId: cursorBasedSearch
+    summary: Search with cursor-based pagination
+    description: |
+      Demonstrates cursor-based pagination for search results:
+      1. Execute search query
+      2. Use cursor to fetch next page
+      3. Continue until no more results
+    inputs:
+      type: object
+      required:
+        - query
+      properties:
+        query:
+          type: string
+          description: Search query
+        limit:
+          type: integer
+          default: 10
+    steps:
+      - stepId: searchFirstPage
+        description: Execute initial search
+        operationId: searchProducts
+        parameters:
+          - name: q
+            in: query
+            value: $inputs.query
+          - name: limit
+            in: query
+            value: $inputs.limit
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          results: $response.body#/data
+          nextCursor: $response.body#/cursors/next
+          hasMore: $response.body#/hasMore
+        onFailure:
+          - type: end
+
+      - stepId: searchSecondPage
+        description: Fetch second page using cursor
+        dependsOn: [searchFirstPage]
+        operationId: searchProducts
+        parameters:
+          - name: q
+            in: query
+            value: $inputs.query
+          - name: limit
+            in: query
+            value: $inputs.limit
+          - name: cursor
+            in: query
+            value: $steps.searchFirstPage.outputs.nextCursor
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          results: $response.body#/data
+          nextCursor: $response.body#/cursors/next
+          hasMore: $response.body#/hasMore
+        onSuccess:
+          - type: goto
+            workflowId: aggregateResults
+        onFailure:
+          - type: goto
+            workflowId: aggregateResults
+
+      - stepId: searchThirdPage
+        description: Fetch third page using cursor
+        dependsOn: [searchSecondPage]
+        operationId: searchProducts
+        parameters:
+          - name: q
+            in: query
+            value: $inputs.query
+          - name: limit
+            in: query
+            value: $inputs.limit
+          - name: cursor
+            in: query
+            value: $steps.searchSecondPage.outputs.nextCursor
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          results: $response.body#/data
+          hasMore: $response.body#/hasMore
+    outputs:
+      firstPageResults:
+        type: array
+        value: $steps.searchFirstPage.outputs.results
+      totalResultCount:
+        type: integer
+        description: Approximate count from fetched pages
+        value: 0
+
+  - workflowId: exportAllProducts
+    summary: Export all products asynchronously
+    description: |
+      Demonstrates async job pattern for large exports:
+      1. Start export job
+      2. Poll for job completion
+      3. Retrieve download URL
+    inputs:
+      type: object
+      properties:
+        category:
+          type: string
+    steps:
+      - stepId: startExport
+        description: Initiate export job
+        operationId: exportProducts
+        parameters:
+          - name: category
+            in: query
+            value: $inputs.category
+        successCriteria:
+          - condition: $statusCode == 202
+        outputs:
+          jobId: $response.body#/jobId
+        onFailure:
+          - type: end
+
+      - stepId: checkStatus
+        description: Check export job status
+        dependsOn: [startExport]
+        operationId: getExportStatus
+        parameters:
+          - name: jobId
+            in: path
+            value: $steps.startExport.outputs.jobId
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          status: $response.body#/status
+          progress: $response.body#/progress
+          downloadUrl: $response.body#/downloadUrl
+
+      - stepId: verifyCompletion
+        description: Verify export completed successfully
+        dependsOn: [checkStatus]
+        operationId: getExportStatus
+        parameters:
+          - name: jobId
+            in: path
+            value: $steps.startExport.outputs.jobId
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/status == "completed"
+        outputs:
+          downloadUrl: $response.body#/downloadUrl
+        onFailure:
+          - type: retry
+            retryAfter: 2
+            retryLimit: 30
+    outputs:
+      jobId:
+        type: string
+        value: $steps.startExport.outputs.jobId
+      downloadUrl:
+        type: string
+        value: $steps.verifyCompletion.outputs.downloadUrl
+
+  - workflowId: comparePricingAcrossPages
+    summary: Analyze pricing data across multiple pages
+    description: |
+      Demonstrates data analysis across paginated results:
+      1. Fetch products by category (paginated)
+      2. Calculate average price
+      3. Find highest and lowest priced items
+    inputs:
+      type: object
+      required:
+        - category
+      properties:
+        category:
+          type: string
+          description: Product category to analyze
+    steps:
+      - stepId: fetchPage1
+        description: Fetch first page of category products
+        operationId: listProducts
+        parameters:
+          - name: page
+            in: query
+            value: "1"
+          - name: pageSize
+            in: query
+            value: "50"
+          - name: category
+            in: query
+            value: $inputs.category
+          - name: sortBy
+            in: query
+            value: price
+          - name: sortOrder
+            in: query
+            value: asc
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          products: $response.body#/data
+          totalPages: $response.body#/pagination/totalPages
+        onFailure:
+          - type: end
+
+      - stepId: fetchPage2
+        description: Fetch second page for more data
+        dependsOn: [fetchPage1]
+        operationId: listProducts
+        parameters:
+          - name: page
+            in: query
+            value: "2"
+          - name: pageSize
+            in: query
+            value: "50"
+          - name: category
+            in: query
+            value: $inputs.category
+          - name: sortBy
+            in: query
+            value: price
+          - name: sortOrder
+            in: query
+            value: asc
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          products: $response.body#/data
+
+      - stepId: fetchPage3
+        description: Fetch third page for more data
+        dependsOn: [fetchPage2]
+        operationId: listProducts
+        parameters:
+          - name: page
+            in: query
+            value: "3"
+          - name: pageSize
+            in: query
+            value: "50"
+          - name: category
+            in: query
+            value: $inputs.category
+          - name: sortBy
+            in: query
+            value: price
+          - name: sortOrder
+            in: query
+            value: asc
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          products: $response.body#/data
+    outputs:
+      totalPages:
+        type: integer
+        value: $steps.fetchPage1.outputs.totalPages
+      sampleProductCount:
+        type: integer
+        description: Number of products analyzed
+        value: 150

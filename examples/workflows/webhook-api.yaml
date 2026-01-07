@@ -1,0 +1,454 @@
+openapi: 3.1.0
+info:
+  title: Payment Processing API
+  version: 1.0.0
+  description: Example API demonstrating webhook patterns
+
+servers:
+  - url: https://api.example.com/v1
+
+security:
+  - bearerAuth: []
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    PaymentIntent:
+      type: object
+      required:
+        - amount
+        - currency
+      properties:
+        id:
+          type: string
+          readOnly: true
+        amount:
+          type: integer
+          description: Amount in smallest currency unit (e.g., cents)
+        currency:
+          type: string
+          description: ISO 4217 currency code
+          example: USD
+        status:
+          type: string
+          enum:
+            - pending
+            - processing
+            - succeeded
+            - failed
+            - canceled
+          readOnly: true
+        description:
+          type: string
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+        webhookUrl:
+          type: string
+          format: uri
+          description: URL to receive webhook notifications
+        createdAt:
+          type: string
+          format: date-time
+          readOnly: true
+        updatedAt:
+          type: string
+          format: date-time
+          readOnly: true
+    WebhookEvent:
+      type: object
+      required:
+        - id
+        - eventType
+        - data
+        - timestamp
+      properties:
+        id:
+          type: string
+          description: Unique event ID
+        eventType:
+          type: string
+          description: Type of event that occurred
+          enum:
+            - payment.succeeded
+            - payment.failed
+            - payment.processing
+            - payment.canceled
+        data:
+          type: object
+          description: Event payload containing payment details
+        timestamp:
+          type: string
+          format: date-time
+        signature:
+          type: string
+          description: HMAC signature for webhook verification
+    WebhookVerification:
+      type: object
+      required:
+        - webhookId
+        - signature
+      properties:
+        webhookId:
+          type: string
+        signature:
+          type: string
+          description: HMAC signature to verify webhook authenticity
+        timestamp:
+          type: string
+          format: date-time
+    WebhookConfig:
+      type: object
+      required:
+        - url
+        - events
+      properties:
+        id:
+          type: string
+          readOnly: true
+        url:
+          type: string
+          format: uri
+          description: Endpoint URL to receive webhooks
+        secret:
+          type: string
+          description: Secret used to sign webhook payloads
+        events:
+          type: array
+          items:
+            type: string
+          description: List of event types to subscribe to
+        active:
+          type: boolean
+          default: true
+    WebhookTestRequest:
+      type: object
+      required:
+        - eventType
+      properties:
+        eventType:
+          type: string
+          description: Event type to test
+        testData:
+          type: object
+          description: Custom test data for the event
+
+paths:
+  /payments:
+    post:
+      operationId: createPayment
+      summary: Create a payment intent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - amount
+                - currency
+              properties:
+                amount:
+                  type: integer
+                currency:
+                  type: string
+                description:
+                  type: string
+                webhookUrl:
+                  type: string
+                  format: uri
+                metadata:
+                  type: object
+      responses:
+        '201':
+          description: Payment intent created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntent'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /payments/{paymentId}:
+    get:
+      operationId: getPayment
+      summary: Get payment details
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Payment details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntent'
+        '404':
+          description: Payment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    post:
+      operationId: confirmPayment
+      summary: Confirm and process payment
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Payment confirmed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentIntent'
+        '404':
+          description: Payment not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /webhooks:
+    get:
+      operationId: listWebhooks
+      summary: List webhook configurations
+      responses:
+        '200':
+          description: List of webhook configurations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WebhookConfig'
+
+    post:
+      operationId: createWebhook
+      summary: Create webhook configuration
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - url
+                - events
+              properties:
+                url:
+                  type: string
+                  format: uri
+                events:
+                  type: array
+                  items:
+                    type: string
+      responses:
+        '201':
+          description: Webhook configuration created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookConfig'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /webhooks/{webhookId}:
+    get:
+      operationId: getWebhook
+      summary: Get webhook configuration
+      parameters:
+        - name: webhookId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Webhook configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookConfig'
+        '404':
+          description: Webhook not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+    delete:
+      operationId: deleteWebhook
+      summary: Delete webhook configuration
+      parameters:
+        - name: webhookId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Webhook deleted
+
+  /webhooks/{webhookId}/test:
+    post:
+      operationId: testWebhook
+      summary: Send test webhook event
+      parameters:
+        - name: webhookId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookTestRequest'
+      responses:
+        '200':
+          description: Test webhook sent
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  deliveryStatus:
+                    type: string
+                  responseCode:
+                    type: integer
+        '404':
+          description: Webhook not found
+
+  /webhooks/verify:
+    post:
+      operationId: verifyWebhookSignature
+      summary: Verify webhook signature
+      description: |
+        Verify the authenticity of a webhook payload using HMAC signature.
+        Use this to ensure webhooks are genuinely from the payment API.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - payload
+                - signature
+                - timestamp
+              properties:
+                payload:
+                  type: object
+                  description: The raw webhook payload
+                signature:
+                  type: string
+                  description: Signature from webhook header
+                timestamp:
+                  type: string
+                  description: Timestamp from webhook header
+      responses:
+        '200':
+          description: Signature verification result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  valid:
+                    type: boolean
+        '400':
+          description: Invalid verification request
+
+webhooks:
+  paymentEvents:
+    post:
+      operationId: paymentWebhook
+      summary: Receive payment event notifications
+      description: |
+        This webhook endpoint is defined for documentation purposes.
+        In production, webhooks are sent to URLs configured by clients.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WebhookEvent'
+            examples:
+              paymentSucceeded:
+                summary: Payment succeeded event
+                value:
+                  id: evt_1234567890
+                  eventType: payment.succeeded
+                  data:
+                    paymentIntent:
+                      id: pi_1234567890
+                      amount: 1000
+                      currency: USD
+                      status: succeeded
+                  timestamp: '2026-01-07T10:30:00Z'
+                  signature: t=1234567890,v1=abc123...
+              paymentFailed:
+                summary: Payment failed event
+                value:
+                  id: evt_0987654321
+                  eventType: payment.failed
+                  data:
+                    paymentIntent:
+                      id: pi_0987654321
+                      amount: 500
+                      currency: USD
+                      status: failed
+                    error:
+                      message: Insufficient funds
+                      code: card_declined
+                  timestamp: '2026-01-07T10:31:00Z'
+                  signature: t=1234567891,v1=def456...
+      responses:
+        '200':
+          description: Webhook received successfully
+        '400':
+          description: Invalid webhook payload
+
+components:
+  schemas:
+    Error:
+      type: object
+      properties:
+        code:
+          type: integer
+        message:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              message:
+                type: string

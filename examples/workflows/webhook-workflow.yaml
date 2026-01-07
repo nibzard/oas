@@ -1,0 +1,373 @@
+arazzo: 1.0.1
+info:
+  title: Webhook Workflow
+  version: 1.0.0
+  description: |
+    Demonstrates webhook patterns for event-driven API integrations:
+    1. Configuring webhook endpoints
+    2. Handling webhook events
+    3. Verifying webhook signatures
+    4. Testing webhook delivery
+
+sourceDescriptions:
+  - name: paymentApi
+    url: ./webhook-api.yaml
+    type: openapi
+
+workflows:
+  - workflowId: webhookSetupAndTest
+    summary: Configure and test webhook endpoint
+    description: |
+      Complete webhook setup workflow:
+      1. Create webhook configuration
+      2. Send test event to verify delivery
+      3. Verify webhook signature
+      4. Retrieve webhook details
+    inputs:
+      type: object
+      required:
+        - webhookUrl
+      properties:
+        webhookUrl:
+          type: string
+          format: uri
+          description: URL endpoint to receive webhooks
+        events:
+          type: array
+          items:
+            type: string
+          description: Event types to subscribe to
+          default:
+            - payment.succeeded
+            - payment.failed
+    steps:
+      - stepId: createWebhook
+        description: Register webhook endpoint
+        operationId: createWebhook
+        requestBody:
+          contentType: application/json
+          payload:
+            url: $inputs.webhookUrl
+            events: $inputs.events
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          webhookId: $response.body#/id
+          webhookSecret: $response.body#/secret
+        onFailure:
+          - type: end
+
+      - stepId: getWebhookDetails
+        description: Retrieve webhook configuration
+        dependsOn: [createWebhook]
+        operationId: getWebhook
+        parameters:
+          - name: webhookId
+            in: path
+            value: $steps.createWebhook.outputs.webhookId
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          webhook: $response.body
+        onFailure:
+          - type: end
+
+      - stepId: sendTestEvent
+        description: Send test webhook event
+        dependsOn: [getWebhookDetails]
+        operationId: testWebhook
+        parameters:
+          - name: webhookId
+            in: path
+            value: $steps.createWebhook.outputs.webhookId
+        requestBody:
+          contentType: application/json
+          payload:
+            eventType: payment.succeeded
+            testData:
+              amount: 1000
+              currency: USD
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/success == true
+        outputs:
+          deliveryStatus: $response.body#/deliveryStatus
+          responseCode: $response.body#/responseCode
+        onFailure:
+          - type: end
+    outputs:
+      webhookId:
+        type: string
+        value: $steps.createWebhook.outputs.webhookId
+      webhookSecret:
+        type: string
+        description: Store securely for signature verification
+        value: $steps.createWebhook.outputs.webhookSecret
+      testDeliveryStatus:
+        type: string
+        value: $steps.sendTestEvent.outputs.deliveryStatus
+
+  - workflowId: paymentWithWebhookNotification
+    summary: Process payment with webhook notifications
+    description: |
+      Demonstrates payment flow with asynchronous webhook notifications:
+      1. Create payment intent with webhook URL
+      2. Confirm payment
+      3. Receive webhook notification (async)
+      4. Verify webhook signature
+      5. Update local records based on webhook event
+    inputs:
+      type: object
+      required:
+        - amount
+        - webhookUrl
+      properties:
+        amount:
+          type: integer
+          description: Payment amount in cents
+        currency:
+          type: string
+          default: USD
+          description: ISO currency code
+        webhookUrl:
+          type: string
+          format: uri
+          description: URL to receive payment status updates
+        description:
+          type: string
+          description: Payment description
+    steps:
+      - stepId: createPayment
+        description: Create payment intent
+        operationId: createPayment
+        requestBody:
+          contentType: application/json
+          payload:
+            amount: $inputs.amount
+            currency: $inputs.currency
+            description: $inputs.description
+            webhookUrl: $inputs.webhookUrl
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          paymentId: $response.body#/id
+          status: $response.body#/status
+        onFailure:
+          - type: end
+
+      - stepId: confirmPayment
+        description: Initiate payment processing
+        dependsOn: [createPayment]
+        operationId: confirmPayment
+        parameters:
+          - name: paymentId
+            in: path
+            value: $steps.createPayment.outputs.paymentId
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          status: $response.body#/status
+        onFailure:
+          - type: end
+
+      - stepId: checkPaymentStatus
+        description: Poll for payment status update
+        dependsOn: [confirmPayment]
+        operationId: getPayment
+        parameters:
+          - name: paymentId
+            in: path
+            value: $steps.createPayment.outputs.paymentId
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/status == "succeeded"
+        outputs:
+          finalStatus: $response.body#/status
+        onFailure:
+          - type: retry
+            retryAfter: 2
+            retryLimit: 15
+    outputs:
+      paymentId:
+        type: string
+        value: $steps.createPayment.outputs.paymentId
+      finalStatus:
+        type: string
+        value: $steps.checkPaymentStatus.outputs.finalStatus
+      webhookUrl:
+        type: string
+        value: $inputs.webhookUrl
+
+  - workflowId: verifyIncomingWebhook
+    summary: Verify webhook signature authenticity
+    description: |
+      Demonstrates webhook signature verification:
+      1. Extract signature from webhook headers
+      2. Reconstruct expected signature
+      3. Compare signatures for authenticity
+      4. Process verified webhook payload
+    inputs:
+      type: object
+      required:
+        - payload
+        - signature
+        - webhookSecret
+      properties:
+        payload:
+          type: object
+          description: Raw webhook JSON payload
+        signature:
+          type: string
+          description: Signature from X-Webhook-Signature header
+        timestamp:
+          type: string
+          description: Timestamp from X-Webhook-Timestamp header
+        webhookSecret:
+          type: string
+          description: Webhook secret for signature verification
+    steps:
+      - stepId: verifySignature
+        description: Verify webhook authenticity
+        operationId: verifyWebhookSignature
+        requestBody:
+          contentType: application/json
+          payload:
+            payload: $inputs.payload
+            signature: $inputs.signature
+            timestamp: $inputs.timestamp
+        successCriteria:
+          - condition: $statusCode == 200
+          - condition: $response.body#/valid == true
+        outputs:
+          isValid: $response.body#/valid
+        onFailure:
+          - type: end
+
+      - stepId: processEvent
+        description: Process verified webhook event
+        dependsOn: [verifySignature]
+        operationId: getPayment
+        parameters:
+          - name: paymentId
+            in: path
+            value: $inputs.payload.data.paymentIntent.id
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          paymentDetails: $response.body
+    outputs:
+      signatureValid:
+        type: boolean
+        value: $steps.verifySignature.outputs.isValid
+      eventType:
+        type: string
+        value: $inputs.payload.eventType
+      paymentStatus:
+        type: string
+        value: $steps.processEvent.outputs.paymentDetails.status
+
+  - workflowId: manageWebhookLifecycle
+    summary: Full webhook management lifecycle
+    description: |
+      Demonstrates complete webhook lifecycle management:
+      1. Create webhook configuration
+      2. Test webhook delivery
+      3. List all webhooks
+      4. Update webhook (if needed)
+      5. Delete webhook when done
+    inputs:
+      type: object
+      required:
+        - webhookUrl
+      properties:
+        webhookUrl:
+          type: string
+          format: uri
+        events:
+          type: array
+          items:
+            type: string
+    steps:
+      - stepId: createWebhook
+        description: Create new webhook configuration
+        operationId: createWebhook
+        requestBody:
+          contentType: application/json
+          payload:
+            url: $inputs.webhookUrl
+            events: $inputs.events
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          webhookId: $response.body#/id
+        onFailure:
+          - type: end
+
+      - stepId: listWebhooks
+        description: List all webhook configurations
+        operationId: listWebhooks
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          webhooks: $response.body#/data
+        onFailure:
+          - type: end
+
+      - stepId: sendSuccessTest
+        description: Test with success event
+        dependsOn: [createWebhook]
+        operationId: testWebhook
+        parameters:
+          - name: webhookId
+            in: path
+            value: $steps.createWebhook.outputs.webhookId
+        requestBody:
+          contentType: application/json
+          payload:
+            eventType: payment.succeeded
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          successResult: $response.body
+
+      - stepId: sendFailureTest
+        description: Test with failure event
+        dependsOn: [sendSuccessTest]
+        operationId: testWebhook
+        parameters:
+          - name: webhookId
+            in: path
+            value: $steps.createWebhook.outputs.webhookId
+        requestBody:
+          contentType: application/json
+          payload:
+            eventType: payment.failed
+            testData:
+              errorCode: card_declined
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          failureResult: $response.body
+
+      - stepId: cleanup
+        description: Delete webhook configuration
+        dependsOn: [sendFailureTest]
+        operationId: deleteWebhook
+        parameters:
+          - name: webhookId
+            in: path
+            value: $steps.createWebhook.outputs.webhookId
+        successCriteria:
+          - condition: $statusCode == 204
+        outputs:
+          deleted: true
+    outputs:
+      webhookId:
+        type: string
+        value: $steps.createWebhook.outputs.webhookId
+      totalWebhooks:
+        type: integer
+        value: $steps.listWebhooks.outputs.webhooks
+      cleanupSuccessful:
+        type: boolean
+        value: $steps.cleanup.outputs.deleted
