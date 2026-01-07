@@ -13,6 +13,7 @@ use oas_verify::{
     audit::{AuditWriter, AuditEvent, SpecInfo, ValidationInfo, PolicyInfo, FingerprintInfo, AuditQuery, OutputFormat, format_result, default_audit_log_path},
     rbac::{RbacEngine, Role, Permission},
     proxy::{ProxyConfig, ProxyServer, ProxyFileConfig, ViolationsReporter},
+    ref_resolve::dependency_graph::{DependencyGraph, GraphNode, extract_dependencies},
 };
 use serde::{Deserialize, Serialize};
 use sha2::Digest;
@@ -286,6 +287,27 @@ enum Commands {
         #[arg(long)]
         check_cycles: bool,
     },
+    /// Run Torture Suite on multi-spec dependency graph
+    SuiteMulti {
+        /// Path to main OpenAPI specification
+        #[arg(long)]
+        main: String,
+        /// Path to Torture Suite directory
+        #[arg(long)]
+        suite_path: String,
+        /// Include all dependent specs in validation
+        #[arg(long)]
+        include_deps: bool,
+        /// Maximum dependency depth (0 = unlimited)
+        #[arg(long, default_value = "0")]
+        max_depth: usize,
+        /// Output path for aggregated report
+        #[arg(short, long)]
+        output: Option<String>,
+        /// Continue on validation failures
+        #[arg(long)]
+        continue_on_error: bool,
+    },
 }
 
 /// Suite JSON output format (matches harness ValidationResult)
@@ -303,6 +325,53 @@ struct SuiteError {
     level: String,
     json_pointer: String,
     message: String,
+}
+
+/// Aggregated multi-spec suite result
+#[derive(Debug, Serialize, Deserialize)]
+struct MultiSpecSuiteResult {
+    /// Summary across all specs
+    summary: MultiSpecSummary,
+    /// Per-spec results
+    specs: Vec<SpecSuiteResult>,
+}
+
+/// Summary of multi-spec validation
+#[derive(Debug, Serialize, Deserialize)]
+struct MultiSpecSummary {
+    /// Total number of specs validated
+    total_specs: usize,
+    /// Number of specs that passed
+    passed_specs: usize,
+    /// Number of specs that failed
+    failed_specs: usize,
+    /// Number of specs that were skipped
+    skipped_specs: usize,
+    /// Total number of test cases run
+    total_tests: usize,
+    /// Number of tests that passed
+    passed_tests: usize,
+    /// Number of tests that failed
+    failed_tests: usize,
+}
+
+/// Result for a single spec
+#[derive(Debug, Serialize, Deserialize)]
+struct SpecSuiteResult {
+    /// Path or URL to the spec
+    spec_path: String,
+    /// Whether validation passed
+    passed: bool,
+    /// Number of tests run
+    total_tests: usize,
+    /// Number of tests passed
+    passed_tests: usize,
+    /// Number of tests failed
+    failed_tests: usize,
+    /// Validation errors if any
+    errors: Vec<String>,
+    /// Dependency order (0 = first/leaf)
+    order: usize,
 }
 
 fn main() {
@@ -2487,6 +2556,286 @@ exit 0
                 eprintln!("Dependency graph written to: {}", output_path);
             } else {
                 println!("{}", output_content);
+            }
+        }
+        Commands::SuiteMulti { main, suite_path, include_deps, max_depth: _, output, continue_on_error } => {
+            let suite_path = Path::new(&suite_path);
+            let main_path = Path::new(&main);
+
+            println!("Multi-Spec Torture Suite Runner");
+            println!("==============================");
+            println!("Main spec: {}", main);
+            println!("Suite path: {}", suite_path.display());
+            println!();
+
+            // Step 1: Load main spec and build dependency graph
+            let mut graph = DependencyGraph::new();
+            let main_doc = match load_file(main_path) {
+                Ok(doc) => doc,
+                Err(e) => {
+                    eprintln!("Error loading main spec '{}': {}", main, e);
+                    std::process::exit(2);
+                }
+            };
+
+            // Extract dependencies from main spec
+            let main_url = main.to_string();
+            if let Err(e) = extract_dependencies(&main_url, &main_doc, &mut graph) {
+                eprintln!("Error extracting dependencies from main spec: {}", e);
+                std::process::exit(2);
+            }
+
+            // If include_deps is true, load dependent specs and extract their dependencies
+            let mut all_specs: Vec<String> = vec![main.clone()];
+            if include_deps {
+                // Get all spec nodes from the graph
+                let nodes: Vec<_> = graph.nodes().iter().cloned().collect();
+                for node in nodes {
+                    if let GraphNode::OpenApiSpec(url) = node {
+                        if url != main_url {
+                            // Try to load this dependent spec
+                            let dep_path = Path::new(&url);
+                            if dep_path.exists() {
+                                match load_file(dep_path) {
+                                    Ok(dep_doc) => {
+                                        if let Err(e) = extract_dependencies(&url, &dep_doc, &mut graph) {
+                                            eprintln!("Warning: Error extracting dependencies from '{}': {}", url, e);
+                                        } else {
+                                            all_specs.push(url.clone());
+                                        }
+                                    }
+                                    Err(e) => {
+                                        eprintln!("Warning: Could not load dependent spec '{}': {}", url, e);
+                                    }
+                                }
+                            } else {
+                                eprintln!("Warning: Dependent spec not found: {}", url);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Step 2: Check for cycles and get topological order
+            let cycles = graph.detect_cycles();
+            if !cycles.is_empty() {
+                eprintln!("Error: Circular dependencies detected in the spec graph:");
+                for (i, cycle) in cycles.iter().enumerate() {
+                    eprintln!("  {}: {}", i + 1, cycle.iter()
+                        .map(|n| n.label())
+                        .collect::<Vec<_>>()
+                        .join(" -> "));
+                }
+                eprintln!();
+                eprintln!("Please resolve circular dependencies before running multi-spec validation.");
+                eprintln!("Use 'oas-verify deps --check_cycles {}' for detailed analysis.", main);
+                std::process::exit(2);
+            }
+
+            // Get topological order for validation
+            let validation_order = match graph.topological_sort() {
+                Ok(order) => order,
+                Err(e) => {
+                    eprintln!("Error: Could not determine validation order: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            println!("Validation order ({} specs):", validation_order.len());
+            for (i, node) in validation_order.iter().enumerate() {
+                println!("  {}. {}", i + 1, node.label());
+            }
+            println!();
+
+            // Step 3: Find oas-verify binary
+            let oas_verify_bin = std::env::current_exe()
+                .unwrap_or_else(|_| PathBuf::from("oas-verify"));
+
+            // Step 4: Validate each spec in dependency order
+            let mut spec_results: Vec<SpecSuiteResult> = Vec::new();
+            let mut total_specs = 0;
+            let mut passed_specs = 0;
+            let mut failed_specs = 0;
+            let mut skipped_specs = 0;
+            let mut total_tests = 0;
+            let mut passed_tests = 0;
+            let mut failed_tests = 0;
+
+            for (order, node) in validation_order.iter().enumerate() {
+                if let GraphNode::OpenApiSpec(spec_url) = node {
+                    total_specs += 1;
+                    let spec_path = Path::new(spec_url);
+
+                    println!("Validating spec {}/{}: {}",
+                        order + 1,
+                        validation_order.len(),
+                        spec_url
+                    );
+
+                    // Check if spec file exists
+                    if !spec_path.exists() {
+                        eprintln!("  Warning: Spec file not found, skipping: {}", spec_url);
+                        skipped_specs += 1;
+                        spec_results.push(SpecSuiteResult {
+                            spec_path: spec_url.clone(),
+                            passed: false,
+                            total_tests: 0,
+                            passed_tests: 0,
+                            failed_tests: 0,
+                            errors: vec![format!("Spec file not found")],
+                            order,
+                        });
+                        if !continue_on_error {
+                            eprintln!("Error: Required spec not found. Use --continue-on-error to skip.");
+                            std::process::exit(2);
+                        }
+                        continue;
+                    }
+
+                    // Run oas-verify verify on this spec
+                    let output = Command::new(&oas_verify_bin)
+                        .arg("verify")
+                        .arg(spec_url)
+                        .arg("--format")
+                        .arg("json")
+                        .output();
+
+                    match output {
+                        Ok(result) => {
+                            let stdout = String::from_utf8_lossy(&result.stdout);
+                            let stderr = String::from_utf8_lossy(&result.stderr);
+
+                            // Parse validation output
+                            if let Ok(report) = serde_json::from_str::<serde_json::Value>(&stdout) {
+                                let issues = report["issues"].as_array();
+                                let error_count = issues
+                                    .map(|arr| arr.iter().filter(|i| {
+                                        i["level"].as_str() == Some("ERROR")
+                                    }).count())
+                                    .unwrap_or(0);
+
+                                total_tests += 1;
+                                if error_count == 0 {
+                                    passed_tests += 1;
+                                    passed_specs += 1;
+                                    println!("  ✓ Passed (no errors)");
+                                } else {
+                                    failed_tests += 1;
+                                    failed_specs += 1;
+                                    println!("  ✗ Failed ({} error(s))", error_count);
+                                }
+
+                                spec_results.push(SpecSuiteResult {
+                                    spec_path: spec_url.clone(),
+                                    passed: error_count == 0,
+                                    total_tests: 1,
+                                    passed_tests: if error_count == 0 { 1 } else { 0 },
+                                    failed_tests: if error_count > 0 { 1 } else { 0 },
+                                    errors: if error_count > 0 {
+                                        issues.unwrap_or(&vec![])
+                                            .iter()
+                                            .filter_map(|i| i["message"].as_str().map(|s| s.to_string()))
+                                            .collect()
+                                    } else {
+                                        vec![]
+                                    },
+                                    order,
+                                });
+                            } else {
+                                // Could not parse output, assume failure
+                                failed_specs += 1;
+                                failed_tests += 1;
+                                total_tests += 1;
+                                println!("  ✗ Failed (could not parse validation output)");
+                                spec_results.push(SpecSuiteResult {
+                                    spec_path: spec_url.clone(),
+                                    passed: false,
+                                    total_tests: 1,
+                                    passed_tests: 0,
+                                    failed_tests: 1,
+                                    errors: vec![stdout.to_string(), stderr.to_string()],
+                                    order,
+                                });
+                            }
+
+                            if !result.status.success() && !continue_on_error {
+                                eprintln!("Error: Validation failed for spec: {}", spec_url);
+                                std::process::exit(2);
+                            }
+                        }
+                        Err(e) => {
+                            failed_specs += 1;
+                            failed_tests += 1;
+                            total_tests += 1;
+                            println!("  ✗ Failed (could not run validator: {})", e);
+                            spec_results.push(SpecSuiteResult {
+                                spec_path: spec_url.clone(),
+                                passed: false,
+                                total_tests: 1,
+                                passed_tests: 0,
+                                failed_tests: 1,
+                                errors: vec![format!("Validator execution error: {}", e)],
+                                order,
+                            });
+
+                            if !continue_on_error {
+                                eprintln!("Error: Could not run validator for spec: {}", spec_url);
+                                std::process::exit(2);
+                            }
+                        }
+                    }
+
+                    println!();
+                }
+            }
+
+            // Step 5: Generate aggregated result
+            let multi_result = MultiSpecSuiteResult {
+                summary: MultiSpecSummary {
+                    total_specs,
+                    passed_specs,
+                    failed_specs,
+                    skipped_specs,
+                    total_tests,
+                    passed_tests,
+                    failed_tests,
+                },
+                specs: spec_results,
+            };
+
+            // Step 6: Output results
+            let result_json = match serde_json::to_string_pretty(&multi_result) {
+                Ok(json) => json,
+                Err(e) => {
+                    eprintln!("Error serializing results: {}", e);
+                    std::process::exit(2);
+                }
+            };
+
+            if let Some(output_path) = output {
+                if let Err(e) = std::fs::write(&output_path, result_json) {
+                    eprintln!("Error writing to '{}': {}", output_path, e);
+                    std::process::exit(2);
+                }
+                eprintln!("Results written to: {}", output_path);
+            } else {
+                println!("{}", result_json);
+            }
+
+            // Print summary
+            println!();
+            println!("Summary");
+            println!("=======");
+            println!("Specs: {} total, {} passed, {} failed, {} skipped",
+                total_specs, passed_specs, failed_specs, skipped_specs
+            );
+            println!("Tests: {} total, {} passed, {} failed",
+                total_tests, passed_tests, failed_tests
+            );
+
+            // Exit with error code if any specs failed
+            if failed_specs > 0 && !continue_on_error {
+                std::process::exit(1);
             }
         }
     }
