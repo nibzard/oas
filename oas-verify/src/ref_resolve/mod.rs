@@ -1,5 +1,7 @@
 //! $ref resolution module - JSON Pointer fragment resolution
 
+pub mod cross_spec;
+
 use serde_json::Value;
 use thiserror::Error;
 use std::time::Duration;
@@ -531,7 +533,17 @@ fn is_remote_ref(ref_value: &str) -> bool {
 
     // Check for relative file reference (./ or ../)
     let trimmed = ref_value.trim();
-    trimmed.starts_with("./") || trimmed.starts_with("../")
+    if trimmed.starts_with("./") || trimmed.starts_with("../") {
+        return true;
+    }
+
+    // Check if it looks like a file reference (contains # but not at start)
+    // This handles cases like "doc2.yaml#/components/schemas/Profile"
+    if trimmed.contains('#') && !trimmed.starts_with('#') {
+        return true;
+    }
+
+    false
 }
 
 /// Resolve a JSON Pointer against a document root
@@ -777,6 +789,7 @@ mod tests {
         assert!(is_remote_ref("http://localhost:8080/api.json#/defs"));
         assert!(is_remote_ref("./common.yaml"));
         assert!(is_remote_ref("../shared/types.json"));
+        assert!(is_remote_ref("doc2.yaml#/components/schemas/Profile"));
         assert!(!is_remote_ref("#/components/schemas/User"));
         assert!(!is_remote_ref("#"));
     }
